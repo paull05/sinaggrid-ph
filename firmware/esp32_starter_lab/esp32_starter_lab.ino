@@ -23,6 +23,7 @@
 #include <HTTPClient.h>
 #include <WebServer.h>
 #include <Preferences.h>
+#include <ESPmDNS.h>
 
 const char* AP_SSID = "SinagGrid-ESP32-Lab";
 const char* AP_PASS = "12345678";
@@ -48,10 +49,11 @@ int  ledBrightness   = 255;
 bool ledPower        = true;
 bool brownoutToggle  = false;
 int  lastTouchVal    = 0;
-String lastCloudMsg  = "Not synced yet (enter Home Wi-Fi below)";
+String lastCloudMsg  = "Ready (tap Save & Connect Wi-Fi)";
 int  lastHttpCode    = 0;
-unsigned long lastSyncMs = 0;
-unsigned long lastBtnMs  = 0;
+unsigned long lastSyncMs   = 0;
+unsigned long lastBtnMs    = 0;
+unsigned long lastPortalMs = 0; // Pauses background cloud sync briefly while you use 192.168.4.1!
 
 void applyLed() {
   int pwm = ledPower ? ledBrightness : 0;
@@ -125,7 +127,7 @@ void syncWithSinagGridCloud() {
     return;
   }
 
-  http.setTimeout(4000);
+  http.setTimeout(2000);
   http.addHeader("Content-Type", "application/json");
   http.addHeader("x-device-code", DEVICE_CODE);
   http.addHeader("x-device-key", DEVICE_KEY);
@@ -193,7 +195,8 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(
       <label>SinagGrid API URL (Local PC or Live Render HTTPS)</label>
       <input id="apiUrl" type="text" placeholder="https://sinaggrid-ph.onrender.com/api/v1" />
       <div class="row">
-        <button class="btn-dark" onclick="saveConfig()">Save &amp; Connect Wi-Fi</button>
+        <button class="btn-dark" onclick="saveConfig()">Save &amp; Connect</button>
+        <button class="btn-light" onclick="useRenderUrl()">Use Render Cloud</button>
       </div>
       <div class="pill" id="cloudStatus">Checking connection...</div>
     </div>
@@ -227,6 +230,10 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(
 
   <script>
     let cfgLoaded = false;
+    const useRenderUrl = () => {
+      document.getElementById('apiUrl').value = 'https://sinaggrid-ph.onrender.com/api/v1';
+      saveConfig();
+    };
     const saveConfig = async () => {
       const ssid = document.getElementById('ssid').value.trim();
       const pass = document.getElementById('pass').value;
@@ -270,9 +277,13 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(
 </html>
 )rawliteral";
 
-void handleRoot() { server.send_P(200, "text/html", INDEX_HTML); }
+void handleRoot() {
+  lastPortalMs = millis();
+  server.send_P(200, "text/html", INDEX_HTML);
+}
 
 void handleLed() {
+  lastPortalMs = millis();
   if (server.hasArg("on")) {
     ledPower = server.arg("on").toInt() == 1;
     if (ledPower && ledBrightness < 15) ledBrightness = 255;
@@ -358,6 +369,7 @@ void setup() {
   server.on("/api/status", handleStatus);
   server.onNotFound(handleRoot);
   server.begin();
+  MDNS.begin("sinaggrid");
 }
 
 void loop() {
@@ -372,8 +384,9 @@ void loop() {
     syncWithSinagGridCloud();
   }
 
-  // Sync with SinagGrid Server every 3 seconds when Home Wi-Fi is connected!
-  if (millis() - lastSyncMs >= 3000) {
+  // Sync every 5 seconds — paused for 8s while user actively opens 192.168.4.1 so AP stays instant!
+  bool portalIdle = (lastPortalMs == 0) || (millis() - lastPortalMs > 8000);
+  if (portalIdle && millis() - lastSyncMs >= 5000) {
     lastSyncMs = millis();
     syncWithSinagGridCloud();
   }

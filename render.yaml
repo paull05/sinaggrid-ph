@@ -12,7 +12,7 @@ services:
       - key: SERVE_WEB_DIST
         value: "true"
       - key: DATABASE_URL
-        value: pglite://./data/pgdata
+        value: pglite://memory
       - key: CORS_ORIGIN
         value: https://sinaggrid-ph.onrender.com
       - key: JWT_ACCESS_SECRET
