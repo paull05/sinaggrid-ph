@@ -21,10 +21,10 @@ export function SolarHouseVisual({ data, lang }: Props) {
   const isThermal = latest.operatingMode === 'THERMAL_PROTECT';
 
   return (
-    <div className="rounded-2xl border border-[#8EB69B]/40 bg-white p-6 space-y-5">
+    <div className="rounded-2xl border border-[#235347]/15 bg-white p-6 shadow-[0_2px_12px_-4px_rgba(5,31,32,0.07)] space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <p className="text-[11px] font-mono uppercase tracking-[0.12em] text-[#235347]">
+          <p className="text-[10px] font-mono uppercase tracking-[0.14em] text-[#235347]/80">
             {lang === 'fil' ? 'Live Prototype Topology' : 'Live Prototype Topology'}
           </p>
           <h2 className="text-base font-bold tracking-tight text-[#051F20] mt-0.5">
@@ -34,18 +34,18 @@ export function SolarHouseVisual({ data, lang }: Props) {
 
         <div className="flex items-center gap-2">
           {analytics.runtimeBonusPct > 0 && (
-            <span className="rounded-full bg-[#DAF1DE] border border-[#8EB69B]/60 px-3 py-1 text-[11px] font-semibold text-[#051F20]">
+            <span className="rounded-full bg-[#DAF1DE] border border-[#235347]/20 px-3 py-1 text-[11px] font-semibold text-[#051F20]">
               +{analytics.runtimeBonusPct}% {lang === 'fil' ? 'Runtime Saved' : 'Runtime Saved'}
             </span>
           )}
-          <span className="rounded-full bg-[#0B2B26] px-3 py-1 font-mono text-[10px] font-semibold text-[#DAF1DE]">
+          <span className="rounded-full bg-[#051F20] px-3 py-1 font-mono text-[10px] font-semibold text-[#DAF1DE]">
             {latest.operatingMode.replace(/_/g, ' ')}
           </span>
         </div>
       </div>
 
       {/* Crisp Dark-Surface Architectural Blueprint Cutaway */}
-      <div className="w-full overflow-hidden rounded-2xl bg-gradient-to-b from-[#051F20] to-[#0B2B26] p-4 border border-[#163832]">
+      <div className="w-full overflow-hidden rounded-2xl bg-gradient-to-b from-[#051F20] to-[#0B2B26] p-4 border border-[#235347]/45 shadow-inner">
         <svg viewBox="0 0 560 270" className="w-full h-auto">
           {/* Weather / Solar Status Badge (Top Left) */}
           <g>

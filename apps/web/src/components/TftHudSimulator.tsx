@@ -37,14 +37,14 @@ export function TftHudSimulator({ data }: Props) {
   return (
     <div className="flex flex-col items-center">
       {/* Sleek Minimal Matte Hardware Bezel */}
-      <div className="rounded-[24px] bg-[#051F20] p-3.5 shadow-xl border border-[#235347]/70">
+      <div className="rounded-[24px] bg-[#051F20] p-3.5 shadow-[0_18px_36px_-14px_rgba(5,31,32,0.5)] border border-[#235347]/55">
         <div className="flex items-center justify-between px-1 pb-2 text-[9px] font-mono text-[#8EB69B]">
           <span>ILI9341 · 2.4&quot; SPI</span>
           <span>240×320</span>
         </div>
 
         {/* Exact 240x320 Display Viewport */}
-        <div className="w-[240px] h-[320px] rounded-xl overflow-hidden bg-[#051F20] border border-[#235347]/80 font-mono text-[#DAF1DE] flex flex-col justify-between select-none">
+        <div className="w-[240px] h-[320px] rounded-xl overflow-hidden bg-[#051F20] border border-[#235347]/60 font-mono text-[#DAF1DE] flex flex-col justify-between select-none">
           {/* Top Bar */}
           <div className="h-7 px-2.5 bg-[#0B2B26] border-b border-[#163832] flex items-center justify-between">
             <span className="text-[10px] font-bold tracking-wider text-[#DAF1DE]">
