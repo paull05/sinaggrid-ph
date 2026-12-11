@@ -7,8 +7,8 @@ interface Props {
 }
 
 /**
- * Interactive Architectural SVG of Paul's Miniature Smart Solar House.
- * Lights up / dims Tier 1, Tier 2 (Relay 1), and Tier 3 (Relay 2) dynamically!
+ * Ultra-Clean Architectural Smart Solar House Cutaway
+ * Unified strictly in Paul's 6-tone Emerald Palette (#051F20 -> #0B2B26 -> #163832 -> #235347 -> #8EB69B -> #DAF1DE).
  */
 export function SolarHouseVisual({ data, lang }: Props) {
   const { latest, zones, analytics } = data;
@@ -16,230 +16,243 @@ export function SolarHouseVisual({ data, lang }: Props) {
   const tier2 = zones.find((z) => z.priorityTier === 2);
   const tier3 = zones.find((z) => z.priorityTier === 3);
 
-  const isSunny = latest.solarPowerW >= 2.0;
+  const isHarvesting = latest.solarPowerW >= 2.0;
   const isStorm = latest.operatingMode === 'BROWNOUT_CRITICAL';
   const isThermal = latest.operatingMode === 'THERMAL_PROTECT';
 
   return (
-    <div className="rounded-2xl border border-stone-200/90 bg-white p-5 shadow-xs space-y-4">
+    <div className="rounded-2xl border border-[#8EB69B]/40 bg-white p-6 space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-sm font-bold text-stone-900">
-            {lang === 'fil'
-              ? 'Live Smart Solar House — Energy & Relay Map'
-              : 'Live Smart Solar House — Energy & Relay Map'}
-          </h2>
-          <p className="text-[11px] text-stone-500">
-            {lang === 'fil'
-              ? 'Makikita rito nang live ang 3-Tier Priority Load-Shedding ng miniature house ninyo.'
-              : 'Real-time visual state of your miniature solar panel, battery pack, and 2-relay priority zones.'}
+          <p className="text-[11px] font-mono uppercase tracking-[0.12em] text-[#235347]">
+            {lang === 'fil' ? 'Live Prototype Topology' : 'Live Prototype Topology'}
           </p>
+          <h2 className="text-base font-bold tracking-tight text-[#051F20] mt-0.5">
+            {lang === 'fil' ? 'Smart Solar House & Relay Flow' : 'Smart Solar House & Relay Flow'}
+          </h2>
         </div>
-        {analytics.runtimeBonusPct > 0 && (
-          <span className="rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1 text-[11px] font-semibold text-[#0F3D2E]">
-            +{analytics.runtimeBonusPct}% {lang === 'fil' ? 'Dagdag Emergency Runtime' : 'Emergency Runtime Saved'}
+
+        <div className="flex items-center gap-2">
+          {analytics.runtimeBonusPct > 0 && (
+            <span className="rounded-full bg-[#DAF1DE] border border-[#8EB69B]/60 px-3 py-1 text-[11px] font-semibold text-[#051F20]">
+              +{analytics.runtimeBonusPct}% {lang === 'fil' ? 'Runtime Saved' : 'Runtime Saved'}
+            </span>
+          )}
+          <span className="rounded-full bg-[#0B2B26] px-3 py-1 font-mono text-[10px] font-semibold text-[#DAF1DE]">
+            {latest.operatingMode.replace(/_/g, ' ')}
           </span>
-        )}
+        </div>
       </div>
 
-      <div className="w-full overflow-hidden rounded-xl border border-stone-200/70 bg-gradient-to-b from-[#F5F2EB] to-[#FAF8F4] p-3">
-        <svg viewBox="0 0 560 280" className="w-full h-auto">
-          {/* Sky Weather Indicator */}
-          {isSunny ? (
-            <g>
-              <circle cx="72" cy="48" r="22" fill="#F59E0B" opacity="0.22" />
-              <circle cx="72" cy="48" r="14" fill="#F59E0B" />
-              <text x="72" y="84" textAnchor="middle" fontSize="10" fontWeight="700" fill="#B45309">
-                SOLAR {latest.solarPowerW.toFixed(1)}W
-              </text>
-            </g>
-          ) : (
-            <g>
-              <rect x="44" y="38" width="56" height="22" rx="11" fill={isStorm ? '#64748B' : '#94A3B8'} />
-              <circle cx="62" cy="38" r="12" fill={isStorm ? '#475569' : '#94A3B8'} />
-              <circle cx="80" cy="40" r="10" fill={isStorm ? '#64748B' : '#CBD5E1'} />
-              <text x="72" y="78" textAnchor="middle" fontSize="10" fontWeight="700" fill={isStorm ? '#B91C1C' : '#64748B'}>
-                {isStorm ? 'TYPHOON / LOW SUN' : `CLOUDY ${latest.solarPowerW.toFixed(1)}W`}
-              </text>
-            </g>
-          )}
+      {/* Crisp Dark-Surface Architectural Blueprint Cutaway */}
+      <div className="w-full overflow-hidden rounded-2xl bg-gradient-to-b from-[#051F20] to-[#0B2B26] p-4 border border-[#163832]">
+        <svg viewBox="0 0 560 270" className="w-full h-auto">
+          {/* Weather / Solar Status Badge (Top Left) */}
+          <g>
+            <circle
+              cx="66"
+              cy="48"
+              r={isHarvesting ? 18 : 13}
+              fill={isHarvesting ? '#DAF1DE' : '#235347'}
+              opacity={isHarvesting ? '0.16' : '0.45'}
+            />
+            <circle
+              cx="66"
+              cy="48"
+              r="9"
+              fill={isStorm ? '#EF4444' : isHarvesting ? '#DAF1DE' : '#8EB69B'}
+            />
+            <text x="66" y="79" textAnchor="middle" fontSize="9.5" fontWeight="700" fill="#DAF1DE" fontFamily="monospace">
+              {isStorm ? 'BROWNOUT' : `${latest.solarPowerW.toFixed(1)}W PV`}
+            </text>
+          </g>
 
-          {/* House Roof Structure */}
-          <polygon points="130,108 285,34 440,108" fill="#1C1917" />
-          {/* Mounted Roof Solar Panel */}
+          {/* Roof Structure */}
+          <polygon points="132,102 286,28 440,102" fill="#163832" stroke="#235347" strokeWidth="1.5" />
+          {/* Mounted Solar Array */}
           <polygon
-            points="178,86 285,38 355,70 248,118"
-            fill={isSunny ? '#0F3D2E' : '#334155'}
-            stroke={isSunny ? '#F59E0B' : '#94A3B8'}
-            strokeWidth="2.5"
+            points="180,80 286,32 356,64 250,112"
+            fill={isHarvesting ? '#235347' : '#0B2B26'}
+            stroke={isHarvesting ? '#DAF1DE' : '#8EB69B'}
+            strokeWidth="2"
           />
-          <line x1="215" y1="69" x2="285" y2="101" stroke="#F59E0B" strokeWidth="1" opacity="0.5" />
-          <line x1="250" y1="53" x2="320" y2="85" stroke="#F59E0B" strokeWidth="1" opacity="0.5" />
-          <text x="268" y="82" textAnchor="middle" fontSize="9" fontWeight="700" fill="#FDE68A">
+          <line x1="216" y1="64" x2="286" y2="96" stroke="#8EB69B" strokeWidth="0.9" opacity="0.55" />
+          <line x1="252" y1="48" x2="322" y2="80" stroke="#8EB69B" strokeWidth="0.9" opacity="0.55" />
+          <text x="268" y="76" textAnchor="middle" fontSize="8.5" fontWeight="700" fill="#DAF1DE" fontFamily="monospace">
             MINI SOLAR PV
           </text>
 
-          {/* Animated Power Line: Solar -> Battery Pack */}
+          {/* Animated Flow: Roof Solar -> Battery Pack */}
           <path
-            d="M 245 110 L 118 110 L 118 152"
+            d="M 244 104 L 106 104 L 106 144"
             fill="none"
-            stroke={isSunny ? '#D97706' : '#CBD5E1'}
-            strokeWidth="3"
-            className={isSunny ? 'animate-flow' : ''}
+            stroke={isHarvesting ? '#DAF1DE' : '#235347'}
+            strokeWidth="2.5"
+            className={isHarvesting ? 'animate-flow' : ''}
           />
 
-          {/* Battery Bank Box (Left Side of House) */}
+          {/* Battery Bank Module */}
           <rect
-            x="56"
-            y="152"
-            width="92"
-            height="96"
-            rx="10"
-            fill="#FFFFFF"
-            stroke={isThermal ? '#DC2626' : '#0F3D2E'}
-            strokeWidth="2"
+            x="48"
+            y="144"
+            width="104"
+            height="98"
+            rx="12"
+            fill="#051F20"
+            stroke={isThermal ? '#EF4444' : '#8EB69B'}
+            strokeWidth="1.6"
           />
-          <text x="102" y="170" textAnchor="middle" fontSize="9" fontWeight="700" fill="#57534E">
+          <text x="100" y="164" textAnchor="middle" fontSize="8.5" fontWeight="700" fill="#8EB69B" fontFamily="monospace">
             BATTERY PACK
           </text>
-          {/* Battery Fill Bar */}
-          <rect x="70" y="178" width="64" height="34" rx="5" fill="#F5F5F4" stroke="#D6D3D1" />
+          <rect x="64" y="174" width="72" height="28" rx="6" fill="#0B2B26" stroke="#163832" />
           <rect
-            x="72"
-            y="180"
-            width={Math.max(4, (60 * latest.batterySocPct) / 100)}
-            height="30"
-            rx="4"
-            fill={latest.batterySocPct <= 35 ? '#DC2626' : latest.batterySocPct < 65 ? '#F59E0B' : '#16A34A'}
+            x="66"
+            y="176"
+            width={Math.max(4, (68 * latest.batterySocPct) / 100)}
+            height="24"
+            rx="4.5"
+            fill={latest.batterySocPct <= 35 ? '#EF4444' : latest.batterySocPct < 65 ? '#8EB69B' : '#DAF1DE'}
           />
-          <text x="102" y="199" textAnchor="middle" fontSize="12" fontWeight="700" fill="#1C1917">
+          <text
+            x="100"
+            y="192"
+            textAnchor="middle"
+            fontSize="11"
+            fontWeight="700"
+            fill={latest.batterySocPct > 55 ? '#051F20' : '#DAF1DE'}
+            fontFamily="monospace"
+          >
             {Math.round(latest.batterySocPct)}%
           </text>
-          <text x="102" y="228" textAnchor="middle" fontSize="9" fontWeight="600" fill={isThermal ? '#DC2626' : '#0F3D2E'}>
+          <text x="100" y="219" textAnchor="middle" fontSize="9" fill={isThermal ? '#EF4444' : '#DAF1DE'} fontFamily="monospace">
             {latest.batteryVoltageV.toFixed(2)}V · {latest.tempCelsius.toFixed(1)}°C
           </text>
-          <text x="102" y="241" textAnchor="middle" fontSize="8" fill="#78716C">
+          <text x="100" y="233" textAnchor="middle" fontSize="8" fill="#8EB69B" fontFamily="monospace">
             {analytics.remainingWh} Wh usable
           </text>
 
-          {/* Animated Power Bus: Battery -> House Zones */}
+          {/* Animated Flow: Battery -> House Load Bus */}
           <path
-            d="M 148 196 L 176 196"
+            d="M 152 192 L 178 192"
             fill="none"
-            stroke="#15803D"
-            strokeWidth="3"
+            stroke="#8EB69B"
+            strokeWidth="2.5"
             className="animate-flow"
           />
 
-          {/* House Main Body */}
-          <rect x="176" y="108" width="234" height="140" rx="8" fill="#FFFFFF" stroke="#D6D3D1" strokeWidth="2" />
+          {/* House Main Shell */}
+          <rect x="178" y="102" width="236" height="140" rx="10" fill="#0B2B26" stroke="#235347" strokeWidth="1.6" />
 
-          {/* ROOM 1: TIER 1 CRITICAL (Emergency + Wi-Fi) */}
+          {/* TIER 1 CRITICAL ROOM */}
           <rect
-            x="186"
-            y="120"
+            x="189"
+            y="114"
             width="102"
             height="116"
-            rx="6"
-            fill={tier1?.currentState ? '#ECFDF5' : '#F5F5F4'}
-            stroke={tier1?.currentState ? '#15803D' : '#A8A29E'}
-            strokeWidth="1.5"
+            rx="8"
+            fill={tier1?.currentState ? '#163832' : '#051F20'}
+            stroke={tier1?.currentState ? '#DAF1DE' : '#235347'}
+            strokeWidth="1.3"
           />
           <circle
-            cx="237"
-            cy="148"
-            r="12"
-            fill={tier1?.currentState ? '#22C55E' : '#D6D3D1'}
-            opacity={tier1?.currentState ? '0.9' : '0.4'}
+            cx="240"
+            cy="142"
+            r="11"
+            fill={tier1?.currentState ? '#DAF1DE' : '#235347'}
+            opacity={tier1?.currentState ? '0.95' : '0.35'}
           />
-          <text x="237" y="177" textAnchor="middle" fontSize="9.5" fontWeight="700" fill="#0F3D2E">
-            TIER 1 · CRITICAL
+          <text x="240" y="172" textAnchor="middle" fontSize="9" fontWeight="700" fill="#DAF1DE" fontFamily="monospace">
+            TIER 1 · CRIT
           </text>
-          <text x="237" y="191" textAnchor="middle" fontSize="8.5" fill="#57534E">
+          <text x="240" y="186" textAnchor="middle" fontSize="8" fill="#8EB69B">
             Emergency + Wi-Fi
           </text>
-          <rect
-            x="206"
-            y="204"
-            width="62"
-            height="18"
-            rx="9"
-            fill={tier1?.currentState ? '#0F3D2E' : '#DC2626'}
-          />
-          <text x="237" y="216" textAnchor="middle" fontSize="8.5" fontWeight="700" fill="#FFFFFF">
+          <rect x="208" y="199" width="64" height="18" rx="9" fill={tier1?.currentState ? '#DAF1DE' : '#EF4444'} />
+          <text
+            x="240"
+            y="211"
+            textAnchor="middle"
+            fontSize="8"
+            fontWeight="700"
+            fill={tier1?.currentState ? '#051F20' : '#FFFFFF'}
+            fontFamily="monospace"
+          >
             {tier1?.currentState ? 'PROTECTED' : 'CUTOFF'}
           </text>
 
-          {/* ROOM 2: TIER 2 ESSENTIAL (Relay 1 · GPIO 26) */}
+          {/* TIER 2 ESSENTIAL ROOM (RELAY 1) */}
           <rect
-            x="298"
-            y="120"
+            x="301"
+            y="114"
             width="102"
             height="116"
-            rx="6"
-            fill={tier2?.currentState ? '#FFFBEB' : '#F5F5F4'}
-            stroke={tier2?.currentState ? '#D97706' : '#A8A29E'}
-            strokeWidth="1.5"
+            rx="8"
+            fill={tier2?.currentState ? '#163832' : '#051F20'}
+            stroke={tier2?.currentState ? '#8EB69B' : '#235347'}
+            strokeWidth="1.3"
           />
           <circle
-            cx="349"
-            cy="148"
-            r="12"
-            fill={tier2?.currentState ? '#F59E0B' : '#D6D3D1'}
-            opacity={tier2?.currentState ? '0.9' : '0.35'}
+            cx="352"
+            cy="142"
+            r="11"
+            fill={tier2?.currentState ? '#DAF1DE' : '#235347'}
+            opacity={tier2?.currentState ? '0.9' : '0.3'}
           />
-          <text x="349" y="177" textAnchor="middle" fontSize="9.5" fontWeight="700" fill="#1C1917">
-            TIER 2 · RELAY 1
+          <text x="352" y="172" textAnchor="middle" fontSize="9" fontWeight="700" fill="#DAF1DE" fontFamily="monospace">
+            TIER 2 · RLY1
           </text>
-          <text x="349" y="191" textAnchor="middle" fontSize="8.5" fill="#57534E">
+          <text x="352" y="186" textAnchor="middle" fontSize="8" fill="#8EB69B">
             Living / Fan (G26)
           </text>
-          <rect
-            x="318"
-            y="204"
-            width="62"
-            height="18"
-            rx="9"
-            fill={tier2?.currentState ? '#D97706' : '#991B1B'}
-          />
-          <text x="349" y="216" textAnchor="middle" fontSize="8.5" fontWeight="700" fill="#FFFFFF">
+          <rect x="320" y="199" width="64" height="18" rx="9" fill={tier2?.currentState ? '#8EB69B' : '#991B1B'} />
+          <text
+            x="352"
+            y="211"
+            textAnchor="middle"
+            fontSize="8"
+            fontWeight="700"
+            fill={tier2?.currentState ? '#051F20' : '#FFFFFF'}
+            fontFamily="monospace"
+          >
             {tier2?.currentState ? 'ACTIVE ON' : 'AUTO SHED'}
           </text>
 
-          {/* OUTDOOR PORCH: TIER 3 COMFORT (Relay 2 · GPIO 27) */}
+          {/* TIER 3 COMFORT PORCH (RELAY 2) */}
           <rect
-            x="426"
-            y="136"
-            width="102"
+            x="428"
+            y="130"
+            width="100"
             height="112"
-            rx="8"
-            fill={tier3?.currentState ? '#FFFBEB' : '#F5F5F4'}
-            stroke={tier3?.currentState ? '#F59E0B' : '#D6D3D1'}
-            strokeWidth="1.5"
+            rx="10"
+            fill={tier3?.currentState ? '#163832' : '#051F20'}
+            stroke={tier3?.currentState ? '#8EB69B' : '#235347'}
+            strokeWidth="1.3"
             strokeDasharray={tier3?.currentState ? '' : '4 3'}
           />
           <circle
-            cx="477"
-            cy="164"
-            r="11"
-            fill={tier3?.currentState ? '#FBBF24' : '#D6D3D1'}
-            opacity={tier3?.currentState ? '0.95' : '0.35'}
+            cx="478"
+            cy="158"
+            r="10"
+            fill={tier3?.currentState ? '#DAF1DE' : '#235347'}
+            opacity={tier3?.currentState ? '0.88' : '0.3'}
           />
-          <text x="477" y="190" textAnchor="middle" fontSize="9.5" fontWeight="700" fill="#1C1917">
-            TIER 3 · RELAY 2
+          <text x="478" y="185" textAnchor="middle" fontSize="9" fontWeight="700" fill="#DAF1DE" fontFamily="monospace">
+            TIER 3 · RLY2
           </text>
-          <text x="477" y="204" textAnchor="middle" fontSize="8.5" fill="#57534E">
+          <text x="478" y="199" textAnchor="middle" fontSize="8" fill="#8EB69B">
             Porch Light (G27)
           </text>
-          <rect
-            x="446"
-            y="216"
-            width="62"
-            height="18"
-            rx="9"
-            fill={tier3?.currentState ? '#D97706' : '#991B1B'}
-          />
-          <text x="477" y="228" textAnchor="middle" fontSize="8.5" fontWeight="700" fill="#FFFFFF">
+          <rect x="446" y="211" width="64" height="18" rx="9" fill={tier3?.currentState ? '#8EB69B' : '#991B1B'} />
+          <text
+            x="478"
+            y="223"
+            textAnchor="middle"
+            fontSize="8"
+            fontWeight="700"
+            fill={tier3?.currentState ? '#051F20' : '#FFFFFF'}
+            fontFamily="monospace"
+          >
             {tier3?.currentState ? 'ACTIVE ON' : 'AUTO SHED'}
           </text>
         </svg>

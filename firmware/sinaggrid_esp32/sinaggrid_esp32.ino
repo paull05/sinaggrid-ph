@@ -58,15 +58,15 @@ const char* DEVICE_KEY    = "sinaggrid_dev_esp32_key_2026";
 #define PIN_BUZZER    25
 #define PIN_BTN_SCR   14   // Screen switch push button (INPUT_PULLUP)
 
-// ===================== COLOR PALETTE (RGB565) =====================
-#define COL_BG        0x0082  // Deep Dark Forest (#06120E)
-#define COL_CARD      0x0903  // Forest Card (#0B1F18)
-#define COL_BORDER    0x1245  // Subtle Emerald Border
-#define COL_EMERALD   0x262B  // Vibrant Emerald (#22C55E)
-#define COL_GOLD      0xFCE0  // Solar Gold (#F59E0B)
-#define COL_RED       0xF208  // Alert Red (#EF4444)
-#define COL_WHITE     0xFFFF
-#define COL_MUTED     0x94B2
+// ===================== COLOR PALETTE (RGB565 — Exact 6-Tone Emerald Palette) =====================
+#define COL_BG        0x00E4  // #051F20 Abyssal Pine
+#define COL_CARD      0x0944  // #0B2B26 Deep Forest Slate
+#define COL_BORDER    0x11C6  // #163832 Canopy Pine
+#define COL_EMERALD   0x22A8  // #235347 Alpine Emerald
+#define COL_GOLD      0xDF9B  // #DAF1DE Mint Dew Highlight
+#define COL_RED       0xF208  // #EF4444 Critical Fault Only
+#define COL_WHITE     0xDF9B  // #DAF1DE Crisp Mint Text
+#define COL_MUTED     0x8DB3  // #8EB69B Mist Sage Labels
 
 Adafruit_ILI9341 tft = Adafruit_ILI9341(TFT_CS, TFT_DC, TFT_RST);
 DHT dht(PIN_DHT, DHT_TYPE);

@@ -1,19 +1,27 @@
 @import "tailwindcss";
 
+:root {
+  --sg-950: #051F20;
+  --sg-900: #0B2B26;
+  --sg-800: #163832;
+  --sg-700: #235347;
+  --sg-400: #8EB69B;
+  --sg-100: #DAF1DE;
+}
+
 @layer base {
   body {
     font-family: 'Inter', system-ui, -apple-system, sans-serif;
-    background-color: #FBF9F5;
-    color: #1C1917;
+    background-color: #F4FAF5;
+    color: #051F20;
   }
   code, pre, .font-mono {
     font-family: 'JetBrains Mono', ui-monospace, monospace;
   }
 }
 
-.hero-glow {
-  background: radial-gradient(ellipse 85% 42% at 50% -12%, rgba(217, 119, 6, 0.10), transparent 65%),
-              radial-gradient(ellipse 65% 36% at 15% 5%, rgba(15, 61, 46, 0.08), transparent 60%);
+.sg-canvas-glow {
+  background: radial-gradient(ellipse 80% 45% at 50% -18%, rgba(142, 182, 155, 0.28), transparent 68%);
 }
 
 @keyframes dashFlow {
@@ -23,6 +31,6 @@
 }
 
 .animate-flow {
-  stroke-dasharray: 6 6;
-  animation: dashFlow 0.9s linear infinite;
+  stroke-dasharray: 5 5;
+  animation: dashFlow 1s linear infinite;
 }
