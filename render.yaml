@@ -4,7 +4,7 @@ services:
     runtime: node
     plan: free
     buildCommand: npm install --include=dev && npm run build
-    startCommand: npm start
+    startCommand: node apps/api/dist/server.js
     healthCheckPath: /api/v1/health
     envVars:
       - key: NODE_ENV
@@ -12,7 +12,7 @@ services:
       - key: SERVE_WEB_DIST
         value: "true"
       - key: DATABASE_URL
-        value: pglite://memory
+        sync: false
       - key: CORS_ORIGIN
         value: https://sinaggrid-ph.onrender.com
       - key: JWT_ACCESS_SECRET

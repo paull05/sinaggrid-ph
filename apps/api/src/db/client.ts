@@ -1,8 +1,11 @@
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import { Pool, type PoolClient, type QueryResultRow } from 'pg';
-import { PGlite } from '@electric-sql/pglite';
+import type { PGlite as PGliteType } from '@electric-sql/pglite';
 import { env } from '../config/env.js';
+
+const require = createRequire(import.meta.url);
 
 export interface QueryResponse<T extends QueryResultRow = QueryResultRow> {
   rows: T[];
@@ -83,10 +86,12 @@ class PgPoolAdapter implements DatabaseClient {
 
 class PGliteAdapter implements DatabaseClient {
   mode: 'pglite' = 'pglite';
-  private db: PGlite;
+  private db: PGliteType;
   private txQueue: Promise<unknown> = Promise.resolve();
 
   constructor(dataDir?: string) {
+    // Lazy-load PGlite WASM only when pglite:// is actually used so cloud PostgreSQL uses <60MB RAM!
+    const { PGlite } = require('@electric-sql/pglite') as { PGlite: typeof PGliteType };
     if (dataDir && dataDir !== 'memory') {
       const resolved = path.resolve(process.cwd(), dataDir);
       fs.mkdirSync(resolved, { recursive: true });
