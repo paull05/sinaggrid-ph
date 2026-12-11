@@ -22,8 +22,16 @@ export function createApp() {
   app.use(
     cors({
       origin: (origin, cb) => {
-        if (!origin || origins.includes(origin) || env.NODE_ENV !== 'production') cb(null, true);
-        else cb(new Error('CORS blocked'));
+        if (
+          !origin ||
+          origins.includes(origin) ||
+          origin.endsWith('.onrender.com') ||
+          env.NODE_ENV !== 'production'
+        ) {
+          cb(null, true);
+        } else {
+          cb(new Error('CORS blocked'));
+        }
       },
       credentials: true,
     })

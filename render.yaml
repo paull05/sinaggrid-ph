@@ -11,11 +11,11 @@ services:
         value: production
       - key: SERVE_WEB_DIST
         value: "true"
+      - key: DATABASE_URL
+        value: pglite://./data/pgdata
+      - key: CORS_ORIGIN
+        value: https://sinaggrid-ph.onrender.com
       - key: JWT_ACCESS_SECRET
         generateValue: true
       - key: JWT_REFRESH_SECRET
         generateValue: true
-      - key: DATABASE_URL
-        sync: false
-      - key: CORS_ORIGIN
-        sync: false
