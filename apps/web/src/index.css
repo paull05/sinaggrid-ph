@@ -12,7 +12,7 @@
 @layer base {
   body {
     font-family: 'Inter', system-ui, -apple-system, sans-serif;
-    background-color: #F6FAF7;
+    background-color: #EDF5EF;
     color: #051F20;
     -webkit-font-smoothing: antialiased;
   }

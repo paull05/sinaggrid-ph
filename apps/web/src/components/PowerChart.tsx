@@ -105,9 +105,9 @@ export function PowerChart({ history, lang }: Props) {
   const hovered = hoverIdx !== null ? history[hoverIdx] : null;
 
   return (
-    <div className="rounded-2xl border border-[#DCE8E0] bg-white overflow-hidden">
+    <div className="rounded-2xl border border-[#8EB69B]/75 bg-white shadow-[0_1px_3px_rgba(5,31,32,0.06)] overflow-hidden">
       {/* Clean Top Bar */}
-      <div className="px-6 py-4 border-b border-[#EAF2EC] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="px-6 py-4 border-b border-[#D4E6D9] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h2 className="text-sm font-semibold text-[#051F20]">
             {view === 'power'

@@ -25,7 +25,8 @@ import { apiRequest, type DashboardSnapshot, type LoadZone, type SimulationScena
 type ActiveTab = 'overview' | 'controls' | 'telemetry';
 type AlertFilter = 'all' | 'open' | 'resolved';
 
-const CARD = 'rounded-2xl border border-[#DCE8E0] bg-white';
+const CARD =
+  'rounded-2xl border border-[#8EB69B]/75 bg-white shadow-[0_1px_3px_rgba(5,31,32,0.06)]';
 
 const PINOUT_ROWS = [
   ['2.4" TFT SPI (ILI9341)', 'SCK 18 · MOSI 23 · MISO 19 · CS 5 · DC 16 · RST 17'],
@@ -196,7 +197,7 @@ export function App() {
       : alerts;
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F6FAF7] text-[#051F20]">
+    <div className="min-h-screen flex flex-col bg-[#EDF5EF] text-[#051F20]">
       {/* Refined Deep Forest Top Bar */}
       <header className="sticky top-0 z-30 bg-[#0B2B26] text-[#DAF1DE] border-b border-[#163832]">
         <div className="mx-auto flex h-15 max-w-6xl items-center justify-between px-5 gap-4">
@@ -816,7 +817,7 @@ export function App() {
         </div>
       </main>
 
-      <footer className="border-t border-[#DCE8E0] bg-white py-4 text-xs text-[#235347]">
+      <footer className="border-t border-[#8EB69B]/60 bg-white py-4 text-xs text-[#235347]">
         <div className="mx-auto max-w-6xl px-5 flex flex-col sm:flex-row items-center justify-between gap-2">
           <span>
             <strong className="text-[#051F20]">SinagGrid PH</strong> · Autonomous ESP32 Smart Solar Microgrid

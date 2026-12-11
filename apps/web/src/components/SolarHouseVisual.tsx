@@ -22,8 +22,8 @@ export function SolarHouseVisual({ data, lang }: Props) {
   const isThermal = latest.operatingMode === 'THERMAL_PROTECT';
 
   return (
-    <div className="rounded-2xl border border-[#DCE8E0] bg-white overflow-hidden">
-      <div className="px-6 py-4 border-b border-[#EAF2EC] flex flex-wrap items-center justify-between gap-2">
+    <div className="rounded-2xl border border-[#8EB69B]/75 bg-white shadow-[0_1px_3px_rgba(5,31,32,0.06)] overflow-hidden">
+      <div className="px-6 py-4 border-b border-[#D4E6D9] flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-sm font-semibold text-[#051F20]">
             {lang === 'fil' ? 'Smart Solar House — Live Relay Topology' : 'Smart Solar House — Live Relay Topology'}
