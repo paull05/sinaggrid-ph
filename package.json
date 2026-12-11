@@ -1,0 +1,23 @@
+{
+  "name": "sinaggrid-ph",
+  "version": "1.0.0",
+  "private": true,
+  "description": "SinagGrid PH — Autonomous Smart Solar Microgrid, Priority Brownout Load-Shedding & Energy Intelligence System (ESP32 + 2.4\" TFT HUD + Full-Stack Web Platform)",
+  "workspaces": [
+    "apps/api",
+    "apps/web"
+  ],
+  "scripts": {
+    "dev": "concurrently -n API,WEB -c green,yellow \"npm --workspace=apps/api run dev\" \"npm --workspace=apps/web run dev\"",
+    "start": "npm --workspace=apps/api run start",
+    "db:migrate": "npm --workspace=apps/api run db:migrate",
+    "db:seed": "npm --workspace=apps/api run db:seed",
+    "typecheck": "npm --workspace=apps/api run typecheck && npm --workspace=apps/web run typecheck",
+    "test": "npm --workspace=apps/api run test",
+    "build": "npm --workspace=apps/api run build && npm --workspace=apps/web run build",
+    "verify": "npm run typecheck && npm run test && npm run build"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}

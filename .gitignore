@@ -1,0 +1,15 @@
+node_modules/
+apps/*/node_modules/
+dist/
+apps/*/dist/
+.env
+.env.local
+apps/*/.env
+data/
+apps/api/data/
+.pio/
+firmware/**/.pio/
+*.log
+*.tsbuildinfo
+.DS_Store
+Thumbs.db

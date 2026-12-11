@@ -1,0 +1,50 @@
+import cookieParser from 'cookie-parser';
+import cors from 'cors';
+import express from 'express';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import helmet from 'helmet';
+import { env } from './config/env.js';
+import { errorHandler } from './middleware/errorHandler.js';
+import { v1Router } from './routes/index.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+export function createApp() {
+  const app = express();
+  app.disable('x-powered-by');
+  if (env.NODE_ENV === 'production') app.set('trust proxy', 1);
+  app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
+
+  const origins = env.CORS_ORIGIN.split(',').map((s) => s.trim().replace(/\/+$/, ''));
+  app.use(
+    cors({
+      origin: (origin, cb) => {
+        if (!origin || origins.includes(origin) || env.NODE_ENV !== 'production') cb(null, true);
+        else cb(new Error('CORS blocked'));
+      },
+      credentials: true,
+    })
+  );
+
+  app.use(cookieParser());
+  app.use(express.json({ limit: '2mb' }));
+  app.use('/api/v1', v1Router);
+
+  const webDistDir = path.resolve(__dirname, '../../web/dist');
+  if (env.NODE_ENV === 'production' && env.SERVE_WEB_DIST === 'true' && fs.existsSync(path.join(webDistDir, 'index.html'))) {
+    app.use(express.static(webDistDir, { maxAge: '1h' }));
+    app.get('*', (req, res, next) => {
+      if (req.path.startsWith('/api')) return next();
+      res.sendFile(path.join(webDistDir, 'index.html'));
+    });
+  }
+
+  app.use((_req, res) => {
+    res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Endpoint not found.' } });
+  });
+  app.use(errorHandler);
+  return app;
+}
