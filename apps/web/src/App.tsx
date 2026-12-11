@@ -13,8 +13,8 @@ import {
   ShieldCheck,
   Sliders,
   Sun,
-  Terminal,
   Wifi,
+  X,
   Zap,
 } from 'lucide-react';
 import { PowerChart } from './components/PowerChart';
@@ -25,30 +25,55 @@ import { apiRequest, type DashboardSnapshot, type LoadZone, type SimulationScena
 type ActiveTab = 'overview' | 'controls' | 'telemetry';
 type AlertFilter = 'all' | 'open' | 'resolved';
 
-const CARD_SURFACE =
-  'rounded-2xl border border-[#235347]/15 bg-white shadow-[0_2px_12px_-4px_rgba(5,31,32,0.07)]';
+const CARD = 'rounded-2xl border border-[#DCE8E0] bg-white';
+
+const PINOUT_ROWS = [
+  ['2.4" TFT SPI (ILI9341)', 'SCK 18 · MOSI 23 · MISO 19 · CS 5 · DC 16 · RST 17'],
+  ['Relay 1 (Tier 2 Essential)', 'GPIO 26 (Living Room / Mini Fan)'],
+  ['Relay 2 (Tier 3 Comfort)', 'GPIO 27 (Porch / Outdoor Light)'],
+  ['Solar & Battery Voltage', 'GPIO 34 & GPIO 35 (ADC1 · Wi-Fi Safe)'],
+  ['LDR & DHT11/22 Temp', 'GPIO 32 (ADC1) & GPIO 33'],
+  ['Buzzer & Screen Button', 'GPIO 25 & GPIO 14 (INPUT_PULLUP)'],
+  ['Reserved I2C (INA219)', 'GPIO 21 (SDA) & GPIO 22 (SCL)'],
+];
 
 export function App() {
   const [lang, setLang] = useState<'fil' | 'en'>('fil');
   const [tab, setTab] = useState<ActiveTab>('overview');
   const [alertFilter, setAlertFilter] = useState<AlertFilter>('all');
+  const [showHardwareModal, setShowHardwareModal] = useState(false);
+
   const [data, setData] = useState<DashboardSnapshot | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [activeSim, setActiveSim] = useState<SimulationScenario | null>('SUNNY_NOON');
-  const [rateInput, setRateInput] = useState('12.50');
   const [toast, setToast] = useState<string | null>(null);
+
+  // Full editable Microgrid Settings (wired to PostgreSQL!)
+  const [settingsForm, setSettingsForm] = useState({
+    utilityRatePhp: '12.50',
+    batteryCapacityWh: '37',
+    reserveSocPct: '15',
+  });
+  const [settingsLoaded, setSettingsLoaded] = useState(false);
 
   const t = (fil: string, en: string) => (lang === 'fil' ? fil : en);
 
-  const load = async () => {
+  const load = async (syncForm = false) => {
     const snap = await apiRequest<DashboardSnapshot>('/dashboard?device=SG-HOUSE-01');
     setData(snap);
-    setRateInput(String(snap.device.utilityRatePhp));
+    if (syncForm || !settingsLoaded) {
+      setSettingsForm({
+        utilityRatePhp: String(snap.device.utilityRatePhp),
+        batteryCapacityWh: String(snap.device.batteryCapacityWh),
+        reserveSocPct: String(snap.device.reserveSocPct),
+      });
+      setSettingsLoaded(true);
+    }
   };
 
   useEffect(() => {
-    load();
-    const timer = setInterval(load, 6000);
+    load(true);
+    const timer = setInterval(() => load(false), 6000);
     return () => clearInterval(timer);
   }, []);
 
@@ -60,8 +85,8 @@ export function App() {
         method: 'POST',
         body: JSON.stringify({ scenario }),
       });
-      await load();
-      setToast(`${label} · ${t('Na-update ang House & 2.4" TFT HUD', 'House & 2.4" TFT HUD updated')}`);
+      await load(false);
+      setToast(`${label} — ${t('na-update na ang telemetry, relays, at 2.4" TFT HUD.', 'telemetry, relays, and 2.4" TFT HUD updated.')}`);
     } finally {
       setBusy(null);
     }
@@ -75,7 +100,8 @@ export function App() {
         method: 'PATCH',
         body: JSON.stringify({ currentState: !z.currentState, manualOverride: true }),
       });
-      await load();
+      await load(false);
+      setToast(`${z.zoneName}: ${!z.currentState ? 'FORCED ON' : 'FORCED OFF'} (queued to ESP32)`);
     } finally {
       setBusy(null);
     }
@@ -88,7 +114,8 @@ export function App() {
         method: 'PATCH',
         body: JSON.stringify({ manualOverride: false }),
       });
-      await load();
+      await load(false);
+      setToast(`${z.zoneName}: ${t('balik sa Auto Load-Shedding.', 'returned to Auto Load-Shedding.')}`);
     } finally {
       setBusy(null);
     }
@@ -102,30 +129,50 @@ export function App() {
         restoreAboveSocPct: Math.min(95, shedBelowSocPct + 10),
       }),
     });
-    await load();
+    await load(false);
   };
 
-  const saveUtilityRate = async (e: React.FormEvent) => {
+  const saveMicrogridSettings = async (e: React.FormEvent) => {
     e.preventDefault();
-    await apiRequest('/devices/SG-HOUSE-01/settings', {
-      method: 'PATCH',
-      body: JSON.stringify({ utilityRatePhp: Number(rateInput) }),
-    });
-    await load();
-    setToast(t('Na-save ang bagong ₱/kWh rate.', 'Saved updated ₱/kWh utility rate.'));
+    setBusy('settings');
+    try {
+      await apiRequest('/devices/SG-HOUSE-01/settings', {
+        method: 'PATCH',
+        body: JSON.stringify({
+          utilityRatePhp: Number(settingsForm.utilityRatePhp),
+          batteryCapacityWh: Number(settingsForm.batteryCapacityWh),
+          reserveSocPct: Number(settingsForm.reserveSocPct),
+        }),
+      });
+      await load(true);
+      setToast(t('Na-save ang microgrid parameters sa PostgreSQL.', 'Saved microgrid parameters to PostgreSQL.'));
+    } finally {
+      setBusy(null);
+    }
   };
 
   const handleResolveAlert = async (id: string) => {
     await apiRequest(`/alerts/${id}/resolve`, { method: 'POST' });
-    await load();
+    await load(false);
+  };
+
+  const handleResolveAllAlerts = async () => {
+    if (!data) return;
+    const open = data.alerts.filter((a) => !a.resolved);
+    if (open.length === 0) return;
+    setBusy('resolve-all');
+    try {
+      await Promise.all(open.map((a) => apiRequest(`/alerts/${a.id}/resolve`, { method: 'POST' })));
+      await load(false);
+      setToast(t(`Na-resolve ang ${open.length} alert(s).`, `Resolved ${open.length} alert(s).`));
+    } finally {
+      setBusy(null);
+    }
   };
 
   const formatTimestamp = (iso: string) => {
     try {
-      return new Date(iso).toLocaleTimeString('en-PH', {
-        hour: '2-digit',
-        minute: '2-digit',
-      });
+      return new Date(iso).toLocaleTimeString('en-PH', { hour: '2-digit', minute: '2-digit' });
     } catch {
       return '';
     }
@@ -133,8 +180,8 @@ export function App() {
 
   if (!data) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#F4FAF5] text-xs font-mono text-[#235347]">
-        INITIALIZING SINAGGRID PH...
+      <div className="min-h-screen flex items-center justify-center bg-[#F6FAF7] text-xs font-mono text-[#235347]">
+        LOADING SINAGGRID PH...
       </div>
     );
   }
@@ -149,27 +196,25 @@ export function App() {
       : alerts;
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F4FAF5] text-[#051F20]">
-      {/* Deep Obsidian Forest Top Navigation */}
-      <header className="sticky top-0 z-30 bg-[#051F20] text-[#DAF1DE] border-b border-[#235347]/40">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5 gap-4">
+    <div className="min-h-screen flex flex-col bg-[#F6FAF7] text-[#051F20]">
+      {/* Refined Deep Forest Top Bar */}
+      <header className="sticky top-0 z-30 bg-[#0B2B26] text-[#DAF1DE] border-b border-[#163832]">
+        <div className="mx-auto flex h-15 max-w-6xl items-center justify-between px-5 gap-4">
           {/* Brand */}
-          <div className="flex items-center gap-3 shrink-0">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#163832] border border-[#235347]/70 text-[#DAF1DE]">
-              <Sun className="h-4.5 w-4.5" />
+          <div className="flex items-center gap-2.5 shrink-0">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#163832] border border-[#235347] text-[#DAF1DE]">
+              <Sun className="h-4 w-4" />
             </div>
             <div className="leading-none">
-              <span className="text-[15px] font-bold tracking-[-0.02em] text-[#DAF1DE]">
-                SinagGrid
-              </span>
-              <span className="ml-1.5 rounded bg-[#235347] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#DAF1DE]">
+              <span className="text-[15px] font-bold tracking-[-0.02em] text-[#DAF1DE]">SinagGrid</span>
+              <span className="ml-1.5 rounded bg-[#235347] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#DAF1DE]">
                 PH
               </span>
             </div>
           </div>
 
-          {/* Clean Segmented Navigation */}
-          <nav className="hidden md:flex items-center gap-1 rounded-xl bg-[#0B2B26] border border-[#235347]/40 p-1">
+          {/* Segmented Navigation */}
+          <nav className="hidden md:flex items-center gap-1 rounded-lg bg-[#051F20] border border-[#163832] p-1">
             {(
               [
                 ['overview', t('Overview', 'Overview'), LayoutDashboard],
@@ -181,18 +226,18 @@ export function App() {
                 key={key}
                 type="button"
                 onClick={() => setTab(key)}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 rounded-md px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                   tab === key
-                    ? 'bg-[#DAF1DE] text-[#051F20]'
-                    : 'text-[#8EB69B] hover:text-[#DAF1DE] hover:bg-[#163832]/80'
+                    ? 'bg-[#DAF1DE] text-[#051F20] font-semibold'
+                    : 'text-[#8EB69B] hover:text-[#DAF1DE]'
                 }`}
               >
                 <Icon className="h-3.5 w-3.5" />
                 {label}
                 {key === 'telemetry' && openAlerts.length > 0 && (
                   <span
-                    className={`ml-0.5 rounded-full px-1.5 text-[10px] font-mono ${
-                      tab === key ? 'bg-[#051F20] text-[#DAF1DE]' : 'bg-[#235347] text-[#DAF1DE]'
+                    className={`ml-0.5 rounded px-1.5 text-[10px] font-mono ${
+                      tab === key ? 'bg-[#0B2B26] text-[#DAF1DE]' : 'bg-[#163832] text-[#DAF1DE]'
                     }`}
                   >
                     {openAlerts.length}
@@ -202,18 +247,22 @@ export function App() {
             ))}
           </nav>
 
-          {/* Right Status + FIL | EN */}
-          <div className="flex items-center gap-2.5 shrink-0">
-            <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-[#0B2B26] border border-[#235347]/60 px-3 py-1 font-mono text-[10px] text-[#DAF1DE]">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#8EB69B] animate-pulse" />
+          {/* Right Controls: Hardware Pinout Modal + FIL | EN */}
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setShowHardwareModal(true)}
+              className="hidden sm:inline-flex items-center gap-1.5 rounded-lg bg-[#163832] hover:bg-[#235347] border border-[#235347] px-2.5 py-1.5 font-mono text-[10px] text-[#DAF1DE] transition-colors cursor-pointer"
+            >
+              <Cpu className="h-3.5 w-3.5 text-[#8EB69B]" />
               {device.deviceCode}
-            </span>
+            </button>
 
-            <div className="inline-flex rounded-lg bg-[#0B2B26] border border-[#235347]/45 p-0.5 text-[10px] font-semibold">
+            <div className="inline-flex rounded-lg bg-[#051F20] border border-[#163832] p-0.5 text-[10px] font-semibold">
               <button
                 type="button"
                 onClick={() => setLang('fil')}
-                className={`rounded-md px-2 py-1 cursor-pointer transition-all ${
+                className={`rounded px-2 py-1 cursor-pointer transition-colors ${
                   lang === 'fil' ? 'bg-[#235347] text-[#DAF1DE]' : 'text-[#8EB69B]'
                 }`}
               >
@@ -222,7 +271,7 @@ export function App() {
               <button
                 type="button"
                 onClick={() => setLang('en')}
-                className={`rounded-md px-2 py-1 cursor-pointer transition-all ${
+                className={`rounded px-2 py-1 cursor-pointer transition-colors ${
                   lang === 'en' ? 'bg-[#235347] text-[#DAF1DE]' : 'text-[#8EB69B]'
                 }`}
               >
@@ -232,21 +281,21 @@ export function App() {
           </div>
         </div>
 
-        {/* Mobile Segmented Tabs */}
-        <div className="md:hidden border-t border-[#163832] px-4 py-2 flex gap-1.5 bg-[#0B2B26]">
+        {/* Mobile Tabs */}
+        <div className="md:hidden border-t border-[#163832] px-4 py-2 flex gap-1.5 bg-[#051F20]">
           {(
             [
-              ['overview', t('Overview', 'Overview')],
-              ['controls', t('Relays', 'Relays')],
-              ['telemetry', `${t('Charts', 'Charts')} (${openAlerts.length})`],
+              ['overview', 'Overview'],
+              ['controls', 'Relays'],
+              ['telemetry', `Charts (${openAlerts.length})`],
             ] as const
           ).map(([key, label]) => (
             <button
               key={key}
               type="button"
               onClick={() => setTab(key)}
-              className={`flex-1 rounded-lg py-1.5 text-xs font-semibold ${
-                tab === key ? 'bg-[#DAF1DE] text-[#051F20]' : 'text-[#8EB69B]'
+              className={`flex-1 rounded-md py-1.5 text-xs font-medium ${
+                tab === key ? 'bg-[#DAF1DE] text-[#051F20] font-semibold' : 'text-[#8EB69B]'
               }`}
             >
               {label}
@@ -255,38 +304,38 @@ export function App() {
         </div>
       </header>
 
-      <main className="flex-1 sg-canvas-glow">
-        <div className="mx-auto max-w-6xl px-5 py-8 space-y-7">
-          {/* Sleek Monochrome Scenario Bar */}
-          <section className={`${CARD_SURFACE} px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3`}>
+      <main className="flex-1">
+        <div className="mx-auto max-w-6xl px-5 py-7 space-y-6">
+          {/* Clean Test Scenario Strip */}
+          <section className={`${CARD} px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3`}>
             <div className="flex items-center gap-2 shrink-0">
               <span className="h-2 w-2 rounded-full bg-[#235347]" />
               <span className="text-xs font-semibold text-[#051F20]">
-                {t('Simulate:', 'Simulate:')}
+                {t('Test Scenario:', 'Test Scenario:')}
               </span>
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5">
               {(
                 [
-                  ['SUNNY_NOON', t('Sunny 88%', 'Sunny 88%'), Sun],
-                  ['CLOUDY_AFTERNOON', t('Cloudy · Shed T3', 'Cloudy · Shed T3'), CloudRain],
-                  ['TYPHOON_BROWNOUT', t('Brownout · Shed T2/T3', 'Brownout · Shed T2/T3'), AlertTriangle],
-                  ['THERMAL_OVERHEAT', t('Overheat 48°C', 'Overheat 48°C'), Flame],
-                  ['OFFLINE_BURST_SYNC', t('LittleFS Sync', 'LittleFS Sync'), Wifi],
+                  ['SUNNY_NOON', 'Sunny 88%', Sun],
+                  ['CLOUDY_AFTERNOON', 'Cloudy · Shed T3', CloudRain],
+                  ['TYPHOON_BROWNOUT', 'Brownout · Shed T2/T3', AlertTriangle],
+                  ['THERMAL_OVERHEAT', 'Overheat 48°C', Flame],
+                  ['OFFLINE_BURST_SYNC', 'LittleFS Sync', Wifi],
                 ] as const
               ).map(([sc, lbl, Icon]) => {
-                const isSelected = activeSim === sc;
+                const selected = activeSim === sc;
                 return (
                   <button
                     key={sc}
                     type="button"
                     disabled={busy !== null}
                     onClick={() => triggerSim(sc, lbl)}
-                    className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer disabled:opacity-50 ${
-                      isSelected
-                        ? 'bg-[#051F20] text-[#DAF1DE] shadow-xs'
-                        : 'bg-[#F4FAF5] text-[#163832] border border-[#235347]/15 hover:bg-[#DAF1DE]/75 hover:border-[#235347]/30'
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer disabled:opacity-50 ${
+                      selected
+                        ? 'bg-[#0B2B26] text-[#DAF1DE]'
+                        : 'bg-[#F6FAF7] text-[#163832] border border-[#DCE8E0] hover:bg-[#DAF1DE]/70'
                     }`}
                   >
                     <Icon className="h-3.5 w-3.5" />
@@ -298,83 +347,76 @@ export function App() {
           </section>
 
           {toast && (
-            <div className="flex items-center justify-between rounded-xl bg-[#0B2B26] border border-[#235347]/50 text-[#DAF1DE] px-4 py-2.5 text-xs font-medium shadow-xs">
+            <div className="flex items-center justify-between rounded-xl border border-[#235347]/30 bg-[#DAF1DE]/70 text-[#051F20] px-4 py-2.5 text-xs font-medium">
               <span>{toast}</span>
               <button
                 type="button"
                 onClick={() => setToast(null)}
-                className="text-[#8EB69B] hover:text-white text-[10px] font-mono cursor-pointer"
+                className="text-[#163832] hover:text-[#051F20] font-mono text-[10px] cursor-pointer"
               >
-                DISMISS
+                CLOSE
               </button>
             </div>
           )}
 
           {/* ===================== TAB 1: OVERVIEW ===================== */}
           {tab === 'overview' && (
-            <div className="space-y-7">
+            <div className="space-y-6">
+              {/* 4 Uniform Flat KPI Cards */}
               <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                <div className={`${CARD_SURFACE} p-5`}>
-                  <div className="flex items-center justify-between text-[11px] font-medium text-[#235347]">
-                    <span>{t('Solar Input', 'Solar Input')}</span>
-                    <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#DAF1DE]/70 text-[#0B2B26]">
-                      <Sun className="h-3.5 w-3.5" />
-                    </span>
+                <div className={`${CARD} p-5`}>
+                  <div className="flex items-center justify-between text-xs text-[#235347]">
+                    <span className="font-medium">{t('Solar Input', 'Solar Input')}</span>
+                    <Sun className="h-4 w-4 text-[#235347]" />
                   </div>
-                  <p className="text-3xl font-bold font-mono tracking-tight text-[#051F20] mt-2.5">
+                  <p className="text-2xl sm:text-3xl font-bold font-mono tracking-tight text-[#051F20] mt-2">
                     {latest.solarPowerW.toFixed(2)}
-                    <span className="text-base font-medium text-[#235347] ml-0.5">W</span>
+                    <span className="text-sm font-medium text-[#235347] ml-0.5">W</span>
                   </p>
-                  <p className="text-[11px] font-mono text-[#235347]/75 mt-1">
+                  <p className="text-[11px] font-mono text-[#235347]/80 mt-1">
                     {latest.solarVoltageV.toFixed(1)}V · {latest.solarCurrentA.toFixed(2)}A
                   </p>
                 </div>
 
-                <div className={`${CARD_SURFACE} p-5`}>
-                  <div className="flex items-center justify-between text-[11px] font-medium text-[#235347]">
-                    <span>{t('Battery SoC', 'Battery SoC')}</span>
-                    <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#DAF1DE]/70 text-[#0B2B26]">
-                      <BatteryCharging className="h-3.5 w-3.5" />
-                    </span>
+                <div className={`${CARD} p-5`}>
+                  <div className="flex items-center justify-between text-xs text-[#235347]">
+                    <span className="font-medium">{t('Battery SoC', 'Battery SoC')}</span>
+                    <BatteryCharging className="h-4 w-4 text-[#235347]" />
                   </div>
-                  <p className="text-3xl font-bold font-mono tracking-tight text-[#051F20] mt-2.5">
+                  <p className="text-2xl sm:text-3xl font-bold font-mono tracking-tight text-[#051F20] mt-2">
                     {Math.round(latest.batterySocPct)}
-                    <span className="text-base font-medium text-[#235347] ml-0.5">%</span>
+                    <span className="text-sm font-medium text-[#235347] ml-0.5">%</span>
                   </p>
-                  <p className="text-[11px] text-[#235347]/80 mt-1">
+                  <p className="text-[11px] text-[#235347]/85 mt-1">
                     {analytics.estimatedRuntimeHours !== null
-                      ? t(`${analytics.estimatedRuntimeHours} oras natitira`, `${analytics.estimatedRuntimeHours} hrs left`)
+                      ? t(`${analytics.estimatedRuntimeHours} hrs natitira`, `${analytics.estimatedRuntimeHours} hrs remaining`)
                       : analytics.estimatedTimeToFullHours !== null
                       ? t(`Puno sa ${analytics.estimatedTimeToFullHours} hrs`, `Full in ${analytics.estimatedTimeToFullHours} hrs`)
-                      : t('Fully Balanced', 'Fully Balanced')}
+                      : t('Balanced / Full', 'Balanced / Full')}
                   </p>
                 </div>
 
-                <div className={`${CARD_SURFACE} p-5`}>
-                  <div className="flex items-center justify-between text-[11px] font-medium text-[#235347]">
-                    <span>{t('House Load', 'House Load')}</span>
-                    <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#DAF1DE]/70 text-[#0B2B26]">
-                      <Zap className="h-3.5 w-3.5" />
-                    </span>
+                <div className={`${CARD} p-5`}>
+                  <div className="flex items-center justify-between text-xs text-[#235347]">
+                    <span className="font-medium">{t('House Load', 'House Load')}</span>
+                    <Zap className="h-4 w-4 text-[#235347]" />
                   </div>
-                  <p className="text-3xl font-bold font-mono tracking-tight text-[#051F20] mt-2.5">
+                  <p className="text-2xl sm:text-3xl font-bold font-mono tracking-tight text-[#051F20] mt-2">
                     {latest.loadPowerW.toFixed(2)}
-                    <span className="text-base font-medium text-[#235347] ml-0.5">W</span>
+                    <span className="text-sm font-medium text-[#235347] ml-0.5">W</span>
                   </p>
-                  <p className="text-[11px] font-mono text-[#235347]/75 mt-1">
+                  <p className="text-[11px] font-mono text-[#235347]/80 mt-1">
                     Net {analytics.netPowerW >= 0 ? '+' : ''}
                     {analytics.netPowerW.toFixed(1)}W · {latest.tempCelsius.toFixed(1)}°C
                   </p>
                 </div>
 
-                <div className="rounded-2xl bg-[#051F20] border border-[#235347]/55 p-5 text-[#DAF1DE] shadow-[0_10px_24px_-12px_rgba(5,31,32,0.4)]">
-                  <div className="flex items-center justify-between text-[11px] font-medium text-[#8EB69B]">
-                    <span>{t('Est. Peso Savings', 'Est. Peso Savings')}</span>
-                    <span className="font-mono text-[10px] rounded bg-[#0B2B26] border border-[#235347]/50 px-1.5 py-0.5">
-                      ₱{device.utilityRatePhp}/kWh
-                    </span>
+                <div className="rounded-2xl bg-[#0B2B26] border border-[#163832] p-5 text-[#DAF1DE]">
+                  <div className="flex items-center justify-between text-xs text-[#8EB69B]">
+                    <span className="font-medium">{t('Est. Peso Savings', 'Est. Peso Savings')}</span>
+                    <span className="font-mono text-[10px]">₱{device.utilityRatePhp}/kWh</span>
                   </div>
-                  <p className="text-3xl font-bold font-mono tracking-tight text-[#DAF1DE] mt-2.5">
+                  <p className="text-2xl sm:text-3xl font-bold font-mono tracking-tight text-[#DAF1DE] mt-2">
                     ₱{analytics.estimatedSavingsPhp.toFixed(2)}
                   </p>
                   <p className="text-[11px] font-mono text-[#8EB69B] mt-1">
@@ -383,19 +425,21 @@ export function App() {
                 </div>
               </section>
 
+              {/* Main Stage: Light Blueprint House + Authentic Dark 2.4" TFT Hardware Bezel */}
               <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
                 <div className="lg:col-span-8">
                   <SolarHouseVisual data={data} lang={lang} />
                 </div>
 
-                <div className={`lg:col-span-4 ${CARD_SURFACE} p-6 flex flex-col items-center space-y-4`}>
-                  <div className="text-center">
-                    <p className="text-[10px] font-mono uppercase tracking-[0.14em] text-[#235347]/80">
-                      Hardware HUD Preview
-                    </p>
-                    <h2 className="text-sm font-bold text-[#051F20] mt-0.5">
-                      2.4&quot; TFT SPI · 240×320
-                    </h2>
+                <div className={`lg:col-span-4 ${CARD} p-5 flex flex-col items-center space-y-4`}>
+                  <div className="w-full flex items-center justify-between border-b border-[#EAF2EC] pb-3">
+                    <div>
+                      <h2 className="text-sm font-semibold text-[#051F20]">2.4&quot; TFT Hardware HUD</h2>
+                      <p className="text-[11px] text-[#235347]/80">ILI9341 · 240×320 SPI</p>
+                    </div>
+                    <span className="rounded bg-[#DAF1DE] px-2 py-0.5 font-mono text-[10px] font-semibold text-[#051F20]">
+                      LIVE
+                    </span>
                   </div>
                   <TftHudSimulator data={data} />
                 </div>
@@ -403,45 +447,47 @@ export function App() {
             </div>
           )}
 
-          {/* ===================== TAB 2: RELAYS & PRIORITY RULES ===================== */}
+          {/* ===================== TAB 2: RELAYS & RULES ===================== */}
           {tab === 'controls' && (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-              <div className={`lg:col-span-8 ${CARD_SURFACE} p-6 space-y-4`}>
-                <div>
-                  <p className="text-[10px] font-mono uppercase tracking-[0.14em] text-[#235347]/80">
-                    Autonomous Edge Rules
-                  </p>
-                  <h2 className="text-base font-bold text-[#051F20] mt-0.5">
-                    {t('3-Tier Priority Relay Control & Hysteresis', '3-Tier Priority Relay Control & Hysteresis')}
-                  </h2>
+              <div className={`lg:col-span-8 ${CARD} overflow-hidden`}>
+                <div className="px-6 py-4 border-b border-[#EAF2EC] flex items-center justify-between">
+                  <div>
+                    <h2 className="text-sm font-semibold text-[#051F20]">
+                      {t('3-Tier Priority Relay Control & Hysteresis', '3-Tier Priority Relay Control & Hysteresis')}
+                    </h2>
+                    <p className="text-[11px] text-[#235347]/80 mt-0.5">
+                      {t(
+                        'Awtomatikong pinapatay ang non-essential relays kapag bumaba ang battery; may hysteresis para iwas rapid relay chatter.',
+                        'Automatically sheds non-essential relays on low battery with hysteresis anti-chatter protection.'
+                      )}
+                    </p>
+                  </div>
                 </div>
 
-                <div className="space-y-3">
+                <div className="divide-y divide-[#EAF2EC]">
                   {zones.map((z) => (
-                    <div
-                      key={z.id}
-                      className="rounded-xl border border-[#235347]/15 bg-[#F4FAF5]/80 p-4 space-y-3 text-xs"
-                    >
+                    <div key={z.id} className="p-5 space-y-3 text-xs">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div>
                           <div className="flex items-center gap-2">
-                            <span className="font-bold text-[#051F20]">{z.zoneName}</span>
+                            <span className="font-semibold text-[#051F20]">{z.zoneName}</span>
                             <span
-                              className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                              className={`rounded px-2 py-0.5 font-mono text-[10px] font-semibold ${
                                 z.currentState
-                                  ? 'bg-[#051F20] text-[#DAF1DE]'
-                                  : 'bg-red-100 text-red-800'
+                                  ? 'bg-[#DAF1DE] text-[#051F20]'
+                                  : 'bg-[#FEF2F2] text-[#B91C1C]'
                               }`}
                             >
                               {z.currentState ? 'ON' : z.shedByAutomation ? 'AUTO SHED' : 'OFF'}
                             </span>
                             {z.manualOverride && (
-                              <span className="rounded-full bg-[#DAF1DE] border border-[#235347]/25 px-2 py-0.5 text-[10px] font-semibold text-[#051F20]">
+                              <span className="rounded border border-[#8EB69B] px-2 py-0.5 font-mono text-[10px] text-[#163832]">
                                 MANUAL
                               </span>
                             )}
                           </div>
-                          <p className="text-[11px] text-[#235347] mt-0.5">{z.applianceHint}</p>
+                          <p className="text-[11px] text-[#235347]/85 mt-0.5">{z.applianceHint}</p>
                         </div>
 
                         {z.priorityTier > 1 ? (
@@ -450,20 +496,20 @@ export function App() {
                               type="button"
                               disabled={busy !== null}
                               onClick={() => toggleZoneManual(z)}
-                              className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 font-semibold transition-all cursor-pointer ${
+                              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-medium transition-colors cursor-pointer ${
                                 z.currentState
-                                  ? 'bg-[#163832] text-[#DAF1DE] hover:bg-[#051F20]'
-                                  : 'bg-[#235347] text-[#DAF1DE] hover:bg-[#0B2B26]'
+                                  ? 'border border-[#DCE8E0] bg-white text-[#051F20] hover:bg-[#F6FAF7]'
+                                  : 'bg-[#0B2B26] text-[#DAF1DE] hover:bg-[#163832]'
                               }`}
                             >
                               <Power className="h-3.5 w-3.5" />
-                              {z.currentState ? t('Force OFF', 'Force OFF') : t('Force ON', 'Force ON')}
+                              {z.currentState ? 'Force OFF' : 'Force ON'}
                             </button>
                             {z.manualOverride && (
                               <button
                                 type="button"
                                 onClick={() => restoreZoneAuto(z)}
-                                className="inline-flex items-center gap-1 rounded-xl border border-[#235347]/25 bg-white px-2.5 py-1.5 font-semibold text-[#051F20] hover:bg-[#DAF1DE]/60 cursor-pointer"
+                                className="inline-flex items-center gap-1 rounded-lg bg-[#DAF1DE] px-2.5 py-1.5 font-medium text-[#051F20] hover:bg-[#8EB69B]/40 cursor-pointer"
                               >
                                 <RefreshCw className="h-3 w-3" />
                                 Auto
@@ -471,17 +517,17 @@ export function App() {
                             )}
                           </div>
                         ) : (
-                          <span className="font-mono text-[10px] font-bold text-[#235347]">
+                          <span className="font-mono text-[10px] font-semibold text-[#235347]">
                             PROTECTED BUS
                           </span>
                         )}
                       </div>
 
                       {z.priorityTier > 1 && (
-                        <div className="pt-2.5 border-t border-[#235347]/10 flex flex-wrap items-center justify-between gap-3">
-                          <span className="text-[11px] text-[#163832]">
-                            Auto-Shed <strong className="font-mono">&lt; {z.shedBelowSocPct}%</strong> · Restore{' '}
-                            <strong className="font-mono">≥ {z.restoreAboveSocPct}%</strong>
+                        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                          <span className="text-[11px] text-[#235347]">
+                            Auto-Shed <strong className="font-mono text-[#051F20]">&lt; {z.shedBelowSocPct}%</strong> · Restore{' '}
+                            <strong className="font-mono text-[#051F20]">≥ {z.restoreAboveSocPct}%</strong>
                           </span>
                           <input
                             type="range"
@@ -500,242 +546,260 @@ export function App() {
               </div>
 
               <div className="lg:col-span-4 space-y-5">
-                <div className="rounded-2xl bg-[#051F20] border border-[#235347]/55 p-6 text-[#DAF1DE] space-y-3 text-xs shadow-[0_10px_24px_-12px_rgba(5,31,32,0.4)]">
-                  <p className="text-[10px] font-mono uppercase tracking-[0.14em] text-[#8EB69B]">
-                    Capstone Defense Metric
+                {/* Brownout Runtime Comparison */}
+                <div className="rounded-2xl bg-[#0B2B26] border border-[#163832] p-5 text-[#DAF1DE] space-y-3 text-xs">
+                  <p className="font-mono text-[10px] uppercase tracking-wider text-[#8EB69B]">
+                    Brownout Runtime Metric
                   </p>
-                  <h3 className="text-sm font-bold">
-                    {t('Brownout Runtime Advantage', 'Brownout Runtime Advantage')}
-                  </h3>
-                  <div className="space-y-2 pt-2 border-t border-[#163832]">
+                  <div className="space-y-2 border-t border-[#163832] pt-3">
                     <div className="flex justify-between text-[#8EB69B]">
-                      <span>{t('Normal (All ON)', 'Normal (All ON)')}</span>
+                      <span>Normal (All Loads ON)</span>
                       <strong className="font-mono text-[#DAF1DE]">{analytics.unoptimizedRuntimeHrs} hrs</strong>
                     </div>
-                    <div className="flex justify-between text-[#DAF1DE]">
-                      <span>{t('SinagGrid Priority', 'SinagGrid Priority')}</span>
+                    <div className="flex justify-between">
+                      <span>SinagGrid Priority Mode</span>
                       <strong className="font-mono text-[#DAF1DE]">{analytics.protectedRuntimeHrs} hrs</strong>
                     </div>
                   </div>
-                  <div className="rounded-xl bg-[#0B2B26] border border-[#235347]/50 px-3 py-2 font-mono text-[11px] text-[#DAF1DE] text-center">
-                    +{analytics.runtimeBonusPct}% Emergency Power Extension
+                  <div className="rounded-lg bg-[#163832] px-3 py-2 font-mono text-[11px] text-center text-[#DAF1DE]">
+                    +{analytics.runtimeBonusPct}% Emergency Life Extension
                   </div>
                 </div>
 
-                <form
-                  onSubmit={saveUtilityRate}
-                  className={`${CARD_SURFACE} p-6 space-y-3 text-xs`}
-                >
-                  <h3 className="text-sm font-bold text-[#051F20]">
-                    {t('Philippine Electric Rate (₱/kWh)', 'Philippine Electric Rate (₱/kWh)')}
+                {/* Complete Microgrid Parameters Form (Wired to PostgreSQL!) */}
+                <form onSubmit={saveMicrogridSettings} className={`${CARD} p-5 space-y-3.5 text-xs`}>
+                  <h3 className="text-sm font-semibold text-[#051F20]">
+                    {t('Microgrid Calibration Settings', 'Microgrid Calibration Settings')}
                   </h3>
-                  <div className="flex gap-2">
+
+                  <div>
+                    <label className="block text-[11px] font-medium text-[#235347] mb-1">
+                      Utility Rate (₱/kWh)
+                    </label>
                     <input
                       type="number"
                       step="0.10"
                       min="0"
-                      value={rateInput}
-                      onChange={(e) => setRateInput(e.target.value)}
-                      className="flex-1 rounded-xl border border-[#235347]/20 px-3 py-2 font-mono text-[#051F20] focus:border-[#0B2B26] focus:outline-none"
+                      required
+                      value={settingsForm.utilityRatePhp}
+                      onChange={(e) => setSettingsForm((s) => ({ ...s, utilityRatePhp: e.target.value }))}
+                      className="w-full rounded-lg border border-[#DCE8E0] px-3 py-2 font-mono text-[#051F20] focus:border-[#0B2B26] focus:outline-none"
                     />
-                    <button
-                      type="submit"
-                      className="rounded-xl bg-[#051F20] px-4 py-2 font-semibold text-[#DAF1DE] hover:bg-[#0B2B26] cursor-pointer"
-                    >
-                      {t('Save', 'Save')}
-                    </button>
                   </div>
-                  <p className="text-[11px] text-[#235347]/75">
-                    {t(
-                      'Base sa singil ng Meralco o Electric Coop sa lugar ninyo.',
-                      'Matches your local Meralco or Electric Coop billing rate.'
-                    )}
-                  </p>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-medium text-[#235347] mb-1">
+                        Battery Pack (Wh)
+                      </label>
+                      <input
+                        type="number"
+                        step="1"
+                        min="5"
+                        required
+                        value={settingsForm.batteryCapacityWh}
+                        onChange={(e) => setSettingsForm((s) => ({ ...s, batteryCapacityWh: e.target.value }))}
+                        className="w-full rounded-lg border border-[#DCE8E0] px-3 py-2 font-mono text-[#051F20] focus:border-[#0B2B26] focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-medium text-[#235347] mb-1">
+                        Reserve Floor (%)
+                      </label>
+                      <input
+                        type="number"
+                        step="1"
+                        min="5"
+                        max="40"
+                        required
+                        value={settingsForm.reserveSocPct}
+                        onChange={(e) => setSettingsForm((s) => ({ ...s, reserveSocPct: e.target.value }))}
+                        className="w-full rounded-lg border border-[#DCE8E0] px-3 py-2 font-mono text-[#051F20] focus:border-[#0B2B26] focus:outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={busy === 'settings'}
+                    className="w-full rounded-lg bg-[#0B2B26] hover:bg-[#163832] py-2 font-semibold text-[#DAF1DE] transition-colors cursor-pointer disabled:opacity-50"
+                  >
+                    {busy === 'settings' ? 'Saving...' : t('Save Calibration', 'Save Calibration')}
+                  </button>
                 </form>
               </div>
             </div>
           )}
 
-          {/* ===================== TAB 3: CHARTS & ALERTS (UPGRADED FLAGSHIP LAYOUT) ===================== */}
+          {/* ===================== TAB 3: CHARTS & ALERTS (ULTRA-CLEAN) ===================== */}
           {tab === 'telemetry' && (
             <div className="space-y-6">
-              {/* Full-Width Dark Precision Telemetry Chart */}
+              {/* Brand-New Clean White Precision Telemetry Chart + CSV Export */}
               <PowerChart history={history} lang={lang} />
 
-              {/* Balanced 2-Column Protection Alerts + Edge Sync Telemetry */}
+              {/* Clean 2-Column Protection Alerts + ESP32 Edge Sync */}
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                {/* Left 7 cols: Clean Filtered Protection Alerts */}
-                <div className={`lg:col-span-7 ${CARD_SURFACE} p-6 space-y-4`}>
-                  <div className="flex flex-wrap items-center justify-between gap-3">
+                {/* Left 7 cols: Uniform Flat Alerts List (Zero left stripes, zero AI shadows!) */}
+                <div className={`lg:col-span-7 ${CARD} overflow-hidden`}>
+                  <div className="px-6 py-4 border-b border-[#EAF2EC] flex flex-wrap items-center justify-between gap-3">
                     <div>
-                      <p className="text-[10px] font-mono uppercase tracking-[0.14em] text-[#235347]/80">
-                        Automated Protection Events
-                      </p>
-                      <h2 className="text-base font-bold text-[#051F20] mt-0.5">
-                        {t('Fault, Thermal & Sync Alerts', 'Fault, Thermal & Sync Alerts')}
+                      <h2 className="text-sm font-semibold text-[#051F20]">
+                        {t('Protection & Fault Events', 'Protection & Fault Events')}
                       </h2>
+                      <p className="text-[11px] text-[#235347]/80 mt-0.5">
+                        {openAlerts.length} {t('aktibong alert', 'active alert(s)')}
+                      </p>
                     </div>
 
-                    {/* Clean Segmented Alert Filter */}
-                    <div className="inline-flex rounded-xl bg-[#F4FAF5] border border-[#235347]/15 p-0.5 text-[11px] font-semibold">
-                      {(
-                        [
-                          ['all', `${t('All', 'All')} (${alerts.length})`],
-                          ['open', `${t('Active', 'Active')} (${openAlerts.length})`],
-                          ['resolved', t('Resolved', 'Resolved')],
-                        ] as const
-                      ).map(([k, lbl]) => (
+                    <div className="flex items-center gap-2">
+                      <div className="inline-flex rounded-lg bg-[#F6FAF7] border border-[#DCE8E0] p-0.5 text-[11px] font-medium">
+                        {(
+                          [
+                            ['all', 'All'],
+                            ['open', `Active (${openAlerts.length})`],
+                            ['resolved', 'Resolved'],
+                          ] as const
+                        ).map(([k, lbl]) => (
+                          <button
+                            key={k}
+                            type="button"
+                            onClick={() => setAlertFilter(k)}
+                            className={`rounded-md px-2.5 py-1 transition-colors cursor-pointer ${
+                              alertFilter === k ? 'bg-[#0B2B26] text-[#DAF1DE]' : 'text-[#235347]'
+                            }`}
+                          >
+                            {lbl}
+                          </button>
+                        ))}
+                      </div>
+
+                      {openAlerts.length > 0 && (
                         <button
-                          key={k}
                           type="button"
-                          onClick={() => setAlertFilter(k)}
-                          className={`rounded-lg px-2.5 py-1 transition-all cursor-pointer ${
-                            alertFilter === k
-                              ? 'bg-[#051F20] text-[#DAF1DE]'
-                              : 'text-[#235347] hover:text-[#051F20]'
-                          }`}
+                          disabled={busy === 'resolve-all'}
+                          onClick={handleResolveAllAlerts}
+                          className="rounded-lg border border-[#DCE8E0] bg-white hover:bg-[#F6FAF7] px-2.5 py-1.5 text-[11px] font-medium text-[#0B2B26] cursor-pointer"
                         >
-                          {lbl}
+                          Resolve All
                         </button>
-                      ))}
+                      )}
                     </div>
                   </div>
 
                   {filteredAlerts.length === 0 ? (
-                    <div className="rounded-xl border border-[#235347]/10 bg-[#F4FAF5]/70 p-8 text-center space-y-1.5">
+                    <div className="p-10 text-center space-y-1.5">
                       <ShieldCheck className="h-5 w-5 text-[#235347] mx-auto" />
-                      <p className="text-xs font-semibold text-[#051F20]">
-                        {t('Malinis — walang aktibong alert sa filter na ito.', 'All clear — no alerts in this view.')}
+                      <p className="text-xs font-medium text-[#051F20]">
+                        {t('Walang nakalistang alert sa filter na ito.', 'No alerts in this view.')}
                       </p>
                     </div>
                   ) : (
-                    <div className="space-y-2.5 max-h-[340px] overflow-y-auto pr-1">
-                      {filteredAlerts.map((a) => {
-                        const accentBar = a.resolved
-                          ? 'bg-[#8EB69B]/50'
-                          : a.severity === 'CRITICAL'
-                          ? 'bg-red-500'
-                          : a.severity === 'WARNING'
-                          ? 'bg-[#235347]'
-                          : 'bg-[#8EB69B]';
-
-                        return (
-                          <div
-                            key={a.id}
-                            className={`relative overflow-hidden rounded-xl border p-3.5 pl-4 text-xs flex items-start justify-between gap-3 transition-colors ${
-                              a.resolved
-                                ? 'border-[#235347]/10 bg-[#F4FAF5]/60 text-[#235347]/65'
-                                : a.severity === 'CRITICAL'
-                                ? 'border-red-200/80 bg-red-50/45 text-[#051F20]'
-                                : 'border-[#235347]/15 bg-white text-[#051F20]'
-                            }`}
-                          >
-                            <span className={`absolute left-0 top-0 bottom-0 w-1 ${accentBar}`} />
-
-                            <div className="space-y-1 min-w-0">
-                              <div className="flex flex-wrap items-center gap-2">
-                                <span
-                                  className={`rounded px-1.5 py-0.5 font-mono text-[9.5px] font-bold ${
-                                    a.resolved
-                                      ? 'bg-[#DAF1DE]/70 text-[#235347]'
-                                      : a.severity === 'CRITICAL'
-                                      ? 'bg-red-600 text-white'
-                                      : 'bg-[#0B2B26] text-[#DAF1DE]'
-                                  }`}
-                                >
-                                  {a.alert_type}
-                                </span>
-                                <span className="font-mono text-[10px] text-[#235347]/70">
-                                  {formatTimestamp(a.created_at)}
-                                </span>
-                              </div>
-                              <p className="leading-relaxed text-[12px]">{a.message}</p>
-                            </div>
-
-                            {!a.resolved ? (
-                              <button
-                                type="button"
-                                onClick={() => handleResolveAlert(a.id)}
-                                title="Mark Resolved"
-                                className="shrink-0 inline-flex items-center gap-1 rounded-lg border border-[#235347]/20 bg-[#F4FAF5] px-2.5 py-1.5 text-[10px] font-semibold text-[#051F20] hover:bg-[#DAF1DE] cursor-pointer transition-colors"
-                              >
-                                <CheckCircle2 className="h-3.5 w-3.5 text-[#235347]" />
-                                {t('Resolve', 'Resolve')}
-                              </button>
-                            ) : (
-                              <span className="shrink-0 font-mono text-[9.5px] uppercase text-[#235347]/60 pt-0.5">
-                                RESOLVED
+                    <div className="divide-y divide-[#EAF2EC] max-h-[340px] overflow-y-auto">
+                      {filteredAlerts.map((a) => (
+                        <div
+                          key={a.id}
+                          className={`px-6 py-3.5 text-xs flex items-start justify-between gap-4 ${
+                            a.resolved ? 'bg-[#F6FAF7]/60 text-[#235347]/65' : 'bg-white text-[#051F20]'
+                          }`}
+                        >
+                          <div className="space-y-1 min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span
+                                className={`h-2 w-2 rounded-full shrink-0 ${
+                                  a.resolved
+                                    ? 'bg-[#8EB69B]'
+                                    : a.severity === 'CRITICAL'
+                                    ? 'bg-[#B91C1C]'
+                                    : a.severity === 'WARNING'
+                                    ? 'bg-[#235347]'
+                                    : 'bg-[#8EB69B]'
+                                }`}
+                              />
+                              <span className="font-mono text-[10px] font-semibold text-[#0B2B26]">
+                                {a.alert_type}
                               </span>
-                            )}
+                              <span className="font-mono text-[10px] text-[#235347]/70">
+                                {formatTimestamp(a.created_at)}
+                              </span>
+                            </div>
+                            <p className="leading-relaxed text-[12px] pl-4">{a.message}</p>
                           </div>
-                        );
-                      })}
+
+                          {!a.resolved ? (
+                            <button
+                              type="button"
+                              onClick={() => handleResolveAlert(a.id)}
+                              className="shrink-0 inline-flex items-center gap-1 rounded-lg border border-[#DCE8E0] bg-white hover:bg-[#DAF1DE]/60 px-2.5 py-1 text-[11px] font-medium text-[#0B2B26] cursor-pointer"
+                            >
+                              <CheckCircle2 className="h-3.5 w-3.5 text-[#235347]" />
+                              Resolve
+                            </button>
+                          ) : (
+                            <span className="shrink-0 font-mono text-[10px] text-[#8EB69B]">DONE</span>
+                          )}
+                        </div>
+                      ))}
                     </div>
                   )}
                 </div>
 
-                {/* Right 5 cols: Sleek Dark ESP32 Edge Node & Command Queue Card */}
-                <div className="lg:col-span-5 rounded-2xl bg-[#051F20] border border-[#235347]/50 text-[#DAF1DE] p-6 shadow-[0_12px_28px_-12px_rgba(5,31,32,0.35)] space-y-5 text-xs">
-                  <div className="flex items-center justify-between">
+                {/* Right 5 cols: Clean White ESP32 Sync & Command Queue */}
+                <div className={`lg:col-span-5 ${CARD} overflow-hidden text-xs`}>
+                  <div className="px-6 py-4 border-b border-[#EAF2EC] flex items-center justify-between">
                     <div>
-                      <p className="text-[10px] font-mono uppercase tracking-[0.14em] text-[#8EB69B]">
-                        ESP32 Edge Diagnostics
+                      <h2 className="text-sm font-semibold text-[#051F20]">ESP32 Edge Sync</h2>
+                      <p className="text-[11px] text-[#235347]/80 mt-0.5">
+                        Bi-directional telemetry &amp; command queue
                       </p>
-                      <h3 className="text-sm font-bold text-[#DAF1DE] mt-0.5">
-                        {t('Device Sync & Command Queue', 'Device Sync & Command Queue')}
-                      </h3>
                     </div>
-                    <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#0B2B26] border border-[#235347]/60 text-[#DAF1DE]">
-                      <Cpu className="h-4 w-4" />
+                    <span className="rounded bg-[#DAF1DE] px-2 py-0.5 font-mono text-[10px] font-semibold text-[#051F20]">
+                      ONLINE
                     </span>
                   </div>
 
-                  {/* Clean Hardware Metadata Grid */}
-                  <div className="rounded-xl bg-[#0B2B26] border border-[#163832] divide-y divide-[#163832] font-mono text-[11px]">
-                    <div className="px-3.5 py-2.5 flex justify-between">
-                      <span className="text-[#8EB69B]">DEVICE ID</span>
-                      <span className="text-[#DAF1DE] font-semibold">{device.deviceCode}</span>
+                  <div className="divide-y divide-[#EAF2EC] font-mono text-[11px]">
+                    <div className="px-6 py-2.5 flex justify-between">
+                      <span className="text-[#235347]">DEVICE CODE</span>
+                      <span className="font-semibold text-[#051F20]">{device.deviceCode}</span>
                     </div>
-                    <div className="px-3.5 py-2.5 flex justify-between">
-                      <span className="text-[#8EB69B]">FIRMWARE</span>
-                      <span className="text-[#DAF1DE]">{device.firmwareVersion}</span>
+                    <div className="px-6 py-2.5 flex justify-between">
+                      <span className="text-[#235347]">FIRMWARE</span>
+                      <span className="text-[#051F20]">{device.firmwareVersion}</span>
                     </div>
-                    <div className="px-3.5 py-2.5 flex justify-between">
-                      <span className="text-[#8EB69B]">INGEST AUTH</span>
-                      <span className="text-[#DAF1DE]">SHA-256 API KEY</span>
+                    <div className="px-6 py-2.5 flex justify-between">
+                      <span className="text-[#235347]">AUTH METHOD</span>
+                      <span className="text-[#051F20]">SHA-256 API Key</span>
                     </div>
-                    <div className="px-3.5 py-2.5 flex justify-between">
-                      <span className="text-[#8EB69B]">OFFLINE FAILSAFE</span>
-                      <span className="text-[#DAF1DE]">LittleFS Ring Buffer</span>
+                    <div className="px-6 py-2.5 flex justify-between">
+                      <span className="text-[#235347]">OFFLINE BUFFER</span>
+                      <span className="text-[#051F20]">LittleFS Ring Log</span>
                     </div>
                   </div>
 
-                  {/* Recent Remote Commands */}
-                  <div className="space-y-2.5">
-                    <p className="text-[10px] font-mono uppercase tracking-[0.14em] text-[#8EB69B] flex items-center gap-1.5">
-                      <Terminal className="h-3.5 w-3.5" />
-                      {t('Huling Cloud → ESP32 Commands', 'Recent Cloud → ESP32 Commands')}
+                  <div className="px-6 py-4 bg-[#F6FAF7] border-t border-[#EAF2EC] space-y-2.5">
+                    <p className="font-mono text-[10px] uppercase tracking-wider text-[#235347]">
+                      Recent Cloud → ESP32 Commands
                     </p>
                     {recentCommands.length === 0 ? (
-                      <div className="rounded-xl bg-[#0B2B26] border border-[#163832] p-3.5 text-[11px] text-[#8EB69B]">
+                      <p className="text-[11px] text-[#235347]/80">
                         {t(
-                          'Wala pang manual relay commands. Subukan i-toggle ang Relay 1 o 2 sa Relays & Rules tab.',
-                          'No remote commands queued yet. Toggle a relay in Relays & Rules to see bi-directional sync.'
+                          'Wala pang queued commands. Mag-toggle ng relay sa Relays & Rules tab para ma-verify.',
+                          'No commands queued yet. Toggle a relay in Relays & Rules to verify sync.'
                         )}
-                      </div>
+                      </p>
                     ) : (
-                      <div className="space-y-2 max-h-40 overflow-y-auto">
+                      <div className="space-y-1.5 max-h-36 overflow-y-auto">
                         {recentCommands.slice(0, 5).map((cmd) => (
                           <div
                             key={cmd.id}
-                            className="rounded-xl bg-[#0B2B26] border border-[#163832] px-3 py-2 flex items-center justify-between gap-2 font-mono text-[10px]"
+                            className="rounded-lg border border-[#DCE8E0] bg-white px-3 py-2 flex items-center justify-between font-mono text-[10px]"
                           >
-                            <span className="text-[#DAF1DE] truncate">{cmd.command_type}</span>
+                            <span className="text-[#051F20]">{cmd.command_type}</span>
                             <span
-                              className={`rounded px-1.5 py-0.5 text-[9px] font-bold ${
+                              className={`rounded px-1.5 py-0.5 text-[9px] font-semibold ${
                                 cmd.status === 'ACKED'
-                                  ? 'bg-[#235347] text-[#DAF1DE]'
-                                  : 'bg-[#DAF1DE] text-[#051F20]'
+                                  ? 'bg-[#DAF1DE] text-[#051F20]'
+                                  : 'bg-[#0B2B26] text-[#DAF1DE]'
                               }`}
                             >
                               {cmd.status}
@@ -752,16 +816,59 @@ export function App() {
         </div>
       </main>
 
-      <footer className="border-t border-[#235347]/15 bg-white py-5 text-xs text-[#235347]">
+      <footer className="border-t border-[#DCE8E0] bg-white py-4 text-xs text-[#235347]">
         <div className="mx-auto max-w-6xl px-5 flex flex-col sm:flex-row items-center justify-between gap-2">
           <span>
             <strong className="text-[#051F20]">SinagGrid PH</strong> · Autonomous ESP32 Smart Solar Microgrid
           </span>
-          <span className="font-mono text-[11px] text-[#235347]/75">
-            2.4&quot; TFT SPI (ILI9341) · Arduino IDE + PlatformIO Ready
-          </span>
+          <button
+            type="button"
+            onClick={() => setShowHardwareModal(true)}
+            className="font-mono text-[11px] text-[#0B2B26] hover:underline cursor-pointer"
+          >
+            View ESP32 Pinout &amp; API Spec
+          </button>
         </div>
       </footer>
+
+      {/* Defense-Ready ESP32 Hardware Pinout & Integration Modal */}
+      {showHardwareModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#051F20]/50 p-4">
+          <div className="w-full max-w-lg rounded-2xl border border-[#DCE8E0] bg-white overflow-hidden">
+            <div className="px-6 py-4 bg-[#0B2B26] text-[#DAF1DE] flex items-center justify-between">
+              <div>
+                <h2 className="text-sm font-semibold">ESP32 Hardware &amp; API Reference</h2>
+                <p className="text-[11px] font-mono text-[#8EB69B] mt-0.5">
+                  {device.deviceCode} · {device.firmwareVersion}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowHardwareModal(false)}
+                className="rounded-lg p-1 text-[#8EB69B] hover:text-white cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-4 text-xs">
+              <div className="rounded-xl border border-[#DCE8E0] divide-y divide-[#EAF2EC]">
+                {PINOUT_ROWS.map(([part, pins]) => (
+                  <div key={part} className="px-3.5 py-2.5 flex flex-col sm:flex-row sm:justify-between gap-1">
+                    <span className="font-semibold text-[#051F20]">{part}</span>
+                    <span className="font-mono text-[11px] text-[#235347]">{pins}</span>
+                  </div>
+                ))}
+              </div>
+
+              <div className="rounded-xl bg-[#F6FAF7] border border-[#DCE8E0] p-3.5 font-mono text-[11px] text-[#0B2B26] space-y-1">
+                <div>POST /api/v1/iot/telemetry (X-Device-Key SHA-256)</div>
+                <div>POST /api/v1/iot/sync-batch (LittleFS Offline Sync)</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
