@@ -44017,3 +44017,4 @@ object-assign/index.js:
   @license MIT
   *)
 */
+if(module.exports&&module.exports.default){const f=module.exports.default;f.default=f;module.exports=f;}

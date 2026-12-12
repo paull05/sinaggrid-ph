@@ -6,7 +6,7 @@
       "framework": "vite"
     },
     "api": {
-      "root": "apps/api",
+      "root": "apps/vercel-api",
       "framework": "express",
       "entrypoint": "index.js"
     }
