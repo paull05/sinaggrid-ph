@@ -21,6 +21,8 @@ export function latLonToPhSvg(lat: number, lon: number): { x: number; y: number 
 export const PH_CITY_GEO: Record<string, { lat: number; lon: number; label: string; region: string }> = {
   tacloban: { lat: 11.2447, lon: 125.0038, label: 'Tacloban City, Leyte', region: 'Region VIII' },
   ormoc: { lat: 11.005, lon: 124.6075, label: 'Ormoc City, Leyte', region: 'Region VIII' },
+  baybay: { lat: 10.6785, lon: 124.8006, label: 'Baybay City, Leyte', region: 'Region VIII' },
+  palo: { lat: 11.1575, lon: 124.9908, label: 'Palo / Tanauan, Leyte', region: 'Region VIII' },
   maasin: { lat: 10.1335, lon: 124.8447, label: 'Maasin, Southern Leyte', region: 'Region VIII' },
   manila: { lat: 14.5995, lon: 120.9842, label: 'Metro Manila', region: 'NCR' },
   bulacan: { lat: 14.8433, lon: 120.8114, label: 'Malolos, Bulacan', region: 'Central Luzon' },

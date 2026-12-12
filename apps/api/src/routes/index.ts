@@ -195,6 +195,7 @@ v1Router.patch(
 
 const settingsSchema = z.object({
   houseName: z.string().min(2).max(120).optional(),
+  cityId: z.string().min(2).max(32).optional(),
   utilityRatePhp: z.coerce.number().min(0).max(100).optional(),
   batteryCapacityWh: z.coerce.number().min(5).max(50000).optional(),
   reserveSocPct: z.coerce.number().min(5).max(40).optional(),

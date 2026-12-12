@@ -281,6 +281,14 @@ export function App() {
       // ignore storage errors
     }
     loadWeather(nextCity, simulateTyphoon);
+    if (canOperate && selectedDeviceCode) {
+      apiRequest(`/devices/${encodeURIComponent(selectedDeviceCode)}/settings`, {
+        method: 'PATCH',
+        body: JSON.stringify({ cityId: nextCity }),
+      }).catch(() => {
+        // non-blocking sync
+      });
+    }
   };
 
   const handleToggleTyphoonSim = (nextSim: boolean) => {

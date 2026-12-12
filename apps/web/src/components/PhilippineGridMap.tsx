@@ -38,6 +38,8 @@ type StageMode = 'map' | 'house' | 'tft';
 const CITY_OPTIONS = [
   ['tacloban', 'Tacloban City, Leyte'],
   ['ormoc', 'Ormoc City, Leyte'],
+  ['baybay', 'Baybay City, Leyte'],
+  ['palo', 'Palo / Tanauan, Leyte'],
   ['maasin', 'Maasin, Southern Leyte'],
   ['cebu', 'Cebu City'],
   ['iloilo', 'Iloilo City'],
@@ -76,34 +78,51 @@ export function PhilippineGridMap({
   const [zoom, setZoom] = useState<number>(1);
   const [gpsCoords, setGpsCoords] = useState<{ lat: number; lon: number } | null>(null);
   const [locating, setLocating] = useState(false);
+  const [gpsNotice, setGpsNotice] = useState<string | null>(null);
 
   const { device, latest, analytics } = data;
   const isCritical =
     latest.operatingMode === 'BROWNOUT_CRITICAL' || latest.operatingMode === 'THERMAL_PROTECT';
 
   const detectCurrentLocation = () => {
-    if (typeof navigator === 'undefined' || !('geolocation' in navigator)) return;
+    if (typeof navigator === 'undefined' || !('geolocation' in navigator)) {
+      setGpsNotice('GPS unavailable — select your Leyte town above.');
+      return;
+    }
     setLocating(true);
+    setGpsNotice(null);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        const { latitude, longitude } = pos.coords;
+        const { latitude, longitude, accuracy } = pos.coords;
+        // Reject coarse ISP/IP guesses (>15 km accuracy) common on laptops without a hardware GPS chip!
+        if (typeof accuracy === 'number' && accuracy > 15000) {
+          setGpsNotice(
+            `ISP IP guess too wide (±${Math.round(accuracy / 1000)}km) — keeping your selected pin.`
+          );
+          setLocating(false);
+          return;
+        }
         if (latitude >= 4.4 && latitude <= 19.7 && longitude >= 116.6 && longitude <= 126.9) {
           setGpsCoords({ lat: latitude, lon: longitude });
           const nearest = findNearestPhCityId(latitude, longitude);
           if (nearest !== cityId) onCityChange(nearest);
+        } else {
+          setGpsNotice('Outside PH bounds — keeping your selected pin.');
         }
         setLocating(false);
       },
       () => {
+        setGpsNotice('GPS blocked or unavailable — keeping your selected pin.');
         setLocating(false);
       },
-      { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 }
+      { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 }
     );
   };
 
   // Manual dropdown selection clears any GPS override and persists permanently via localStorage
   const handleManualCitySelect = (nextCity: string) => {
     setGpsCoords(null);
+    setGpsNotice(null);
     onCityChange(nextCity);
   };
 
@@ -184,6 +203,18 @@ export function PhilippineGridMap({
                 </span>
               )}
             </div>
+            {gpsNotice && (
+              <div className="mt-1.5 inline-flex items-center gap-1.5 rounded-lg border border-amber-400/30 bg-[#090C0B]/95 px-2.5 py-1 font-mono text-[10px] text-amber-300 pointer-events-auto">
+                <span>{gpsNotice}</span>
+                <button
+                  type="button"
+                  onClick={() => setGpsNotice(null)}
+                  className="text-white/60 hover:text-white cursor-pointer ml-1"
+                >
+                  ×
+                </button>
+              </div>
+            )}
           </div>
 
           {/* Right-Edge Dual Thin Radial Gauges */}

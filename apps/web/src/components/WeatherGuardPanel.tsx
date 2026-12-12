@@ -26,6 +26,8 @@ interface Props {
 const CITIES = [
   ['tacloban', 'Tacloban City, Leyte (Region VIII)'],
   ['ormoc', 'Ormoc City, Leyte (Region VIII)'],
+  ['baybay', 'Baybay City, Leyte (Region VIII)'],
+  ['palo', 'Palo / Tanauan, Leyte (Region VIII)'],
   ['maasin', 'Maasin City, Southern Leyte'],
   ['manila', 'Metro Manila (NCR)'],
   ['bulacan', 'Malolos, Bulacan'],

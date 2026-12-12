@@ -167,6 +167,9 @@ async function ensureEnterpriseAccountsAndFleet(db: DatabaseClient): Promise<voi
 
   // Backfill any pre-migration devices & audit logs that don't yet have a workspace_id
   await db.query('UPDATE devices SET workspace_id = $1 WHERE workspace_id IS NULL', [demoWsId]);
+  await db.query("UPDATE devices SET city_id = 'tacloban' WHERE device_code = $1 AND city_id = 'manila'", [
+    DEMO_DEVICE_CODE,
+  ]);
   await db.query('UPDATE audit_logs SET workspace_id = $1 WHERE workspace_id IS NULL', [demoWsId]);
 }
 

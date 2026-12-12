@@ -612,6 +612,7 @@ export async function updateDeviceSettings(
   deviceCode: string,
   updates: {
     houseName?: string;
+    cityId?: string;
     utilityRatePhp?: number;
     batteryCapacityWh?: number;
     reserveSocPct?: number;
@@ -621,13 +622,15 @@ export async function updateDeviceSettings(
   const res = await db.query<{ id: string }>(
     `UPDATE devices
      SET house_name = COALESCE($1, house_name),
-         utility_rate_php = COALESCE($2, utility_rate_php),
-         battery_capacity_wh = COALESCE($3, battery_capacity_wh),
-         reserve_soc_pct = COALESCE($4, reserve_soc_pct)
-     WHERE device_code = $5
+         city_id = COALESCE($2, city_id),
+         utility_rate_php = COALESCE($3, utility_rate_php),
+         battery_capacity_wh = COALESCE($4, battery_capacity_wh),
+         reserve_soc_pct = COALESCE($5, reserve_soc_pct)
+     WHERE device_code = $6
      RETURNING id`,
     [
       updates.houseName ?? null,
+      updates.cityId ?? null,
       updates.utilityRatePhp ?? null,
       updates.batteryCapacityWh ?? null,
       updates.reserveSocPct ?? null,
