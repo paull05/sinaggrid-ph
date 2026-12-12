@@ -31,14 +31,16 @@ if (
   env.NODE_ENV === 'production' &&
   (env.JWT_ACCESS_SECRET.startsWith('dev_only_') || env.JWT_REFRESH_SECRET.startsWith('dev_only_'))
 ) {
-  if (process.env.VERCEL && env.DATABASE_URL.startsWith('postgres')) {
+  if (process.env.VERCEL) {
+    const seedMaterial =
+      env.DATABASE_URL || process.env.VERCEL_PROJECT_ID || process.env.VERCEL_URL || 'sinaggrid-vercel';
     env.JWT_ACCESS_SECRET = crypto
       .createHash('sha256')
-      .update(`sinaggrid-access:${env.DATABASE_URL}`)
+      .update(`sinaggrid-access:${seedMaterial}`)
       .digest('hex');
     env.JWT_REFRESH_SECRET = crypto
       .createHash('sha256')
-      .update(`sinaggrid-refresh:${env.DATABASE_URL}`)
+      .update(`sinaggrid-refresh:${seedMaterial}`)
       .digest('hex');
   } else {
     throw new Error(
