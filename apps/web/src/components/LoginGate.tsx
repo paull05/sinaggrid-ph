@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ArrowRight, Eye, EyeOff } from 'lucide-react';
 import { apiRequest, type AuthUser } from '../lib/api';
+import { latLonToPhSvg, PH_ARCHIPELAGO_PATHS, PH_VIEWBOX_H, PH_VIEWBOX_W } from '../lib/phMapGeo';
 
 interface Props {
   onAuthenticated: (user: AuthUser) => void;
@@ -11,6 +12,8 @@ const QUICK_ACCOUNTS = [
   { id: 'operator', label: 'Operator', email: 'operator@sinaggrid.ph', pass: 'Operator@2026!' },
   { id: 'viewer', label: 'Viewer', email: 'viewer@sinaggrid.ph', pass: 'Viewer@2026!' },
 ] as const;
+
+const LEYTE_PT = latLonToPhSvg(11.2447, 125.0038);
 
 export function LoginGate({ onAuthenticated }: Props) {
   const [email, setEmail] = useState('admin@sinaggrid.ph');
@@ -39,13 +42,87 @@ export function LoginGate({ onAuthenticated }: Props) {
 
   return (
     <div className="min-h-screen lg:h-screen lg:overflow-hidden bg-[#090C0B] text-[#F2F5F4] grid grid-cols-1 lg:grid-cols-12">
-      {/* Left: Ultra-Clean Obsidian Editorial Panel (Matches Pinterest Reference #1 & #2) */}
-      <section className="lg:col-span-7 sg-map-atmosphere p-8 sm:p-12 lg:p-16 flex flex-col justify-between lg:border-r border-white/[0.07] animate-stage-in">
-        {/* Top Minimal Brand Lockup with Diagonal Architectural Mark */}
-        <div className="flex items-center justify-between">
+      {/* Left: Clean Obsidian Editorial Panel with Real 48-Island Philippines Telemetry Backdrop */}
+      <section className="lg:col-span-7 relative sg-map-atmosphere p-8 sm:p-12 lg:p-16 flex flex-col justify-between lg:border-r border-white/[0.07] overflow-hidden">
+        {/* Subtle Real Philippines Archipelago Silhouette + Scanline + Live Leyte Beacon */}
+        <svg
+          aria-hidden="true"
+          viewBox={`0 0 ${PH_VIEWBOX_W} ${PH_VIEWBOX_H}`}
+          className="pointer-events-none absolute -right-24 top-1/2 -translate-y-1/2 w-[540px] h-[540px] opacity-65"
+        >
+          <defs>
+            <clipPath id="loginPhMask">
+              {PH_ARCHIPELAGO_PATHS.map((d, i) => (
+                <path key={i} d={d} />
+              ))}
+            </clipPath>
+            <linearGradient id="loginScanGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#34D399" stopOpacity="0" />
+              <stop offset="75%" stopColor="#34D399" stopOpacity="0.12" />
+              <stop offset="100%" stopColor="#34D399" stopOpacity="0.38" />
+            </linearGradient>
+          </defs>
+
+          <g fill="rgba(52, 211, 153, 0.05)" stroke="rgba(52, 211, 153, 0.22)" strokeWidth="0.9">
+            {PH_ARCHIPELAGO_PATHS.map((d, i) => (
+              <path key={i} d={d} />
+            ))}
+          </g>
+
+          <g clipPath="url(#loginPhMask)">
+            <rect
+              x="170"
+              y="0"
+              width="310"
+              height="38"
+              fill="url(#loginScanGrad)"
+              className="animate-map-scan"
+            />
+          </g>
+
+          {/* Live Telemetry Beacon on Leyte */}
+          <circle
+            cx={LEYTE_PT.x}
+            cy={LEYTE_PT.y}
+            r="14"
+            fill="none"
+            stroke="#34D399"
+            strokeWidth="1.1"
+            className="animate-map-ripple"
+          />
+          <circle
+            cx={LEYTE_PT.x}
+            cy={LEYTE_PT.y}
+            r="14"
+            fill="none"
+            stroke="#34D399"
+            strokeWidth="0.9"
+            className="animate-map-ripple-delay"
+          />
+          <circle cx={LEYTE_PT.x} cy={LEYTE_PT.y} r="3.5" fill="#34D399" />
+        </svg>
+
+        {/* Top Minimal Brand Lockup with Self-Drawing Diagonal Mark */}
+        <div className="relative z-10 flex items-center justify-between animate-open-1">
           <div className="flex items-center gap-3">
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <path d="M4 15L11 8M7 18L17 8M13 18L20 11" stroke="#F2F5F4" strokeWidth="2.1" strokeLinecap="round" />
+              <path d="M4 15L11 8" stroke="#F2F5F4" strokeWidth="2.1" strokeLinecap="round" className="animate-brand-stroke" />
+              <path
+                d="M7 18L17 8"
+                stroke="#F2F5F4"
+                strokeWidth="2.1"
+                strokeLinecap="round"
+                className="animate-brand-stroke"
+                style={{ animationDelay: '90ms' }}
+              />
+              <path
+                d="M13 18L20 11"
+                stroke="#34D399"
+                strokeWidth="2.1"
+                strokeLinecap="round"
+                className="animate-brand-stroke"
+                style={{ animationDelay: '180ms' }}
+              />
             </svg>
             <span className="font-display text-base font-medium tracking-[-0.02em] text-white">
               SinagGrid<span className="text-[#7C8883] ml-1 font-normal">PH</span>
@@ -53,25 +130,30 @@ export function LoginGate({ onAuthenticated }: Props) {
           </div>
 
           <div className="inline-flex items-center gap-2 rounded-full bg-white/[0.04] border border-white/[0.08] px-3 py-1 font-mono text-[10px] text-[#8C9892]">
-            <span className="h-1.5 w-1.5 rounded-full bg-[#34D399]" />
+            <span className="relative flex h-1.5 w-1.5">
+              <span className="animate-live-beacon absolute inline-flex h-full w-full rounded-full bg-[#34D399]" />
+              <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-[#34D399]" />
+            </span>
             LEYTE · REGION VIII
           </div>
         </div>
 
         {/* Center Minimal Typography */}
-        <div className="my-12 lg:my-0 max-w-lg">
-          <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#7C8883] mb-4">
-            Autonomous Microgrid Control
-          </p>
-          <h1 className="font-display text-4xl sm:text-5xl font-light tracking-[-0.035em] leading-[1.08] text-white">
-            Precision solar power for Philippine grids.
-          </h1>
-          <p className="mt-5 text-[13.5px] text-[#7C8883] leading-relaxed max-w-md">
-            Live ESP32 telemetry, 3-tier brownout load-shedding, 12-hour Philippine typhoon
-            intelligence, and multi-site fleet monitoring.
-          </p>
+        <div className="relative z-10 my-12 lg:my-0 max-w-lg">
+          <div className="animate-open-2">
+            <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#7C8883] mb-4">
+              Autonomous Microgrid Control
+            </p>
+            <h1 className="font-display text-4xl sm:text-5xl font-light tracking-[-0.035em] leading-[1.08] text-white">
+              Precision solar power for Philippine grids.
+            </h1>
+            <p className="mt-5 text-[13.5px] text-[#7C8883] leading-relaxed max-w-md">
+              Live ESP32 telemetry, 3-tier brownout load-shedding, 12-hour Philippine typhoon
+              intelligence, and multi-site fleet monitoring.
+            </p>
+          </div>
 
-          <div className="mt-10 grid grid-cols-3 gap-6 pt-6 border-t border-white/[0.08] max-w-md">
+          <div className="mt-10 grid grid-cols-3 gap-6 pt-6 border-t border-white/[0.08] max-w-md animate-open-3">
             <div>
               <div className="text-2xl font-light tracking-tight text-white">
                 3<span className="text-sm text-[#7C8883] ml-1">tiers</span>
@@ -86,7 +168,7 @@ export function LoginGate({ onAuthenticated }: Props) {
             </div>
             <div>
               <div className="text-2xl font-light tracking-tight text-white">
-                24<span className="text-sm text-[#7C8883] ml-0.5">/7</span>
+                24<span className="text-sm text-[#7C8883] ml-1">/7</span>
               </div>
               <div className="text-[11px] text-[#7C8883] mt-0.5">ESP32 edge sync</div>
             </div>
@@ -94,15 +176,28 @@ export function LoginGate({ onAuthenticated }: Props) {
         </div>
 
         {/* Bottom Subtle Metadata */}
-        <div className="flex items-center justify-between font-mono text-[10px] text-[#5B6661]">
+        <div className="relative z-10 flex items-center justify-between font-mono text-[10px] text-[#5B6661] animate-open-3">
           <span>SINAGGRID PHILIPPINES · ENTERPRISE v2.0</span>
           <span>POSTGRESQL 16 · SHA-256 AUTH</span>
         </div>
       </section>
 
-      {/* Right: Crisp Matte Charcoal Sign-In */}
-      <section className="lg:col-span-5 flex items-center justify-center bg-[#0B0E0D] px-6 py-10 sm:px-12 animate-stage-in">
-        <div className="w-full max-w-[376px] rounded-2xl sg-card p-7 sm:p-8">
+      {/* Right: Crisp Matte Charcoal Sign-In with Subtle One-Time Top Hairline Trace */}
+      <section className="lg:col-span-5 flex items-center justify-center bg-[#0B0E0D] px-6 py-10 sm:px-12">
+        <div className="relative w-full max-w-[376px] rounded-2xl sg-card p-7 sm:p-8 overflow-hidden animate-open-card">
+          {/* Clean One-Time 1px Top Border Light Trace on Browser Open */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute top-0 left-0 right-0 h-[1.5px] overflow-hidden"
+          >
+            <div
+              className="h-full w-full opacity-0 animate-hairline-trace"
+              style={{
+                background: 'linear-gradient(90deg, transparent, rgba(52, 211, 153, 0.85), transparent)',
+              }}
+            />
+          </div>
+
           <div className="flex items-center justify-between">
             <h2 className="font-display text-2xl font-light tracking-[-0.025em] text-white">
               Sign in
@@ -167,10 +262,10 @@ export function LoginGate({ onAuthenticated }: Props) {
             <button
               type="submit"
               disabled={submitting}
-              className="w-full rounded-xl bg-white hover:bg-[#E6ECE9] py-2.5 px-4 text-sm font-medium text-[#090C0B] inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-60"
+              className="group w-full rounded-xl bg-white hover:bg-[#E6ECE9] py-2.5 px-4 text-sm font-medium text-[#090C0B] inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-60"
             >
               <span>{submitting ? 'Signing in...' : 'Continue'}</span>
-              <ArrowRight className="h-4 w-4" />
+              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
             </button>
           </form>
 

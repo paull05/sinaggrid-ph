@@ -228,6 +228,73 @@
   animation: liveBeacon 2s cubic-bezier(0, 0, 0.2, 1) infinite;
 }
 
+/* 4. Browser Opening Choreography (Clean Editorial Hardware Precision — Zero Blur) */
+@keyframes cleanRise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes brandStroke {
+  from {
+    stroke-dashoffset: 36;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes topHairlineTrace {
+  0% {
+    transform: translateX(-100%);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.9;
+  }
+  80% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translateX(100%);
+    opacity: 0;
+  }
+}
+
+.animate-brand-stroke {
+  stroke-dasharray: 36;
+  animation: brandStroke 580ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-open-1 {
+  opacity: 0;
+  animation: cleanRise 520ms cubic-bezier(0.22, 1, 0.36, 1) 40ms forwards;
+}
+
+.animate-open-2 {
+  opacity: 0;
+  animation: cleanRise 560ms cubic-bezier(0.22, 1, 0.36, 1) 140ms forwards;
+}
+
+.animate-open-3 {
+  opacity: 0;
+  animation: cleanRise 600ms cubic-bezier(0.22, 1, 0.36, 1) 240ms forwards;
+}
+
+.animate-open-card {
+  opacity: 0;
+  animation: cleanRise 600ms cubic-bezier(0.22, 1, 0.36, 1) 160ms forwards;
+}
+
+.animate-hairline-trace {
+  animation: topHairlineTrace 1.3s cubic-bezier(0.22, 1, 0.36, 1) 280ms 1 forwards;
+}
+
 /* Ultra-Clean Graphite Range Slider */
 input[type='range'].sg-slider {
   -webkit-appearance: none;
