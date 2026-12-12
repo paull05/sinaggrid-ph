@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   BatteryCharging,
   CheckCircle2,
+  CloudLightning,
   CloudRain,
   Cpu,
   Flame,
@@ -20,9 +21,16 @@ import {
 import { PowerChart } from './components/PowerChart';
 import { SolarHouseVisual } from './components/SolarHouseVisual';
 import { TftHudSimulator } from './components/TftHudSimulator';
-import { apiRequest, type DashboardSnapshot, type LoadZone, type SimulationScenario } from './lib/api';
+import { WeatherGuardPanel } from './components/WeatherGuardPanel';
+import {
+  apiRequest,
+  type DashboardSnapshot,
+  type LoadZone,
+  type SimulationScenario,
+  type WeatherIntelligenceReport,
+} from './lib/api';
 
-type ActiveTab = 'overview' | 'controls' | 'telemetry';
+type ActiveTab = 'overview' | 'controls' | 'weather' | 'telemetry';
 type RightPanelMode = 'alerts' | 'esp32';
 
 const CARD =
@@ -45,6 +53,9 @@ export function App() {
   const [showHardwareModal, setShowHardwareModal] = useState(false);
 
   const [data, setData] = useState<DashboardSnapshot | null>(null);
+  const [weather, setWeather] = useState<WeatherIntelligenceReport | null>(null);
+  const [cityId, setCityId] = useState('manila');
+  const [simulateTyphoon, setSimulateTyphoon] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [activeSim, setActiveSim] = useState<SimulationScenario | null>('SUNNY_NOON');
   const [activePreset, setActivePreset] = useState<'normal' | 'typhoon' | 'comfort'>('normal');
@@ -72,11 +83,55 @@ export function App() {
     }
   };
 
+  const loadWeather = async (city = cityId, sim = simulateTyphoon) => {
+    try {
+      const w = await apiRequest<WeatherIntelligenceReport>(
+        `/weather?city=${encodeURIComponent(city)}&simulateTyphoon=${sim ? 'true' : 'false'}`
+      );
+      setWeather(w);
+    } catch {
+      // ignore transient weather errors
+    }
+  };
+
   useEffect(() => {
     load(true);
+    loadWeather('manila', false);
     const timer = setInterval(() => load(false), 5000);
     return () => clearInterval(timer);
   }, []);
+
+  const handleCityChange = (nextCity: string) => {
+    setCityId(nextCity);
+    loadWeather(nextCity, simulateTyphoon);
+  };
+
+  const handleToggleTyphoonSim = (nextSim: boolean) => {
+    setSimulateTyphoon(nextSim);
+    loadWeather(cityId, nextSim);
+  };
+
+  const handleApplyWeatherPolicy = async () => {
+    setBusy('weather-policy');
+    try {
+      const res = await apiRequest<{ applied: boolean; weather: WeatherIntelligenceReport }>(
+        '/devices/SG-HOUSE-01/apply-weather-policy',
+        {
+          method: 'POST',
+          body: JSON.stringify({ city: cityId, simulateTyphoon }),
+        }
+      );
+      setWeather(res.weather);
+      await load(true);
+      setToast(
+        res.weather.assessment.riskLevel === 'STORM_ALERT'
+          ? t('Storm Reserve Mode ACTIVE — na-sync na sa ESP32!', 'Storm Reserve Mode ACTIVE — synced to ESP32!')
+          : t('Na-apply ang live weather rules sa ESP32!', 'Applied live weather policy to ESP32!')
+      );
+    } finally {
+      setBusy(null);
+    }
+  };
 
   useEffect(() => {
     if (!toast) return;
@@ -296,12 +351,13 @@ export function App() {
             </div>
           </div>
 
-          {/* 3 Crystal-Clear Tabs */}
+          {/* 4 Crystal-Clear Tabs */}
           <nav className="hidden md:flex items-center gap-1 rounded-lg bg-[#051F20] border border-[#163832] p-0.5">
             {(
               [
                 ['overview', t('Overview', 'Overview'), LayoutDashboard],
                 ['controls', t('Power Control', 'Power Control'), Sliders],
+                ['weather', t('Weather Guard', 'Weather Guard'), CloudLightning],
                 ['telemetry', t('Insights & Alerts', 'Insights & Alerts'), Activity],
               ] as const
             ).map(([key, label, Icon]) => (
@@ -309,7 +365,7 @@ export function App() {
                 key={key}
                 type="button"
                 onClick={() => setTab(key)}
-                className={`inline-flex items-center gap-1.5 rounded-md px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                   tab === key
                     ? 'bg-[#DAF1DE] text-[#051F20] font-semibold'
                     : 'text-[#8EB69B] hover:text-[#DAF1DE]'
@@ -317,6 +373,9 @@ export function App() {
               >
                 <Icon className="h-3.5 w-3.5" />
                 {label}
+                {key === 'weather' && weather?.assessment.riskLevel === 'STORM_ALERT' && (
+                  <span className="h-2 w-2 rounded-full bg-[#EF4444] animate-pulse" />
+                )}
                 {key === 'telemetry' && openAlerts.length > 0 && (
                   <span
                     className={`ml-0.5 rounded px-1.5 text-[10px] font-mono ${
@@ -370,6 +429,7 @@ export function App() {
             [
               ['overview', 'Overview'],
               ['controls', 'Power'],
+              ['weather', 'Weather'],
               ['telemetry', `Alerts (${openAlerts.length})`],
             ] as const
           ).map(([key, label]) => (
@@ -429,12 +489,18 @@ export function App() {
               <span className="rounded-md bg-[#DAF1DE] px-2.5 py-1 text-[11px] font-semibold text-[#051F20]">
                 {toast}
               </span>
-            ) : (
-              <span className="hidden xl:inline-flex items-center gap-1.5 font-mono text-[10px] text-[#235347]">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#235347] animate-pulse" />
-                ESP32 + Cloud Live
-              </span>
-            )}
+            ) : weather ? (
+              <button
+                type="button"
+                onClick={() => setTab('weather')}
+                className="hidden xl:inline-flex items-center gap-1.5 rounded-lg border border-[#DCE8E0] bg-[#F6FAF7] hover:bg-[#DAF1DE]/70 px-2.5 py-1 font-mono text-[10px] text-[#051F20] cursor-pointer transition-colors"
+              >
+                <CloudLightning className="h-3 w-3 text-[#235347]" />
+                <span>
+                  {weather.city.name}: {weather.current.tempC.toFixed(0)}°C · {weather.next12h.peakRainProbPct}% Rain
+                </span>
+              </button>
+            ) : null}
           </section>
 
           {/* ===================== TAB 1: OVERVIEW (ZERO SCROLL ON LAPTOP!) ===================== */}
@@ -739,7 +805,22 @@ export function App() {
             </div>
           )}
 
-          {/* ===================== TAB 3: INSIGHTS & ALERTS (PLAIN LANGUAGE + ZERO SCROLL!) ===================== */}
+          {/* ===================== TAB 3: WEATHER GUARD (LIVE PH TYPHOON INTELLIGENCE) ===================== */}
+          {tab === 'weather' && (
+            <WeatherGuardPanel
+              weather={weather}
+              data={data}
+              cityId={cityId}
+              simulateTyphoon={simulateTyphoon}
+              applying={busy === 'weather-policy'}
+              lang={lang}
+              onCityChange={handleCityChange}
+              onToggleTyphoonSim={handleToggleTyphoonSim}
+              onApplyPolicy={handleApplyWeatherPolicy}
+            />
+          )}
+
+          {/* ===================== TAB 4: INSIGHTS & ALERTS (PLAIN LANGUAGE + ZERO SCROLL!) ===================== */}
           {tab === 'telemetry' && (
             <div className="flex-1 min-h-0 flex flex-col gap-3">
               {/* Plain-Language Energy Verdict Strip (3 Easy-to-Read Cards) */}

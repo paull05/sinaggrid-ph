@@ -92,6 +92,51 @@ export interface DashboardSnapshot {
   }>;
 }
 
+export interface PhilippineCity {
+  id: string;
+  name: string;
+  region: string;
+  lat: number;
+  lon: number;
+}
+
+export interface HourlyWeatherPoint {
+  timeIso: string;
+  hourLabel: string;
+  rainProbPct: number;
+  cloudCoverPct: number;
+  solarRadiationWm2: number;
+}
+
+export interface WeatherIntelligenceReport {
+  source: 'open-meteo-live' | 'typhoon-simulation' | 'offline-fallback';
+  city: PhilippineCity;
+  fetchedAt: string;
+  current: {
+    tempC: number;
+    cloudCoverPct: number;
+    precipitationMm: number;
+    windKmh: number;
+    weatherLabel: string;
+  };
+  next12h: {
+    peakRainProbPct: number;
+    avgCloudCoverPct: number;
+    peakSolarWm2: number;
+    hourly: HourlyWeatherPoint[];
+  };
+  assessment: {
+    riskLevel: 'CLEAR_HARVEST' | 'CLOUDY_WATCH' | 'STORM_ALERT';
+    solarOutlook: 'EXCELLENT' | 'MODERATE' | 'POOR_RAINY' | 'TYPHOON_RISK';
+    stormReserveRecommended: boolean;
+    recommendedTier2ShedPct: number;
+    recommendedTier3ShedPct: number;
+    recommendedReservePct: number;
+    adviceFil: string;
+    adviceEn: string;
+  };
+}
+
 export async function apiRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
   const res = await fetch(`${API_BASE}/api/v1${path}`, {
     ...options,

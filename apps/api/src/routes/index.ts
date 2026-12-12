@@ -10,6 +10,11 @@ import {
   updateDeviceSettings,
   updateZoneControl,
 } from '../services/microgrid.service.js';
+import {
+  applyWeatherPolicyToDevice,
+  getPhilippineWeatherIntelligence,
+  PHILIPPINE_CITIES,
+} from '../services/weather.service.js';
 
 export const v1Router = Router();
 
@@ -92,6 +97,35 @@ v1Router.post('/devices/:code/simulate', async (req, res, next) => {
 v1Router.post('/alerts/:id/resolve', async (req, res, next) => {
   try {
     res.json({ data: await resolveAlert(req.params.id) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// --- LIVE PHILIPPINE TYPHOON-AWARE WEATHER INTELLIGENCE (OPEN-METEO, FREE, ZERO API KEY) ---
+v1Router.get('/weather/cities', (_req, res) => {
+  res.json({ data: PHILIPPINE_CITIES });
+});
+
+v1Router.get('/weather', async (req, res, next) => {
+  try {
+    const city = typeof req.query.city === 'string' ? req.query.city : 'manila';
+    const simulateTyphoon = req.query.simulateTyphoon === 'true';
+    res.json({ data: await getPhilippineWeatherIntelligence(city, simulateTyphoon) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+const applyWeatherSchema = z.object({
+  city: z.string().min(2).max(40).default('manila'),
+  simulateTyphoon: z.boolean().default(false),
+});
+
+v1Router.post('/devices/:code/apply-weather-policy', async (req, res, next) => {
+  try {
+    const b = applyWeatherSchema.parse(req.body ?? {});
+    res.json({ data: await applyWeatherPolicyToDevice(req.params.code, b.city, b.simulateTyphoon) });
   } catch (err) {
     next(err);
   }

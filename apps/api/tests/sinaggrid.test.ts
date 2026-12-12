@@ -110,4 +110,44 @@ describe('SinagGrid PH — ESP32 Telemetry Auth, Priority Load-Shedding & Offlin
     expect(batchRes.status).toBe(201);
     expect(batchRes.body.data.syncedCount).toBe(2);
   });
+
+  it('evaluates Philippine Typhoon Weather Intelligence and proactively syncs Storm Reserve policy to DB & ESP32', async () => {
+    const citiesRes = await request(app).get('/api/v1/weather/cities');
+    expect(citiesRes.status).toBe(200);
+    expect(citiesRes.body.data.length).toBeGreaterThanOrEqual(8);
+
+    const stormForecast = await request(app).get('/api/v1/weather?city=manila&simulateTyphoon=true');
+    expect(stormForecast.status).toBe(200);
+    expect(stormForecast.body.data.source).toBe('typhoon-simulation');
+    expect(stormForecast.body.data.next12h.hourly).toHaveLength(12);
+    expect(stormForecast.body.data.assessment.riskLevel).toBe('STORM_ALERT');
+    expect(stormForecast.body.data.assessment.stormReserveRecommended).toBe(true);
+    expect(stormForecast.body.data.assessment.recommendedTier2ShedPct).toBe(55);
+    expect(stormForecast.body.data.assessment.recommendedTier3ShedPct).toBe(80);
+
+    const applyRes = await request(app)
+      .post(`/api/v1/devices/${DEMO_DEVICE_CODE}/apply-weather-policy`)
+      .send({ city: 'bulacan', simulateTyphoon: true });
+    expect(applyRes.status).toBe(200);
+    expect(applyRes.body.data.applied).toBe(true);
+
+    const dashRes = await request(app).get(`/api/v1/dashboard?device=${DEMO_DEVICE_CODE}`);
+    expect(dashRes.status).toBe(200);
+    expect(Number(dashRes.body.data.device.reserveSocPct)).toBe(25);
+
+    const zones = dashRes.body.data.zones as Array<{
+      channelNum: number;
+      shedBelowSocPct: number;
+      manualOverride: boolean;
+    }>;
+    expect(Number(zones.find((z) => z.channelNum === 1)?.shedBelowSocPct)).toBe(55);
+    expect(Number(zones.find((z) => z.channelNum === 2)?.shedBelowSocPct)).toBe(80);
+    expect(zones.find((z) => z.channelNum === 1)?.manualOverride).toBe(false);
+
+    const alerts = dashRes.body.data.alerts as Array<{ alert_type: string }>;
+    expect(alerts.some((a) => a.alert_type === 'TYPHOON_RESERVE_ACTIVATED')).toBe(true);
+
+    const commands = dashRes.body.data.recentCommands as Array<{ command_type: string; status: string }>;
+    expect(commands.some((c) => c.command_type === 'WEATHER_POLICY_SYNC' && c.status === 'PENDING')).toBe(true);
+  });
 });
