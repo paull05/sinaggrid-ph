@@ -448,13 +448,13 @@ export function PhilippineGridMap({
           />
         </div>
       ) : (
-        <div className="flex-1 min-h-0 flex flex-col items-center justify-center p-4 pb-14">
-          <div className="text-center mb-2">
+        <div className="flex-1 min-h-0 flex flex-col items-center justify-center p-4 pb-16">
+          <div className="text-center mb-3">
             <span className="font-mono text-[10px] uppercase tracking-widest text-[#7C8883]">
-              Live Mirror · 2.4&quot; ILI9341 SPI Display (240×320)
+              Live Mirror · 2.4&quot; ILI9341 SPI Display (320×240 Landscape)
             </span>
           </div>
-          <div className="origin-center scale-[0.88] xl:scale-95">
+          <div className="origin-center scale-95 sm:scale-105 xl:scale-110">
             <TftHudSimulator data={data} />
           </div>
         </div>

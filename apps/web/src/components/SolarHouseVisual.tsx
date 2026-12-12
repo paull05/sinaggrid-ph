@@ -217,52 +217,65 @@ export function SolarHouseVisual({ data, lang, canOperate = false, onToggleZone 
             </text>
           </g>
 
-          {/* ==================== MODERN ARCHITECTURAL ROOF + SOLAR PV ARRAY ==================== */}
-          {/* Sloped Monopitch Architectural Roof Fascia */}
+          {/* ==================== CLEAN SYMMETRICAL ARCHITECTURAL GABLE ROOF + FLUSH SOLAR ARRAY ==================== */}
+          {/* Main Pitched Roof Structure (Cleanly Aligned Over Main House x=166..576) */}
           <polygon
-            points="164,132 574,102 586,118 176,146"
-            fill="#161C1A"
-            stroke="rgba(255,255,255,0.18)"
-            strokeWidth="1.2"
+            points="162,144 371,52 580,144"
+            fill="#121716"
+            stroke="rgba(255,255,255,0.20)"
+            strokeWidth="1.4"
+            strokeLinejoin="round"
           />
-          {/* Roof Top Perspective Plane */}
+          {/* Subtle Inner Architectural Roof Truss / Eave Highlight */}
           <polygon
-            points="164,132 238,74 612,56 574,102"
-            fill="#111514"
-            stroke="rgba(255,255,255,0.12)"
-            strokeWidth="1.1"
+            points="184,142 371,62 558,142"
+            fill="#0D1110"
+            stroke="rgba(255,255,255,0.07)"
+            strokeWidth="1"
+          />
+          {/* Clean Horizontal Eave Fascia Beam */}
+          <rect
+            x="160"
+            y="138"
+            width="422"
+            height="7"
+            rx="2"
+            fill="#1A211F"
+            stroke="rgba(255,255,255,0.16)"
+            strokeWidth="1"
           />
 
-          {/* High-Detail Isometric Solar Panel Array on Roof */}
+          {/* Symmetrical Rooftop Photovoltaic Solar Panel Array (Mounted Cleanly on Roof Pitch) */}
           <polygon
-            points="232,118 282,80 518,68 482,102"
+            points="232,126 371,66 510,126"
             fill="url(#solarPanelGrad)"
-            stroke={isHarvesting ? '#34D399' : 'rgba(255,255,255,0.28)'}
-            strokeWidth="1.5"
+            stroke={isHarvesting ? '#34D399' : 'rgba(255,255,255,0.26)'}
+            strokeWidth="1.4"
+            strokeLinejoin="round"
           />
-          {/* Individual Solar Cell Grid Lines */}
-          <g stroke="rgba(255,255,255,0.18)" strokeWidth="0.75">
-            <line x1="291" y1="114" x2="337" y2="77" />
-            <line x1="352" y1="110" x2="395" y2="74" />
-            <line x1="416" y1="106" x2="456" y2="71" />
-            <line x1="257" y1="99" x2="500" y2="85" />
+          {/* Crisp Solar Cell Grid Lines */}
+          <g stroke="rgba(255,255,255,0.18)" strokeWidth="0.8">
+            <line x1="371" y1="66" x2="371" y2="126" />
+            <line x1="324" y1="86" x2="324" y2="126" />
+            <line x1="418" y1="86" x2="418" y2="126" />
+            <line x1="278" y1="106" x2="464" y2="106" />
           </g>
           <text
-            x="378"
-            y="95"
+            x="371"
+            y="120"
             textAnchor="middle"
-            fontSize="8.5"
+            fontSize="8"
             fontWeight="600"
             fill={isHarvesting ? '#DAF1DE' : '#7C8883'}
             fontFamily="JetBrains Mono, monospace"
           >
-            ROOFTOP PHOTOVOLTAIC ARRAY
+            SOLAR PV ARRAY
           </text>
 
           {/* Animated Conduit: Solar Array -> Powerwall */}
-          <path d="M 248 118 L 107 118 L 107 148" fill="none" stroke="rgba(255,255,255,0.10)" strokeWidth="3.5" />
+          <path d="M 232 122 L 107 122 L 107 148" fill="none" stroke="rgba(255,255,255,0.10)" strokeWidth="3.5" />
           <path
-            d="M 248 118 L 107 118 L 107 148"
+            d="M 232 122 L 107 122 L 107 148"
             fill="none"
             stroke={isHarvesting ? '#34D399' : '#5B6661'}
             strokeWidth="2"
@@ -371,9 +384,15 @@ export function SolarHouseVisual({ data, lang, canOperate = false, onToggleZone 
               strokeWidth="1.2"
             />
 
-            {/* Ceiling Lamp */}
-            <line x1="422" y1="144" x2="422" y2="156" stroke="rgba(255,255,255,0.22)" strokeWidth="1.2" />
-            <path d="M 412 156 L 432 156 L 428 162 L 416 162 Z" fill={tier2?.currentState ? '#F2F5F4' : '#262E2B'} />
+            {/* Recessed Ceiling LED Bar Light (Positioned Cleanly on Right Side — Zero Text Overlap!) */}
+            <rect
+              x="484"
+              y="149"
+              width="52"
+              height="5"
+              rx="2.5"
+              fill={tier2?.currentState ? '#F2F5F4' : '#262E2B'}
+            />
 
             {/* Animated Stand Fan (Spins when Tier 2 is ON, Stops when Auto-OFF!) */}
             <g transform="translate(490, 186)">

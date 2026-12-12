@@ -6,8 +6,8 @@ interface Props {
 }
 
 /**
- * Pixel-proportioned 240x320 ILI9341 2.4" TFT SPI Hardware Screen Simulator
- * Styled strictly in Paul's 6-tone Emerald Palette (#051F20 -> #0B2B26 -> #163832 -> #235347 -> #8EB69B -> #DAF1DE).
+ * Pixel-proportioned 320x240 LANDSCAPE ILI9341 2.4" TFT SPI Hardware Screen Simulator
+ * Matches physical ESP32 tft.setRotation(1) landscape orientation cleanly.
  */
 export function TftHudSimulator({ data }: Props) {
   const [screen, setScreen] = useState<0 | 1 | 2>(0);
@@ -18,8 +18,8 @@ export function TftHudSimulator({ data }: Props) {
     latest.operatingMode === 'THERMAL_PROTECT' || latest.operatingMode === 'BROWNOUT_CRITICAL';
   const isEco = latest.operatingMode === 'ECO_SHED';
 
-  const modeBg = isCritical ? '#EF4444' : isEco ? '#8EB69B' : '#DAF1DE';
-  const modeText = isCritical ? '#FFFFFF' : '#051F20';
+  const modeBg = isCritical ? '#EF4444' : isEco ? '#F59E0B' : '#34D399';
+  const modeText = isCritical ? '#FFFFFF' : '#090C0B';
   const modeLabel =
     latest.operatingMode === 'SOLAR_SURPLUS'
       ? 'SURPLUS'
@@ -32,24 +32,27 @@ export function TftHudSimulator({ data }: Props) {
       : 'THERMAL!';
 
   const socBarColor =
-    latest.batterySocPct <= 35 ? '#EF4444' : latest.batterySocPct < 65 ? '#8EB69B' : '#DAF1DE';
+    latest.batterySocPct <= 35 ? '#EF4444' : latest.batterySocPct < 65 ? '#F59E0B' : '#34D399';
 
   return (
     <div className="flex flex-col items-center">
-      {/* Clean Matte Hardware Bezel (Authentic physical 2.4" TFT proportion) */}
-      <div className="rounded-2xl bg-[#051F20] p-3 border border-[#163832]">
-        <div className="flex items-center justify-between px-1 pb-2 text-[9px] font-mono text-[#8EB69B]">
-          <span>ILI9341 · 2.4&quot; SPI</span>
-          <span>240×320</span>
+      {/* Authentic 2.4" Landscape Matte Hardware Bezel */}
+      <div className="rounded-2xl bg-[#111514] p-3.5 border border-white/[0.12] shadow-2xl">
+        <div className="flex items-center justify-between px-1 pb-2 text-[9.5px] font-mono text-[#7C8883]">
+          <span>ILI9341 · 2.4&quot; SPI · ROTATION(1)</span>
+          <span>320×240 LANDSCAPE</span>
         </div>
 
-        {/* Exact 240x320 Display Viewport */}
-        <div className="w-[240px] h-[320px] rounded-lg overflow-hidden bg-[#051F20] border border-[#235347]/65 font-mono text-[#DAF1DE] flex flex-col justify-between select-none">
-          {/* Top Bar */}
-          <div className="h-7 px-2.5 bg-[#0B2B26] border-b border-[#163832] flex items-center justify-between">
-            <span className="text-[10px] font-bold tracking-wider text-[#DAF1DE]">
-              SINAGGRID<span className="text-[#8EB69B]">.PH</span>
-            </span>
+        {/* Exact 320x240 Landscape Display Viewport */}
+        <div className="w-[320px] h-[240px] rounded-lg overflow-hidden bg-[#070B0A] border border-white/[0.14] font-mono text-[#F2F5F4] flex flex-col justify-between select-none">
+          {/* Top 26px Status Bar */}
+          <div className="h-6.5 px-2.5 bg-[#0E1312] border-b border-white/[0.08] flex items-center justify-between shrink-0">
+            <div className="flex items-center gap-2">
+              <span className="text-[10px] font-bold tracking-wider text-white">
+                SINAGGRID<span className="text-[#34D399]">.PH</span>
+              </span>
+              <span className="text-[8.5px] text-[#7C8883]">{device.deviceCode}</span>
+            </div>
             <span
               className="rounded px-1.5 py-0.5 text-[8px] font-bold"
               style={{ backgroundColor: modeBg, color: modeText }}
@@ -58,197 +61,208 @@ export function TftHudSimulator({ data }: Props) {
             </span>
           </div>
 
-          {/* SCREEN 1: MAIN ENERGY HUD */}
+          {/* SCREEN 1: MAIN ENERGY HUD (2-COLUMN LANDSCAPE LAYOUT) */}
           {screen === 0 && (
-            <div className="flex-1 p-2.5 flex flex-col justify-between">
-              {/* Battery Card */}
-              <div className="rounded-lg bg-[#0B2B26] border border-[#163832] p-2.5">
-                <div className="flex items-end justify-between">
+            <div className="flex-1 p-2.5 flex flex-col justify-between gap-2 min-h-0">
+              <div className="flex-1 grid grid-cols-12 gap-2 min-h-0">
+                {/* Left 7 Cols: Battery SoC + Bar + 3-Tier Strip */}
+                <div className="col-span-7 rounded-lg bg-[#0E1312] border border-white/[0.08] p-2.5 flex flex-col justify-between">
+                  <div className="flex items-start justify-between">
+                    <div>
+                      <div className="text-[8px] text-[#7C8883]">BATTERY SOC</div>
+                      <div
+                        className="text-[28px] font-bold leading-none mt-1"
+                        style={{ color: socBarColor }}
+                      >
+                        {Math.round(latest.batterySocPct)}%
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <div className="text-[10px] text-white">{latest.batteryVoltageV.toFixed(2)}V</div>
+                      <div className="text-[8px] text-[#7C8883] mt-0.5">
+                        {analytics.estimatedRuntimeHours !== null
+                          ? `${analytics.estimatedRuntimeHours}H LEFT`
+                          : analytics.estimatedTimeToFullHours !== null
+                          ? `FULL ${analytics.estimatedTimeToFullHours}H`
+                          : 'CHARGED'}
+                      </div>
+                    </div>
+                  </div>
+
                   <div>
-                    <div className="text-[8px] text-[#8EB69B]">BATTERY SOC</div>
-                    <div
-                      className="text-2xl font-bold leading-none mt-1"
-                      style={{ color: socBarColor }}
-                    >
-                      {Math.round(latest.batterySocPct)}%
+                    <div className="h-2 w-full bg-[#070B0A] rounded-full overflow-hidden border border-white/[0.08]">
+                      <div
+                        className="h-full rounded-full transition-all duration-500"
+                        style={{
+                          width: `${Math.max(4, latest.batterySocPct)}%`,
+                          backgroundColor: socBarColor,
+                        }}
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-1 mt-2 text-center">
+                      {zones.map((z) => (
+                        <div
+                          key={z.channelNum}
+                          className={`rounded py-1 border text-[8px] font-bold ${
+                            z.currentState
+                              ? 'bg-[#34D399]/12 border-[#34D399]/35 text-[#34D399]'
+                              : 'bg-red-500/12 border-red-500/40 text-red-400'
+                          }`}
+                        >
+                          T{z.priorityTier} {z.currentState ? 'ON' : 'OFF'}
+                        </div>
+                      ))}
                     </div>
                   </div>
-                  <div className="text-right">
-                    <div className="text-[10px] text-[#DAF1DE]">{latest.batteryVoltageV.toFixed(2)}V</div>
-                    <div className="text-[8px] text-[#8EB69B] mt-0.5">
-                      {analytics.estimatedRuntimeHours !== null
-                        ? `${analytics.estimatedRuntimeHours}H LEFT`
-                        : analytics.estimatedTimeToFullHours !== null
-                        ? `FULL ${analytics.estimatedTimeToFullHours}H`
-                        : 'CHARGED'}
+                </div>
+
+                {/* Right 5 Cols: Solar PV + House Load Stacked */}
+                <div className="col-span-5 flex flex-col gap-2">
+                  <div className="flex-1 rounded-lg bg-[#0E1312] border border-[#34D399]/25 p-2 flex flex-col justify-between">
+                    <div className="text-[8px] text-[#7C8883]">SOLAR IN</div>
+                    <div className="text-base font-bold text-[#34D399] leading-none">
+                      {latest.solarPowerW.toFixed(2)}W
+                    </div>
+                    <div className="text-[8px] text-[#7C8883]">
+                      {latest.solarVoltageV.toFixed(1)}V · {latest.solarCurrentA.toFixed(2)}A
+                    </div>
+                  </div>
+
+                  <div className="flex-1 rounded-lg bg-[#0E1312] border border-white/[0.08] p-2 flex flex-col justify-between">
+                    <div className="text-[8px] text-[#7C8883]">HOUSE LOAD</div>
+                    <div className="text-base font-bold text-white leading-none">
+                      {latest.loadPowerW.toFixed(2)}W
+                    </div>
+                    <div className="text-[8px] text-[#7C8883]">
+                      {latest.loadVoltageV.toFixed(1)}V · {latest.loadCurrentA.toFixed(2)}A
                     </div>
                   </div>
                 </div>
-                <div className="h-2 w-full bg-[#051F20] rounded-full mt-2.5 overflow-hidden border border-[#163832]">
-                  <div
-                    className="h-full rounded-full transition-all duration-500"
-                    style={{ width: `${Math.max(4, latest.batterySocPct)}%`, backgroundColor: socBarColor }}
-                  />
-                </div>
               </div>
 
-              {/* Dual Power Cards */}
-              <div className="grid grid-cols-2 gap-2">
-                <div className="rounded-lg bg-[#0B2B26] border border-[#235347] p-2">
-                  <div className="text-[8px] text-[#8EB69B]">SOLAR IN</div>
-                  <div className="text-base font-bold text-[#DAF1DE] mt-0.5">
-                    {latest.solarPowerW.toFixed(2)}W
-                  </div>
-                  <div className="text-[8px] text-[#8EB69B]/80">
-                    {latest.solarVoltageV.toFixed(1)}V · {latest.solarCurrentA.toFixed(2)}A
-                  </div>
-                </div>
-                <div className="rounded-lg bg-[#0B2B26] border border-[#163832] p-2">
-                  <div className="text-[8px] text-[#8EB69B]">HOUSE LOAD</div>
-                  <div className="text-base font-bold text-[#DAF1DE] mt-0.5">
-                    {latest.loadPowerW.toFixed(2)}W
-                  </div>
-                  <div className="text-[8px] text-[#8EB69B]/80">
-                    {latest.loadVoltageV.toFixed(1)}V · {latest.loadCurrentA.toFixed(2)}A
-                  </div>
-                </div>
-              </div>
-
-              {/* 3-Tier Relay Pills */}
-              <div className="grid grid-cols-3 gap-1.5 text-center">
-                {zones.map((z) => (
-                  <div
-                    key={z.channelNum}
-                    className={`rounded-lg py-1.5 px-1 border text-[8px] font-bold ${
-                      z.currentState
-                        ? 'bg-[#163832] border-[#235347] text-[#DAF1DE]'
-                        : 'bg-[#051F20] border-red-500/60 text-red-400'
-                    }`}
-                  >
-                    <div className="text-[#8EB69B]">T{z.priorityTier}</div>
-                    <div className="text-[9px] mt-0.5">{z.currentState ? 'ON' : 'SHED'}</div>
-                  </div>
-                ))}
-              </div>
-
-              {/* Net Flow Footer Line */}
-              <div className="flex items-center justify-between text-[9px] text-[#8EB69B] border-t border-[#163832] pt-1.5">
+              {/* Bottom Telemetry Strip */}
+              <div className="flex items-center justify-between text-[8.5px] text-[#7C8883] border-t border-white/[0.08] pt-1.5">
                 <span>
                   NET{' '}
-                  <strong className={analytics.netPowerW >= 0 ? 'text-[#DAF1DE]' : 'text-red-400'}>
+                  <strong className={analytics.netPowerW >= 0 ? 'text-[#34D399]' : 'text-red-400'}>
                     {analytics.netPowerW >= 0 ? '+' : ''}
                     {analytics.netPowerW.toFixed(1)}W
                   </strong>
                 </span>
                 <span>
                   TEMP{' '}
-                  <strong className={latest.tempCelsius >= 45 ? 'text-red-400' : 'text-[#DAF1DE]'}>
+                  <strong className={latest.tempCelsius >= 45 ? 'text-red-400' : 'text-white'}>
                     {latest.tempCelsius.toFixed(1)}°C
                   </strong>
+                </span>
+                <span>
+                  SAVED <strong className="text-white">₱{analytics.estimatedSavingsPhp.toFixed(1)}</strong>
                 </span>
               </div>
             </div>
           )}
 
-          {/* SCREEN 2: PRIORITY ZONES */}
+          {/* SCREEN 2: 3-TIER PRIORITY RELAYS (WIDE LANDSCAPE TABLE) */}
           {screen === 1 && (
-            <div className="flex-1 p-2.5 flex flex-col gap-2">
-              <div className="text-[8px] font-bold text-[#8EB69B] tracking-widest">
-                PRIORITY LOAD ZONES
+            <div className="flex-1 p-2.5 flex flex-col justify-between gap-1.5">
+              <div className="flex items-center justify-between text-[8.5px] font-bold text-[#7C8883] tracking-wider">
+                <span>PRIORITY LOAD ZONES</span>
+                <span className="text-[#34D399]">+{analytics.runtimeBonusPct}% LIFE</span>
               </div>
-              {zones.map((z) => (
-                <div
-                  key={z.channelNum}
-                  className="rounded-lg bg-[#0B2B26] border border-[#163832] p-2 space-y-1"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-[9px] font-bold text-[#DAF1DE] truncate">
-                      T{z.priorityTier} {z.zoneName.split('·')[1]?.trim() ?? z.zoneName}
-                    </span>
+
+              <div className="flex-1 flex flex-col justify-between gap-1.5">
+                {zones.map((z) => (
+                  <div
+                    key={z.channelNum}
+                    className="rounded-lg bg-[#0E1312] border border-white/[0.08] px-2.5 py-2 flex items-center justify-between gap-2"
+                  >
+                    <div className="min-w-0">
+                      <div className="text-[9.5px] font-bold text-white truncate">
+                        T{z.priorityTier} · {z.zoneName.split('·')[1]?.trim() ?? z.zoneName}
+                      </div>
+                      <div className="text-[8px] text-[#7C8883]">
+                        {z.relayGpio ? `GPIO ${z.relayGpio}` : 'PROTECTED BUS'} · OFF &lt;{z.shedBelowSocPct}% / ON ≥{z.restoreAboveSocPct}%
+                      </div>
+                    </div>
                     <span
-                      className={`rounded px-1.5 py-0.5 text-[8px] font-bold ${
-                        z.currentState ? 'bg-[#DAF1DE] text-[#051F20]' : 'bg-red-500/90 text-white'
+                      className={`rounded px-2 py-0.5 text-[8.5px] font-bold shrink-0 ${
+                        z.currentState ? 'bg-[#34D399] text-[#090C0B]' : 'bg-red-500 text-white'
                       }`}
                     >
                       {z.currentState ? 'ON' : 'SHED'}
                     </span>
                   </div>
-                  <div className="flex items-center justify-between text-[8px] text-[#8EB69B]">
-                    <span>{z.relayGpio ? `GPIO ${z.relayGpio}` : 'PROTECTED'}</span>
-                    <span>&lt;{z.shedBelowSocPct}% / ≥{z.restoreAboveSocPct}%</span>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* SCREEN 3: EDGE HEALTH & ALERTS (LANDSCAPE 2-COL) */}
+          {screen === 2 && (
+            <div className="flex-1 p-2.5 grid grid-cols-12 gap-2 text-[9px]">
+              <div className="col-span-6 rounded-lg bg-[#0E1312] border border-white/[0.08] p-2.5 flex flex-col justify-between">
+                <div className="text-[8px] font-bold text-[#7C8883] tracking-wider">EDGE DIAGNOSTICS</div>
+                <div className="space-y-1.5">
+                  <div className="flex justify-between">
+                    <span className="text-[#7C8883]">LINK</span>
+                    <span className="text-[#34D399] font-bold">ONLINE</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-[#7C8883]">LDR</span>
+                    <span className="text-white">{Math.round(latest.ldrLightPct)}%</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-[#7C8883]">TEMP</span>
+                    <span className={latest.tempCelsius >= 45 ? 'text-red-400 font-bold' : 'text-white'}>
+                      {latest.tempCelsius.toFixed(1)}°C
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-[#7C8883]">SAVED</span>
+                    <span className="text-white font-bold">₱{analytics.estimatedSavingsPhp.toFixed(2)}</span>
                   </div>
                 </div>
-              ))}
-              <div className="mt-auto text-[8px] text-[#8EB69B]">
-                BONUS: +{analytics.runtimeBonusPct}% EMERGENCY LIFE
-              </div>
-            </div>
-          )}
-
-          {/* SCREEN 3: HEALTH & SYNC */}
-          {screen === 2 && (
-            <div className="flex-1 p-2.5 flex flex-col justify-between text-[9px]">
-              <div className="text-[8px] font-bold text-[#8EB69B] tracking-widest">
-                EDGE HEALTH &amp; SYNC
-              </div>
-              <div className="space-y-1.5 bg-[#0B2B26] border border-[#163832] rounded-lg p-2.5">
-                <div className="flex justify-between">
-                  <span className="text-[#8EB69B]">NODE</span>
-                  <span className="text-[#DAF1DE]">{device.deviceCode}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-[#8EB69B]">SYNC</span>
-                  <span className="text-[#DAF1DE] font-bold">ONLINE</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-[#8EB69B]">SUN LDR</span>
-                  <span className="text-[#DAF1DE]">{Math.round(latest.ldrLightPct)}%</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-[#8EB69B]">TEMP</span>
-                  <span className={latest.tempCelsius >= 45 ? 'text-red-400 font-bold' : 'text-[#DAF1DE]'}>
-                    {latest.tempCelsius.toFixed(1)} °C
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-[#8EB69B]">SAVED</span>
-                  <span className="text-[#DAF1DE] font-bold">PHP {analytics.estimatedSavingsPhp.toFixed(2)}</span>
-                </div>
               </div>
 
-              <div className="rounded-lg bg-[#0B2B26] border border-[#163832] p-2">
-                <div className="text-[8px] text-[#8EB69B]">ALERTS ({activeAlerts.length})</div>
-                <div className="text-[8px] text-[#DAF1DE]/90 mt-0.5 line-clamp-2">
-                  {activeAlerts[0]?.message ?? 'Nominal. All edge checks green.'}
+              <div className="col-span-6 rounded-lg bg-[#0E1312] border border-white/[0.08] p-2.5 flex flex-col justify-between">
+                <div className="text-[8px] font-bold text-[#7C8883] tracking-wider">
+                  ACTIVE ALERTS ({activeAlerts.length})
+                </div>
+                <div className="text-[8.5px] text-white/90 leading-relaxed line-clamp-4">
+                  {activeAlerts[0]?.message ?? 'System nominal. All priority relays and sensors healthy.'}
+                </div>
+                <div className="text-[8px] text-[#34D399] border-t border-white/[0.08] pt-1">
+                  LITTLEFS BUFFER: READY
                 </div>
               </div>
             </div>
           )}
 
-          {/* Bottom Bar */}
-          <div className="h-5.5 px-2.5 bg-[#0B2B26] border-t border-[#163832] flex items-center justify-between text-[8px] text-[#8EB69B]">
-            <span>0{screen + 1}/03</span>
+          {/* Bottom 22px Pager Strip */}
+          <div className="h-5.5 px-2.5 bg-[#0E1312] border-t border-white/[0.08] flex items-center justify-between text-[8px] text-[#7C8883] shrink-0">
+            <span>SCR 0{screen + 1}/03</span>
             <div className="flex gap-1">
               {[0, 1, 2].map((i) => (
                 <span
                   key={i}
                   className={`h-1.5 rounded-full transition-all ${
-                    screen === i ? 'w-4 bg-[#DAF1DE]' : 'w-1.5 bg-[#235347]'
+                    screen === i ? 'w-4 bg-[#34D399]' : 'w-1.5 bg-white/15'
                   }`}
                 />
               ))}
             </div>
-            <span>ESP32</span>
+            <span>ESP32-SPI</span>
           </div>
         </div>
 
-        {/* Physical Button Row */}
+        {/* Physical Hardware Button Row */}
         <div className="mt-3 flex items-center justify-between px-1">
-          <span className="text-[10px] font-mono text-[#8EB69B]">BTN · GPIO14</span>
+          <span className="text-[10px] font-mono text-[#7C8883]">BOOT / GPIO14 · SCREEN SWITCH</span>
           <button
             type="button"
             onClick={() => setScreen((s) => ((s + 1) % 3) as 0 | 1 | 2)}
-            className="rounded-lg bg-[#DAF1DE] hover:bg-white active:scale-95 px-3 py-1 font-mono text-[10px] font-bold text-[#051F20] transition-all cursor-pointer"
+            className="rounded-lg bg-white hover:bg-[#E6ECE9] active:scale-95 px-3 py-1 font-mono text-[10px] font-bold text-[#090C0B] transition-all cursor-pointer"
           >
             NEXT ▸
           </button>
