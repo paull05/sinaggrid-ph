@@ -5,10 +5,12 @@ import {
   BatteryCharging,
   Building2,
   CheckCircle2,
+  ChevronDown,
   CloudLightning,
   CloudRain,
   Cpu,
   Flame,
+  FlaskConical,
   LayoutDashboard,
   Lock,
   LogOut,
@@ -64,6 +66,7 @@ export function App() {
   const [tab, setTab] = useState<ActiveTab>('overview');
   const [rightPanel, setRightPanel] = useState<RightPanelMode>('alerts');
   const [showHardwareModal, setShowHardwareModal] = useState(false);
+  const [simMenuOpen, setSimMenuOpen] = useState(false);
 
   const [data, setData] = useState<DashboardSnapshot | null>(null);
   const [weather, setWeather] = useState<WeatherIntelligenceReport | null>(null);
@@ -468,147 +471,210 @@ export function App() {
           critical: false,
         };
 
+  const navItems = [
+    ['overview', t('Overview', 'Overview'), LayoutDashboard],
+    ['controls', t('Power Control', 'Power Control'), Sliders],
+    ['weather', t('Weather Guard', 'Weather Guard'), CloudLightning],
+    ['telemetry', t('Insights & Alerts', 'Insights & Alerts'), Activity],
+    ['enterprise', t('Fleet & Security', 'Fleet & Security'), Building2],
+  ] as const;
+
+  const activeTabMeta = {
+    overview: {
+      title: t('Microgrid Overview', 'Microgrid Overview'),
+      sub: `${device.houseName} · ${device.deviceCode}`,
+    },
+    controls: {
+      title: t('Power Control', 'Power Control'),
+      sub: t('Priority load-shedding, smart presets & battery calibration', 'Priority load-shedding, smart presets & battery calibration'),
+    },
+    weather: {
+      title: t('Weather Guard', 'Weather Guard'),
+      sub: t('Live Philippine Open-Meteo 12-hour typhoon intelligence', 'Live Philippine Open-Meteo 12-hour typhoon intelligence'),
+    },
+    telemetry: {
+      title: t('Insights & Alerts', 'Insights & Alerts'),
+      sub: t('Live wattage telemetry, alert logs & ESP32 command queue', 'Live wattage telemetry, alert logs & ESP32 command queue'),
+    },
+    enterprise: {
+      title: t('Fleet & Security', 'Fleet & Security'),
+      sub: t('Multi-site provisioning, executive PDF ESG reports & audit trail', 'Multi-site provisioning, executive PDF ESG reports & audit trail'),
+    },
+  }[tab];
+
   return (
-    /* Fixed Single-Viewport Cockpit on Laptop (lg:h-screen lg:overflow-hidden), natural scroll on Mobile! */
-    <div className="min-h-screen lg:h-screen lg:overflow-hidden flex flex-col bg-[#EDF5EF] text-[#051F20]">
-      {/* Compact 52px Top Navigation Bar */}
-      <header className="shrink-0 z-30 bg-[#0B2B26] text-[#DAF1DE] border-b border-[#163832]">
-        <div className="mx-auto flex h-13 max-w-6xl items-center justify-between px-4 sm:px-5 gap-3">
-          {/* Brand + Multi-Site Fleet Switcher */}
-          <div className="flex items-center gap-2.5 shrink-0">
-            <div className="flex h-7.5 w-7.5 items-center justify-center rounded-lg bg-[#163832] border border-[#235347] text-[#DAF1DE]">
-              <Sun className="h-4 w-4" />
-            </div>
-            <div className="leading-none flex items-center">
-              <span className="font-display text-[15px] font-bold tracking-[-0.03em] text-[#DAF1DE]">SinagGrid</span>
-              <span className="ml-1.5 rounded bg-[#235347] px-1.5 py-0.5 font-mono text-[9.5px] font-semibold text-[#DAF1DE]">
+    /* Full-Width Edge-to-Edge Architectural Sidebar Layout (Zero Wasted Side Margins, Zero Scroll on Laptop!) */
+    <div className="min-h-screen lg:h-screen lg:overflow-hidden flex flex-col lg:flex-row bg-[#EDF5EF] text-[#051F20]">
+      {/* Desktop Left Sidebar Rail (#051F20 Deep Emerald) */}
+      <aside className="hidden lg:flex w-[236px] shrink-0 flex-col bg-[#051F20] text-[#DAF1DE] border-r border-[#163832]">
+        {/* Brand Lockup */}
+        <div className="h-14 px-4 flex items-center gap-2.5 border-b border-[#163832] shrink-0">
+          <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#0B2B26] border border-[#235347] text-[#DAF1DE]">
+            <Sun className="h-4 w-4" />
+          </div>
+          <div className="leading-none">
+            <div className="flex items-center gap-1.5">
+              <span className="font-display text-[15px] font-bold tracking-[-0.03em] text-[#DAF1DE]">
+                SinagGrid
+              </span>
+              <span className="rounded bg-[#235347] px-1.5 py-0.5 font-mono text-[9px] font-semibold text-[#DAF1DE]">
                 PH
               </span>
             </div>
-
-            {fleet && fleet.sites.length > 0 && (
-              <select
-                value={selectedDeviceCode}
-                onChange={(e) => handleSelectSite(e.target.value)}
-                aria-label="Select Microgrid Site"
-                className="hidden xl:block rounded-lg bg-[#051F20] border border-[#235347] px-2 py-1 font-mono text-[10.5px] font-semibold text-[#DAF1DE] focus:outline-none cursor-pointer"
-              >
-                {fleet.sites.map((s) => (
-                  <option key={s.id} value={s.deviceCode}>
-                    {s.deviceCode} · {s.houseName.slice(0, 22)}
-                  </option>
-                ))}
-              </select>
-            )}
+            <span className="block font-mono text-[9px] text-[#8EB69B] mt-1 tracking-wider">
+              MICROGRID OS v2.0
+            </span>
           </div>
+        </div>
 
-          {/* 5 Enterprise Tabs */}
-          <nav className="hidden lg:flex items-center gap-1 rounded-lg bg-[#051F20] border border-[#163832] p-0.5">
-            {(
-              [
-                ['overview', t('Overview', 'Overview'), LayoutDashboard],
-                ['controls', t('Power Control', 'Power Control'), Sliders],
-                ['weather', t('Weather Guard', 'Weather Guard'), CloudLightning],
-                ['telemetry', t('Insights', 'Insights'), Activity],
-                ['enterprise', t('Fleet & Security', 'Fleet & Security'), Building2],
-              ] as const
-            ).map(([key, label, Icon]) => (
+        {/* Active Site Switcher */}
+        <div className="px-3 pt-3 pb-2 shrink-0">
+          <label className="block font-mono text-[9px] uppercase tracking-[0.14em] text-[#8EB69B] px-1 mb-1">
+            {t('Active Site Node', 'Active Site Node')}
+          </label>
+          {fleet && fleet.sites.length > 0 ? (
+            <select
+              value={selectedDeviceCode}
+              onChange={(e) => handleSelectSite(e.target.value)}
+              aria-label="Select Microgrid Site"
+              className="w-full rounded-xl bg-[#0B2B26] border border-[#235347] px-2.5 py-2 font-mono text-[11px] font-semibold text-[#DAF1DE] focus:border-[#8EB69B] focus:outline-none cursor-pointer"
+            >
+              {fleet.sites.map((s) => (
+                <option key={s.id} value={s.deviceCode}>
+                  {s.deviceCode} · {s.houseName.slice(0, 18)}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <div className="rounded-xl bg-[#0B2B26] border border-[#235347] px-2.5 py-2 font-mono text-[11px] font-semibold text-[#DAF1DE]">
+              {device.deviceCode}
+            </div>
+          )}
+        </div>
+
+        {/* Main Vertical Navigation */}
+        <nav className="flex-1 px-3 py-2 space-y-1 overflow-y-auto">
+          <div className="font-mono text-[9px] uppercase tracking-[0.14em] text-[#8EB69B]/75 px-1.5 pb-1">
+            Workspace
+          </div>
+          {navItems.map(([key, label, Icon]) => {
+            const active = tab === key;
+            return (
               <button
                 key={key}
                 type="button"
                 onClick={() => setTab(key)}
-                className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
-                  tab === key
+                className={`w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-[12.5px] transition-colors cursor-pointer ${
+                  active
                     ? 'bg-[#DAF1DE] text-[#051F20] font-semibold'
-                    : 'text-[#8EB69B] hover:text-[#DAF1DE]'
+                    : 'text-[#8EB69B] hover:bg-[#0B2B26] hover:text-[#DAF1DE] font-medium'
                 }`}
               >
-                <Icon className="h-3.5 w-3.5" />
-                {label}
+                <span className="inline-flex items-center gap-2.5 truncate">
+                  <Icon className="h-4 w-4 shrink-0" />
+                  <span className="truncate">{label}</span>
+                </span>
                 {key === 'weather' && weather?.assessment.riskLevel === 'STORM_ALERT' && (
-                  <span className="h-2 w-2 rounded-full bg-[#EF4444] animate-pulse" />
+                  <span className="h-2 w-2 rounded-full bg-[#EF4444] animate-pulse shrink-0" />
                 )}
                 {key === 'telemetry' && openAlerts.length > 0 && (
                   <span
-                    className={`ml-0.5 rounded px-1.5 text-[10px] font-mono ${
-                      tab === key ? 'bg-[#0B2B26] text-[#DAF1DE]' : 'bg-[#163832] text-[#DAF1DE]'
+                    className={`rounded-md px-1.5 py-0.5 text-[10px] font-mono font-bold shrink-0 ${
+                      active ? 'bg-[#051F20] text-[#DAF1DE]' : 'bg-[#163832] text-[#DAF1DE]'
                     }`}
                   >
                     {openAlerts.length}
                   </span>
                 )}
               </button>
-            ))}
-          </nav>
+            );
+          })}
+        </nav>
 
-          {/* Right: Hardware Pinout + Role Badge + FIL/EN + Sign Out */}
-          <div className="flex items-center gap-1.5 shrink-0">
+        {/* Subtle Weather + ESP32 Hardware Dock */}
+        <div className="px-3 pb-3 space-y-1.5 shrink-0">
+          {weather && (
             <button
               type="button"
-              onClick={() => setShowHardwareModal(true)}
-              title="ESP32 Pinout & Firmware Info"
-              className="hidden sm:inline-flex items-center gap-1 rounded-lg bg-[#163832] hover:bg-[#235347] border border-[#235347] px-2 py-1 font-mono text-[10px] text-[#DAF1DE] transition-colors cursor-pointer"
+              onClick={() => setTab('weather')}
+              className="w-full rounded-xl bg-[#0B2B26] hover:bg-[#163832] border border-[#163832] px-3 py-2 text-left transition-colors cursor-pointer"
             >
-              <Cpu className="h-3.5 w-3.5 text-[#8EB69B]" />
-              <span className="hidden 2xl:inline">{device.deviceCode}</span>
+              <div className="flex items-center justify-between font-mono text-[9.5px] text-[#8EB69B]">
+                <span className="truncate">{weather.city.name}</span>
+                <CloudLightning className="h-3 w-3 shrink-0" />
+              </div>
+              <div className="font-mono text-xs font-bold text-[#DAF1DE] mt-0.5">
+                {weather.current.tempC.toFixed(0)}°C · {weather.next12h.peakRainProbPct}% Rain
+              </div>
             </button>
+          )}
 
-            <span
-              title={`${user.fullName} (${user.email})`}
-              className="hidden sm:inline-flex items-center gap-1 rounded-lg bg-[#051F20] border border-[#235347] px-2 py-1 font-mono text-[9.5px] font-bold text-[#DAF1DE]"
-            >
-              {!canOperate && <Lock className="h-2.5 w-2.5 text-[#8EB69B]" />}
+          <button
+            type="button"
+            onClick={() => setShowHardwareModal(true)}
+            className="w-full flex items-center justify-between rounded-xl bg-[#0B2B26] hover:bg-[#163832] border border-[#163832] px-3 py-2 font-mono text-[10.5px] text-[#8EB69B] hover:text-[#DAF1DE] transition-colors cursor-pointer"
+          >
+            <span className="inline-flex items-center gap-2">
+              <Cpu className="h-3.5 w-3.5" />
+              ESP32 Pinout
+            </span>
+            <span className="text-[9.5px] text-[#DAF1DE]">{device.isOnline ? 'LIVE' : 'OFF'}</span>
+          </button>
+        </div>
+
+        {/* User Profile & Sign Out Footer */}
+        <div className="border-t border-[#163832] p-3 flex items-center justify-between gap-2 shrink-0 bg-[#04191A]">
+          <div className="min-w-0">
+            <div className="text-xs font-semibold text-[#DAF1DE] truncate">{user.fullName}</div>
+            <div className="flex items-center gap-1.5 mt-0.5">
+              <span className="inline-flex items-center gap-1 rounded bg-[#163832] px-1.5 py-0.5 font-mono text-[9px] font-bold text-[#DAF1DE]">
+                {!canOperate && <Lock className="h-2.5 w-2.5 text-[#8EB69B]" />}
+                {user.role}
+              </span>
+              <span className="font-mono text-[9.5px] text-[#8EB69B] truncate">{user.email}</span>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={handleSignOut}
+            title="Sign Out"
+            className="rounded-lg bg-[#0B2B26] hover:bg-[#163832] border border-[#235347] p-2 text-[#8EB69B] hover:text-[#DAF1DE] cursor-pointer transition-colors shrink-0"
+          >
+            <LogOut className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      </aside>
+
+      {/* Mobile Compact Header (Visible < lg) */}
+      <header className="lg:hidden shrink-0 z-30 bg-[#051F20] text-[#DAF1DE] border-b border-[#163832]">
+        <div className="flex h-12 items-center justify-between px-3.5 gap-2">
+          <div className="flex items-center gap-2">
+            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#0B2B26] border border-[#235347]">
+              <Sun className="h-3.5 w-3.5" />
+            </div>
+            <span className="font-display text-sm font-bold">SinagGrid PH</span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <span className="rounded bg-[#163832] px-1.5 py-0.5 font-mono text-[9.5px] font-bold">
               {user.role}
             </span>
-
-            <div className="inline-flex rounded-lg bg-[#051F20] border border-[#163832] p-0.5 text-[10px] font-semibold">
-              <button
-                type="button"
-                onClick={() => setLang('fil')}
-                className={`rounded px-1.5 py-0.5 cursor-pointer transition-colors ${
-                  lang === 'fil' ? 'bg-[#235347] text-[#DAF1DE]' : 'text-[#8EB69B]'
-                }`}
-              >
-                FIL
-              </button>
-              <button
-                type="button"
-                onClick={() => setLang('en')}
-                className={`rounded px-1.5 py-0.5 cursor-pointer transition-colors ${
-                  lang === 'en' ? 'bg-[#235347] text-[#DAF1DE]' : 'text-[#8EB69B]'
-                }`}
-              >
-                EN
-              </button>
-            </div>
-
             <button
               type="button"
               onClick={handleSignOut}
-              title="Sign Out"
-              className="inline-flex items-center gap-1 rounded-lg bg-[#163832] hover:bg-[#235347] border border-[#235347] px-2 py-1 font-mono text-[10px] text-[#DAF1DE] cursor-pointer transition-colors"
+              className="rounded-lg bg-[#0B2B26] p-1.5 text-[#DAF1DE]"
+              aria-label="Sign Out"
             >
               <LogOut className="h-3.5 w-3.5" />
             </button>
           </div>
         </div>
-
-        {/* Mobile / Tablet Tabs */}
-        <div className="lg:hidden border-t border-[#163832] px-3 py-1.5 flex gap-1 bg-[#051F20] overflow-x-auto">
-          {(
-            [
-              ['overview', 'Overview'],
-              ['controls', 'Power'],
-              ['weather', 'Weather'],
-              ['telemetry', `Alerts (${openAlerts.length})`],
-              ['enterprise', 'Fleet'],
-            ] as const
-          ).map(([key, label]) => (
+        <div className="border-t border-[#163832] px-3 py-1.5 flex gap-1 overflow-x-auto">
+          {navItems.map(([key, label]) => (
             <button
               key={key}
               type="button"
               onClick={() => setTab(key)}
-              className={`flex-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium ${
+              className={`flex-1 whitespace-nowrap rounded-lg px-2.5 py-1 text-[11px] font-medium ${
                 tab === key ? 'bg-[#DAF1DE] text-[#051F20] font-semibold' : 'text-[#8EB69B]'
               }`}
             >
@@ -618,76 +684,117 @@ export function App() {
         </div>
       </header>
 
-      {/* Main Fixed Cockpit Stage */}
-      <main className="flex-1 lg:min-h-0 lg:overflow-hidden">
-        <div className="mx-auto max-w-6xl h-full px-4 sm:px-5 py-3.5 flex flex-col gap-3">
-          {/* Ultra-Slim Single-Row Scenario Bar + Live Toast */}
-          <section className={`${CARD} px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0`}>
-            {canOperate ? (
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-[11px] font-semibold text-[#235347] mr-1">
-                  {t('Live Test:', 'Live Test:')}
+      {/* Right Full-Width Fluid Workspace (ZERO Wasted Side Margins!) */}
+      <div className="flex-1 min-w-0 flex flex-col lg:h-screen lg:overflow-hidden">
+        {/* Ultra-Clean Single 56px Minimal Top Bar (Zero Clutter!) */}
+        <div className="h-14 shrink-0 bg-white border-b border-[#D4E6D9] px-4 sm:px-5 flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <h1 className="font-display text-base font-bold text-[#051F20] truncate">
+                {activeTabMeta.title}
+              </h1>
+              {!canOperate && (
+                <span className="inline-flex items-center gap-1 rounded-md bg-[#0B2B26] px-2 py-0.5 font-mono text-[9.5px] font-bold text-[#DAF1DE] shrink-0">
+                  <Lock className="h-2.5 w-2.5" />
+                  READ-ONLY
                 </span>
-                {(
-                  [
-                    ['SUNNY_NOON', t('Sunny 88%', 'Sunny 88%'), Sun],
-                    ['CLOUDY_AFTERNOON', t('Maulap · Off T3', 'Cloudy · Off T3'), CloudRain],
-                    ['TYPHOON_BROWNOUT', t('Brownout 32%', 'Brownout 32%'), AlertTriangle],
-                    ['THERMAL_OVERHEAT', t('Overheat 48°C', 'Overheat 48°C'), Flame],
-                    ['OFFLINE_BURST_SYNC', 'LittleFS Sync', Wifi],
-                  ] as const
-                ).map(([sc, lbl, Icon]) => {
-                  const selected = activeSim === sc;
-                  return (
-                    <button
-                      key={sc}
-                      type="button"
-                      disabled={busy !== null}
-                      onClick={() => triggerSim(sc, lbl)}
-                      className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer disabled:opacity-50 ${
-                        selected
-                          ? 'bg-[#0B2B26] text-[#DAF1DE]'
-                          : 'bg-[#F6FAF7] text-[#163832] border border-[#DCE8E0] hover:bg-[#DAF1DE]/75'
-                      }`}
-                    >
-                      <Icon className="h-3 w-3" />
-                      {lbl}
-                    </button>
-                  );
-                })}
-              </div>
-            ) : (
-              <div className="inline-flex items-center gap-2 text-xs text-[#163832]">
-                <span className="inline-flex items-center gap-1 rounded-md bg-[#0B2B26] px-2 py-0.5 font-mono text-[10px] font-bold text-[#DAF1DE]">
-                  <Lock className="h-3 w-3" />
-                  READ-ONLY EXECUTIVE MODE
-                </span>
-                <span className="text-[11px] text-[#235347]">
-                  {t(
-                    'Viewing live telemetry & PDF reports · Naka-lock ang relay & hardware writes.',
-                    'Viewing live telemetry & PDF reports · Hardware mutations are locked for VIEWER role.'
-                  )}
-                </span>
+              )}
+            </div>
+            <p className="text-[11px] text-[#235347]/80 truncate">{activeTabMeta.sub}</p>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            {toast && (
+              <span className="hidden md:inline-block rounded-lg bg-[#DAF1DE] border border-[#8EB69B]/60 px-2.5 py-1 text-[11px] font-semibold text-[#051F20]">
+                {toast}
+              </span>
+            )}
+
+            {/* Single Clean Live Test Scenario Dropdown (Replaces Cluttered Top Row!) */}
+            {canOperate && (
+              <div className="relative">
+                <button
+                  type="button"
+                  disabled={busy !== null}
+                  onClick={() => setSimMenuOpen((o) => !o)}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#8EB69B]/80 bg-[#F2F8F4] hover:bg-[#DAF1DE] px-3 py-1.5 font-display text-xs font-semibold text-[#051F20] transition-colors cursor-pointer"
+                >
+                  <FlaskConical className="h-3.5 w-3.5 text-[#235347]" />
+                  <span>{t('Live Test', 'Live Test')}</span>
+                  <ChevronDown className="h-3.5 w-3.5 text-[#235347]" />
+                </button>
+
+                {simMenuOpen && (
+                  <>
+                    <div
+                      className="fixed inset-0 z-30"
+                      onClick={() => setSimMenuOpen(false)}
+                    />
+                    <div className="absolute right-0 mt-1.5 w-56 rounded-2xl border border-[#8EB69B] bg-white p-1.5 shadow-[0_8px_24px_rgba(5,31,32,0.12)] z-40">
+                      <div className="px-2.5 py-1 font-mono text-[9.5px] uppercase tracking-wider text-[#235347]">
+                        {t('Hardware Scenarios', 'Hardware Scenarios')}
+                      </div>
+                      {(
+                        [
+                          ['SUNNY_NOON', t('Sunny 88% (Full Charge)', 'Sunny 88% (Full Charge)'), Sun],
+                          ['CLOUDY_AFTERNOON', t('Maulap · Auto-Off Porch', 'Cloudy · Auto-Off Porch'), CloudRain],
+                          ['TYPHOON_BROWNOUT', t('Brownout 32% (Critical)', 'Brownout 32% (Critical)'), AlertTriangle],
+                          ['THERMAL_OVERHEAT', t('Overheat 48°C Protect', 'Overheat 48°C Protect'), Flame],
+                          ['OFFLINE_BURST_SYNC', t('LittleFS Offline Sync', 'LittleFS Offline Sync'), Wifi],
+                        ] as const
+                      ).map(([sc, lbl, Icon]) => {
+                        const selected = activeSim === sc;
+                        return (
+                          <button
+                            key={sc}
+                            type="button"
+                            onClick={() => {
+                              setSimMenuOpen(false);
+                              triggerSim(sc, lbl);
+                            }}
+                            className={`w-full flex items-center gap-2 rounded-xl px-2.5 py-2 text-left text-xs font-medium transition-colors cursor-pointer ${
+                              selected
+                                ? 'bg-[#0B2B26] text-[#DAF1DE]'
+                                : 'text-[#051F20] hover:bg-[#F2F8F4]'
+                            }`}
+                          >
+                            <Icon className="h-3.5 w-3.5 shrink-0" />
+                            <span className="truncate">{lbl}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </>
+                )}
               </div>
             )}
 
-            {toast ? (
-              <span className="rounded-md bg-[#DAF1DE] px-2.5 py-1 text-[11px] font-semibold text-[#051F20]">
-                {toast}
-              </span>
-            ) : weather ? (
+            {/* Clean Compact FIL | EN Switcher */}
+            <div className="inline-flex rounded-xl bg-[#F2F8F4] border border-[#DCE8E0] p-0.5 text-[10.5px] font-semibold">
               <button
                 type="button"
-                onClick={() => setTab('weather')}
-                className="hidden xl:inline-flex items-center gap-1.5 rounded-lg border border-[#DCE8E0] bg-[#F6FAF7] hover:bg-[#DAF1DE]/70 px-2.5 py-1 font-mono text-[10px] text-[#051F20] cursor-pointer transition-colors"
+                onClick={() => setLang('fil')}
+                className={`rounded-lg px-2 py-1 cursor-pointer transition-colors ${
+                  lang === 'fil' ? 'bg-[#0B2B26] text-[#DAF1DE]' : 'text-[#235347]'
+                }`}
               >
-                <CloudLightning className="h-3 w-3 text-[#235347]" />
-                <span>
-                  {weather.city.name}: {weather.current.tempC.toFixed(0)}°C · {weather.next12h.peakRainProbPct}% Rain
-                </span>
+                FIL
               </button>
-            ) : null}
-          </section>
+              <button
+                type="button"
+                onClick={() => setLang('en')}
+                className={`rounded-lg px-2 py-1 cursor-pointer transition-colors ${
+                  lang === 'en' ? 'bg-[#0B2B26] text-[#DAF1DE]' : 'text-[#235347]'
+                }`}
+              >
+                EN
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Full-Width Edge-to-Edge Stage (No max-w-6xl Empty Side Margins!) */}
+        <main className="flex-1 lg:min-h-0 lg:overflow-hidden p-4 flex flex-col gap-3">
 
           {/* ===================== TAB 1: OVERVIEW (ZERO SCROLL ON LAPTOP!) ===================== */}
           {tab === 'overview' && (
@@ -1409,8 +1516,8 @@ export function App() {
               </section>
             </div>
           )}
-        </div>
-      </main>
+        </main>
+      </div>
 
       {/* Hardware Pinout & API Modal */}
       {showHardwareModal && (
