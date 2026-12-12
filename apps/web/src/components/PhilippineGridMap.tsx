@@ -490,47 +490,39 @@ export function PhilippineGridMap({
         </div>
       ) : (
         <div className="relative flex-1 min-h-[340px] sm:min-h-0 flex items-center justify-center p-2 pb-16 overflow-hidden">
-          {/* Minimalist Architectural PCB / SPI Signal Bus Backdrop Animation Behind TFT */}
+          {/* Clean Hardware Lab Concentric Calibration Rings + Smooth Oscilloscope Signal Wave Behind TFT */}
           <svg
             aria-hidden="true"
             viewBox="0 0 640 420"
             className="pointer-events-none absolute inset-0 w-full h-full select-none"
             preserveAspectRatio="xMidYMid slice"
           >
-            {/* Subtle Fine Hardware Matrix Grid */}
-            <g stroke="rgba(255,255,255,0.03)" strokeWidth="1">
-              {[70, 140, 210, 280, 350].map((y) => (
-                <line key={y} x1="0" y1={y} x2="640" y2={y} />
-              ))}
-              {[106, 213, 320, 427, 534].map((x) => (
-                <line key={x} x1={x} y1="0" x2={x} y2="420" />
-              ))}
+            {/* Subtle Concentric Calibration Rings Centered Behind TFT */}
+            <g fill="none" stroke="rgba(255,255,255,0.055)" strokeWidth="1">
+              <circle cx="320" cy="200" r="145" />
+              <circle cx="320" cy="200" r="215" strokeDasharray="3 7" />
+              <circle cx="320" cy="200" r="285" strokeOpacity="0.55" />
             </g>
 
-            {/* Static Hairline PCB Traces Radiating from TFT Center */}
-            <g fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="1.1">
-              <path d="M 0 135 L 118 135 L 146 163 L 210 163" />
-              <path d="M 0 210 L 180 210" />
-              <path d="M 0 285 L 118 285 L 146 257 L 210 257" />
-              <path d="M 640 135 L 522 135 L 494 163 L 430 163" />
-              <path d="M 640 210 L 460 210" />
-              <path d="M 640 285 L 522 285 L 494 257 L 430 257" />
+            {/* Primary Smooth Flowing Emerald Telemetry Sine Wave */}
+            <g className="animate-wave-slide">
+              <path
+                d="M 0 200 Q 80 156 160 200 T 320 200 T 480 200 T 640 200 T 800 200 T 960 200"
+                fill="none"
+                stroke="rgba(52, 211, 153, 0.28)"
+                strokeWidth="1.25"
+              />
             </g>
 
-            {/* Animated Minimal SPI Data Pulses Flowing Into TFT */}
-            <g fill="none" strokeWidth="1.4" className="animate-flow">
-              <path d="M 0 135 L 118 135 L 146 163 L 210 163" stroke="rgba(52,211,153,0.45)" />
-              <path d="M 0 285 L 118 285 L 146 257 L 210 257" stroke="rgba(255,255,255,0.22)" />
-              <path d="M 640 135 L 522 135 L 494 163 L 430 163" stroke="rgba(255,255,255,0.22)" />
-              <path d="M 640 285 L 522 285 L 494 257 L 430 257" stroke="rgba(52,211,153,0.45)" />
-            </g>
-
-            {/* Subtle PCB Via / Solder Pad Nodes */}
-            <g fill="#0A0E0D" stroke="rgba(52,211,153,0.45)" strokeWidth="1.1">
-              <circle cx="118" cy="135" r="3" />
-              <circle cx="118" cy="285" r="3" />
-              <circle cx="522" cy="135" r="3" />
-              <circle cx="522" cy="285" r="3" />
+            {/* Secondary Subtle Counter-Flowing White Harmonic Wave */}
+            <g className="animate-wave-slide-slow">
+              <path
+                d="M 0 200 Q 80 236 160 200 T 320 200 T 480 200 T 640 200 T 800 200 T 960 200"
+                fill="none"
+                stroke="rgba(255, 255, 255, 0.10)"
+                strokeWidth="1"
+                strokeDasharray="4 6"
+              />
             </g>
           </svg>
 

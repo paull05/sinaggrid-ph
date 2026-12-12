@@ -331,6 +331,24 @@
   animation: cornerFade 720ms cubic-bezier(0.22, 1, 0.36, 1) 180ms forwards;
 }
 
+/* Smooth Flowing Sine Wave Behind Landscape TFT */
+@keyframes waveSlide {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-320px);
+  }
+}
+
+.animate-wave-slide {
+  animation: waveSlide 7.5s linear infinite;
+}
+
+.animate-wave-slide-slow {
+  animation: waveSlide 12s linear infinite reverse;
+}
+
 /* Ultra-Clean Graphite Range Slider */
 input[type='range'].sg-slider {
   -webkit-appearance: none;

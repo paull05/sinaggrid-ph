@@ -183,12 +183,29 @@ export function LoginGate({ onAuthenticated }: Props) {
         </div>
       </section>
 
-      {/* Right: Crisp Matte Charcoal Sign-In (Zero-Scroll 100dvh Locked on Phone & Laptop!) */}
-      <section className="lg:col-span-5 relative h-full flex flex-col items-center justify-center bg-[#090C0B] lg:bg-[#0B0E0D] px-4 py-4 sm:px-12 overflow-hidden">
-        {/* Subtle Precision Architectural Crosshair Hairlines (Desktop Right Side) */}
+      {/* Right: Crisp Matte Charcoal Sign-In (Zero-Scroll 100dvh Locked on Phone & Balanced on Laptop!) */}
+      <section className="lg:col-span-5 relative h-full flex flex-col items-center justify-center lg:justify-between bg-[#090C0B] lg:bg-[#0B0E0D] px-4 py-4 lg:py-12 sm:px-12 overflow-hidden">
+        {/* Subtle Precision Dot-Matrix & Architectural Crosshair Hairlines (Desktop Right Side) */}
+        <div
+          aria-hidden="true"
+          className="hidden lg:block pointer-events-none absolute inset-0"
+          style={{
+            backgroundImage: 'radial-gradient(rgba(255, 255, 255, 0.055) 1px, transparent 1px)',
+            backgroundSize: '24px 24px',
+          }}
+        />
         <div aria-hidden="true" className="hidden lg:block pointer-events-none absolute inset-0">
-          <div className="absolute left-1/2 top-0 bottom-0 w-px bg-white/[0.035]" />
-          <div className="absolute top-1/2 left-0 right-0 h-px bg-white/[0.035]" />
+          <div className="absolute left-1/2 top-0 bottom-0 w-px bg-white/[0.04]" />
+          <div className="absolute top-1/2 left-0 right-0 h-px bg-white/[0.04]" />
+        </div>
+
+        {/* Desktop Top Symmetrical Status Bar (Aligns Perfectly With Left Panel Top Bar!) */}
+        <div className="hidden lg:flex relative z-10 w-full max-w-[388px] items-center justify-between font-mono text-[10px] tracking-wider text-[#6E7A75] animate-open-1">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-1.5 w-1.5 rounded-full bg-[#34D399]" />
+            TLS 1.3 · ENCRYPTED
+          </span>
+          <span>NODE SG-HOUSE-01</span>
         </div>
 
         {/* Compact Native Mobile Brand Header (Visible ONLY on Phones < lg) */}
@@ -358,6 +375,12 @@ export function LoginGate({ onAuthenticated }: Props) {
               </div>
             </div>
           </div>
+        </div>
+
+        {/* Desktop Bottom Symmetrical Security Strip (Aligns Perfectly With Left Panel Footer!) */}
+        <div className="hidden lg:flex relative z-10 w-full max-w-[388px] items-center justify-between font-mono text-[10px] text-[#5B6661] animate-open-3">
+          <span>HTTPONLY JWT · SCRYPT</span>
+          <span>AUDIT LOG ACTIVE</span>
         </div>
       </section>
     </div>
