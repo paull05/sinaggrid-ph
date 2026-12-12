@@ -9,10 +9,135 @@ const __filename = fileURLToPath(import.meta.url);
 export const DEMO_DEVICE_CODE = 'SG-HOUSE-01';
 export const DEMO_DEVICE_API_KEY = 'sinaggrid_dev_esp32_key_2026';
 
+async function ensureEnterpriseAccountsAndFleet(db: DatabaseClient): Promise<void> {
+  const accounts = [
+    {
+      email: 'admin@sinaggrid.ph',
+      pw: 'Admin@2026!',
+      name: 'John Paul · Operations Director',
+      role: 'ADMIN',
+      org: 'SinagGrid PH Energy Systems',
+    },
+    {
+      email: 'operator@sinaggrid.ph',
+      pw: 'Operator@2026!',
+      name: 'Site Microgrid Engineer',
+      role: 'OPERATOR',
+      org: 'SinagGrid PH Energy Systems',
+    },
+    {
+      email: 'viewer@sinaggrid.ph',
+      pw: 'Viewer@2026!',
+      name: 'Executive Stakeholder (Read-Only)',
+      role: 'VIEWER',
+      org: 'SinagGrid PH Advisory Board',
+    },
+  ];
+
+  let adminId: string | null = null;
+  for (const a of accounts) {
+    const exists = await db.query<{ id: string }>('SELECT id FROM users WHERE LOWER(email) = $1', [
+      a.email,
+    ]);
+    if (exists.rows.length > 0) {
+      if (a.role === 'ADMIN') adminId = exists.rows[0].id;
+      continue;
+    }
+    const pwHash = await hashPassword(a.pw);
+    const ins = await db.query<{ id: string }>(
+      `INSERT INTO users (email, password_hash, full_name, role, organization_name, is_active)
+       VALUES ($1, $2, $3, $4, $5, TRUE)
+       RETURNING id`,
+      [a.email, pwHash, a.name, a.role, a.org]
+    );
+    if (a.role === 'ADMIN') adminId = ins.rows[0].id;
+  }
+
+  // Ensure a 2nd commercial showcase site exists alongside Paul's physical SG-HOUSE-01 ESP32!
+  const corpExists = await db.query<{ id: string }>(
+    'SELECT id FROM devices WHERE device_code = $1',
+    ['SG-CORP-02']
+  );
+  if (corpExists.rows.length === 0) {
+    const corpRes = await db.query<{ id: string }>(
+      `INSERT INTO devices (
+         owner_id, device_code, api_key_hash, house_name, location_label,
+         city_id, site_tier, battery_capacity_wh, reserve_soc_pct, utility_rate_php,
+         total_solar_kwh, firmware_version, is_online, last_seen_at
+       ) VALUES ($1, $2, $3, $4, $5, 'manila', 'ENTERPRISE', 5120.00, 20.00, 13.20, 48.6500, '2.0.0-esp32-enterprise', TRUE, NOW())
+       RETURNING id`,
+      [
+        adminId,
+        'SG-CORP-02',
+        sha256Hex('sinaggrid_corp_makati_demo_2026'),
+        'Makati Executive Villa & Command Node',
+        'Ayala Commercial LiFePO4 · 5.12 kWh Array',
+      ]
+    );
+    const corpId = corpRes.rows[0].id;
+
+    await db.query(
+      `INSERT INTO load_zones (
+         device_id, channel_num, zone_name, appliance_hint, priority_tier,
+         relay_gpio, current_state, shed_by_automation, manual_override,
+         shed_below_soc_pct, restore_above_soc_pct, estimated_watts
+       ) VALUES
+         ($1, 0, 'Tier 1 · Server & Fiber Core', 'Starlink / Fiber Router, CCTV NVR & Medical Backup', 1, NULL, TRUE, FALSE, FALSE, 15, 25, 145.00),
+         ($1, 1, 'Tier 2 · Executive Office HVAC', 'Inverter Workstation & Lighting Bus (Relay 1 · GPIO 26)', 2, 26, TRUE, FALSE, FALSE, 45, 55, 320.00),
+         ($1, 2, 'Tier 3 · Perimeter & Pool Deck', 'Architectural Landscape & Signage Lights (Relay 2 · GPIO 27)', 3, 27, TRUE, FALSE, FALSE, 65, 75, 240.00)`,
+      [corpId]
+    );
+
+    const corpCurve = [
+      { minsAgo: 70, sv: 46.2, sa: 12.4, lv: 48.0, la: 9.8, bv: 52.4, soc: 74, temp: 31.2, ldr: 68, mode: 'SOLAR_SURPLUS' },
+      { minsAgo: 55, sv: 48.0, sa: 15.6, lv: 48.0, la: 10.4, bv: 52.8, soc: 79, temp: 32.0, ldr: 78, mode: 'SOLAR_SURPLUS' },
+      { minsAgo: 40, sv: 49.4, sa: 18.2, lv: 48.0, la: 11.2, bv: 53.1, soc: 84, temp: 32.6, ldr: 86, mode: 'SOLAR_SURPLUS' },
+      { minsAgo: 25, sv: 50.1, sa: 19.5, lv: 48.0, la: 11.5, bv: 53.4, soc: 88, temp: 33.1, ldr: 91, mode: 'SOLAR_SURPLUS' },
+      { minsAgo: 10, sv: 49.8, sa: 18.9, lv: 48.0, la: 11.0, bv: 53.5, soc: 91, temp: 32.9, ldr: 89, mode: 'SOLAR_SURPLUS' },
+      { minsAgo: 1, sv: 50.2, sa: 19.8, lv: 48.0, la: 10.8, bv: 53.6, soc: 92, temp: 32.7, ldr: 93, mode: 'SOLAR_SURPLUS' },
+    ];
+    const now = Date.now();
+    for (const c of corpCurve) {
+      await db.query(
+        `INSERT INTO telemetry_readings (
+           device_id, solar_voltage_v, solar_current_a, solar_power_w,
+           load_voltage_v, load_current_a, load_power_w,
+           battery_voltage_v, battery_soc_pct, temp_celsius, ldr_light_pct,
+           operating_mode, synced_from_offline, recorded_at
+         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,FALSE,$13)`,
+        [
+          corpId,
+          c.sv,
+          c.sa,
+          Number((c.sv * c.sa).toFixed(2)),
+          c.lv,
+          c.la,
+          Number((c.lv * c.la).toFixed(2)),
+          c.bv,
+          c.soc,
+          c.temp,
+          c.ldr,
+          c.mode,
+          new Date(now - c.minsAgo * 60000).toISOString(),
+        ]
+      );
+    }
+
+    await db.query(
+      `INSERT INTO alerts_events (device_id, alert_type, severity, message, resolved)
+       VALUES ($1, 'SYSTEM_READY', 'INFO', 'Enterprise 5.12 kWh LiFePO4 node active — telemetry streaming in balanced surplus mode.', FALSE)`,
+      [corpId]
+    );
+  }
+}
+
 export async function seedDatabase(db: DatabaseClient = getDb()): Promise<boolean> {
   await runMigrations(db);
   const existing = await db.query<{ c: string }>('SELECT COUNT(*)::text AS c FROM devices');
-  if (Number(existing.rows[0].c) > 0) return false;
+  if (Number(existing.rows[0].c) > 0) {
+    await ensureEnterpriseAccountsAndFleet(db);
+    return false;
+  }
 
   const pwHash = await hashPassword('SinagGrid@2026!');
   const userRes = await db.query<{ id: string }>(
@@ -105,6 +230,7 @@ export async function seedDatabase(db: DatabaseClient = getDb()): Promise<boolea
     [deviceId]
   );
 
+  await ensureEnterpriseAccountsAndFleet(db);
   return true;
 }
 

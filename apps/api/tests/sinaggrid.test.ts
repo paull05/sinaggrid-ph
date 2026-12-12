@@ -116,7 +116,14 @@ describe('SinagGrid PH — ESP32 Telemetry Auth, Priority Load-Shedding & Offlin
     expect(citiesRes.status).toBe(200);
     expect(citiesRes.body.data.length).toBeGreaterThanOrEqual(8);
 
-    const stormForecast = await request(app).get('/api/v1/weather?city=manila&simulateTyphoon=true');
+    const operatorAgent = request.agent(app);
+    const loginRes = await operatorAgent
+      .post('/api/v1/auth/login')
+      .send({ email: 'operator@sinaggrid.ph', password: 'Operator@2026!' });
+    expect(loginRes.status).toBe(200);
+    expect(loginRes.body.data.user.role).toBe('OPERATOR');
+
+    const stormForecast = await operatorAgent.get('/api/v1/weather?city=manila&simulateTyphoon=true');
     expect(stormForecast.status).toBe(200);
     expect(stormForecast.body.data.source).toBe('typhoon-simulation');
     expect(stormForecast.body.data.next12h.hourly).toHaveLength(12);
@@ -125,13 +132,13 @@ describe('SinagGrid PH — ESP32 Telemetry Auth, Priority Load-Shedding & Offlin
     expect(stormForecast.body.data.assessment.recommendedTier2ShedPct).toBe(55);
     expect(stormForecast.body.data.assessment.recommendedTier3ShedPct).toBe(80);
 
-    const applyRes = await request(app)
+    const applyRes = await operatorAgent
       .post(`/api/v1/devices/${DEMO_DEVICE_CODE}/apply-weather-policy`)
       .send({ city: 'bulacan', simulateTyphoon: true });
     expect(applyRes.status).toBe(200);
     expect(applyRes.body.data.applied).toBe(true);
 
-    const dashRes = await request(app).get(`/api/v1/dashboard?device=${DEMO_DEVICE_CODE}`);
+    const dashRes = await operatorAgent.get(`/api/v1/dashboard?device=${DEMO_DEVICE_CODE}`);
     expect(dashRes.status).toBe(200);
     expect(Number(dashRes.body.data.device.reserveSocPct)).toBe(25);
 
@@ -149,5 +156,120 @@ describe('SinagGrid PH — ESP32 Telemetry Auth, Priority Load-Shedding & Offlin
 
     const commands = dashRes.body.data.recentCommands as Array<{ command_type: string; status: string }>;
     expect(commands.some((c) => c.command_type === 'WEATHER_POLICY_SYNC' && c.status === 'PENDING')).toBe(true);
+  });
+
+  it('enforces Enterprise RBAC (401/403), provisions new ESP32 sites with key rotation, and signs Executive ESG Reports', async () => {
+    // 1. Unauthenticated dashboard access must return 401
+    const unauth = await request(app).get('/api/v1/dashboard');
+    expect(unauth.status).toBe(401);
+
+    // 2. VIEWER can read fleet & Executive ESG Report, but gets 403 on relay writes & admin routes
+    const viewer = request.agent(app);
+    const vLogin = await viewer
+      .post('/api/v1/auth/login')
+      .send({ email: 'viewer@sinaggrid.ph', password: 'Viewer@2026!' });
+    expect(vLogin.status).toBe(200);
+
+    const fleetRes = await viewer.get('/api/v1/fleet');
+    expect(fleetRes.status).toBe(200);
+    expect(fleetRes.body.data.sites.length).toBeGreaterThanOrEqual(2);
+
+    const reportRes = await viewer.get(`/api/v1/devices/${DEMO_DEVICE_CODE}/executive-report`);
+    expect(reportRes.status).toBe(200);
+    expect(reportRes.body.data.integritySha256).toHaveLength(64);
+    expect(reportRes.body.data.esgAndFinancial.co2AvoidedKg).toBeGreaterThan(0);
+
+    const viewerWrite = await viewer
+      .patch(`/api/v1/devices/${DEMO_DEVICE_CODE}/zones/1`)
+      .send({ currentState: false, manualOverride: true });
+    expect(viewerWrite.status).toBe(403);
+
+    // 3. OPERATOR gets 403 on ADMIN-only site provisioning & audit logs
+    const operator = request.agent(app);
+    await operator
+      .post('/api/v1/auth/login')
+      .send({ email: 'operator@sinaggrid.ph', password: 'Operator@2026!' });
+    const opAudit = await operator.get('/api/v1/admin/audit-logs');
+    expect(opAudit.status).toBe(403);
+
+    // 4. ADMIN provisions a new commercial site, tests one-time ESP32 key, rotates key, and verifies audit trail
+    const admin = request.agent(app);
+    const aLogin = await admin
+      .post('/api/v1/auth/login')
+      .send({ email: 'admin@sinaggrid.ph', password: 'Admin@2026!' });
+    expect(aLogin.status).toBe(200);
+
+    const provRes = await admin.post('/api/v1/fleet/devices').send({
+      houseName: 'BGC Corporate Solar Tower',
+      locationLabel: 'Taguig · 10 kWh LiFePO4 Node',
+      cityId: 'manila',
+      siteTier: 'ENTERPRISE',
+      batteryCapacityWh: 10000,
+      utilityRatePhp: 13.5,
+    });
+    expect(provRes.status).toBe(201);
+    const { deviceCode, oneTimeApiKey } = provRes.body.data as {
+      deviceCode: string;
+      oneTimeApiKey: string;
+    };
+    expect(oneTimeApiKey.startsWith('sg_live_')).toBe(true);
+
+    // New ESP32 key authenticates telemetry immediately
+    const newDevTel = await request(app)
+      .post('/api/v1/iot/telemetry')
+      .set('x-device-code', deviceCode)
+      .set('x-device-key', oneTimeApiKey)
+      .send({
+        solarVoltageV: 49.5,
+        solarCurrentA: 15.0,
+        loadVoltageV: 48.0,
+        loadCurrentA: 9.0,
+        batteryVoltageV: 53.0,
+        batterySocPct: 85,
+        tempCelsius: 32,
+      });
+    expect(newDevTel.status).toBe(201);
+
+    // Rotate key -> old key rejected with 401, new key succeeds with 201
+    const rotRes = await admin.post(`/api/v1/fleet/devices/${deviceCode}/rotate-key`);
+    expect(rotRes.status).toBe(200);
+    const rotatedKey = rotRes.body.data.oneTimeApiKey as string;
+
+    const oldKeyFail = await request(app)
+      .post('/api/v1/iot/telemetry')
+      .set('x-device-code', deviceCode)
+      .set('x-device-key', oneTimeApiKey)
+      .send({
+        solarVoltageV: 49.5,
+        solarCurrentA: 15.0,
+        loadVoltageV: 48.0,
+        loadCurrentA: 9.0,
+        batteryVoltageV: 53.0,
+        batterySocPct: 85,
+        tempCelsius: 32,
+      });
+    expect(oldKeyFail.status).toBe(401);
+
+    const newKeyOk = await request(app)
+      .post('/api/v1/iot/telemetry')
+      .set('x-device-code', deviceCode)
+      .set('x-device-key', rotatedKey)
+      .send({
+        solarVoltageV: 49.5,
+        solarCurrentA: 15.0,
+        loadVoltageV: 48.0,
+        loadCurrentA: 9.0,
+        batteryVoltageV: 53.0,
+        batterySocPct: 85,
+        tempCelsius: 32,
+      });
+    expect(newKeyOk.status).toBe(201);
+
+    const auditRes = await admin.get('/api/v1/admin/audit-logs?limit=40');
+    expect(auditRes.status).toBe(200);
+    const actions = (auditRes.body.data as Array<{ action: string }>).map((a) => a.action);
+    expect(actions).toContain('DEVICE_PROVISIONED');
+    expect(actions).toContain('DEVICE_API_KEY_ROTATED');
+    expect(actions).toContain('EXECUTIVE_REPORT_GENERATED');
   });
 });

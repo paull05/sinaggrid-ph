@@ -3,12 +3,15 @@ import {
   Activity,
   AlertTriangle,
   BatteryCharging,
+  Building2,
   CheckCircle2,
   CloudLightning,
   CloudRain,
   Cpu,
   Flame,
   LayoutDashboard,
+  Lock,
+  LogOut,
   RefreshCw,
   ShieldCheck,
   Sliders,
@@ -18,19 +21,24 @@ import {
   X,
   Zap,
 } from 'lucide-react';
+import { EnterpriseConsole } from './components/EnterpriseConsole';
+import { LoginGate } from './components/LoginGate';
 import { PowerChart } from './components/PowerChart';
 import { SolarHouseVisual } from './components/SolarHouseVisual';
 import { TftHudSimulator } from './components/TftHudSimulator';
 import { WeatherGuardPanel } from './components/WeatherGuardPanel';
 import {
+  ApiError,
   apiRequest,
+  type AuthUser,
   type DashboardSnapshot,
+  type FleetResponse,
   type LoadZone,
   type SimulationScenario,
   type WeatherIntelligenceReport,
 } from './lib/api';
 
-type ActiveTab = 'overview' | 'controls' | 'weather' | 'telemetry';
+type ActiveTab = 'overview' | 'controls' | 'weather' | 'telemetry' | 'enterprise';
 type RightPanelMode = 'alerts' | 'esp32';
 
 const CARD =
@@ -47,6 +55,11 @@ const PINOUT_ROWS = [
 ];
 
 export function App() {
+  const [authChecked, setAuthChecked] = useState(false);
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [selectedDeviceCode, setSelectedDeviceCode] = useState('SG-HOUSE-01');
+  const [fleet, setFleet] = useState<FleetResponse | null>(null);
+
   const [lang, setLang] = useState<'fil' | 'en'>('fil');
   const [tab, setTab] = useState<ActiveTab>('overview');
   const [rightPanel, setRightPanel] = useState<RightPanelMode>('alerts');
@@ -68,18 +81,54 @@ export function App() {
   });
   const [settingsLoaded, setSettingsLoaded] = useState(false);
 
+  const canOperate = user?.role === 'ADMIN' || user?.role === 'OPERATOR';
   const t = (fil: string, en: string) => (lang === 'fil' ? fil : en);
 
-  const load = async (syncForm = false) => {
-    const snap = await apiRequest<DashboardSnapshot>('/dashboard?device=SG-HOUSE-01');
-    setData(snap);
-    if (syncForm || !settingsLoaded) {
-      setSettingsForm({
-        utilityRatePhp: String(snap.device.utilityRatePhp),
-        batteryCapacityWh: String(snap.device.batteryCapacityWh),
-        reserveSocPct: String(snap.device.reserveSocPct),
-      });
-      setSettingsLoaded(true);
+  const handleApiError = (err: unknown) => {
+    if (err instanceof ApiError && err.status === 401) {
+      setUser(null);
+      setData(null);
+      return;
+    }
+    setToast(err instanceof Error ? err.message : 'Action failed.');
+  };
+
+  // 1. Verify active enterprise JWT HttpOnly session on boot
+  useEffect(() => {
+    apiRequest<{ user: AuthUser }>('/auth/me')
+      .then((res) => setUser(res.user))
+      .catch(() => setUser(null))
+      .finally(() => setAuthChecked(true));
+  }, []);
+
+  const loadFleet = async () => {
+    try {
+      const f = await apiRequest<FleetResponse>('/fleet');
+      setFleet(f);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) setUser(null);
+    }
+  };
+
+  const load = async (syncForm = false, deviceCode = selectedDeviceCode) => {
+    try {
+      const snap = await apiRequest<DashboardSnapshot>(
+        `/dashboard?device=${encodeURIComponent(deviceCode)}`
+      );
+      setData(snap);
+      if (syncForm || !settingsLoaded) {
+        setSettingsForm({
+          utilityRatePhp: String(snap.device.utilityRatePhp),
+          batteryCapacityWh: String(snap.device.batteryCapacityWh),
+          reserveSocPct: String(snap.device.reserveSocPct),
+        });
+        setSettingsLoaded(true);
+      }
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        setUser(null);
+        setData(null);
+      }
     }
   };
 
@@ -95,11 +144,38 @@ export function App() {
   };
 
   useEffect(() => {
-    load(true);
-    loadWeather('manila', false);
-    const timer = setInterval(() => load(false), 5000);
+    if (!user) return;
+    load(true, selectedDeviceCode);
+    loadFleet();
+    loadWeather(cityId, simulateTyphoon);
+    const timer = setInterval(() => {
+      load(false, selectedDeviceCode);
+    }, 5000);
     return () => clearInterval(timer);
-  }, []);
+  }, [user, selectedDeviceCode]);
+
+  const handleSelectSite = (deviceCode: string) => {
+    setSelectedDeviceCode(deviceCode);
+    setSettingsLoaded(false);
+    const site = fleet?.sites.find((s) => s.deviceCode === deviceCode);
+    if (site?.cityId) {
+      setCityId(site.cityId);
+      loadWeather(site.cityId, simulateTyphoon);
+    }
+    setToast(`Switched active command view to ${deviceCode}`);
+  };
+
+  const handleSignOut = async () => {
+    try {
+      await apiRequest('/auth/logout', { method: 'POST' });
+    } catch {
+      // ignore
+    }
+    setUser(null);
+    setData(null);
+    setFleet(null);
+    setTab('overview');
+  };
 
   const handleCityChange = (nextCity: string) => {
     setCityId(nextCity);
@@ -112,22 +188,28 @@ export function App() {
   };
 
   const handleApplyWeatherPolicy = async () => {
+    if (!canOperate) {
+      setToast('Read-Only Viewer Mode — Operator or Admin role required.');
+      return;
+    }
     setBusy('weather-policy');
     try {
       const res = await apiRequest<{ applied: boolean; weather: WeatherIntelligenceReport }>(
-        '/devices/SG-HOUSE-01/apply-weather-policy',
+        `/devices/${encodeURIComponent(selectedDeviceCode)}/apply-weather-policy`,
         {
           method: 'POST',
           body: JSON.stringify({ city: cityId, simulateTyphoon }),
         }
       );
       setWeather(res.weather);
-      await load(true);
+      await load(true, selectedDeviceCode);
       setToast(
         res.weather.assessment.riskLevel === 'STORM_ALERT'
           ? t('Storm Reserve Mode ACTIVE — na-sync na sa ESP32!', 'Storm Reserve Mode ACTIVE — synced to ESP32!')
           : t('Na-apply ang live weather rules sa ESP32!', 'Applied live weather policy to ESP32!')
       );
+    } catch (err) {
+      handleApiError(err);
     } finally {
       setBusy(null);
     }
@@ -140,15 +222,21 @@ export function App() {
   }, [toast]);
 
   const triggerSim = async (scenario: SimulationScenario, label: string) => {
+    if (!canOperate) {
+      setToast('Read-Only Viewer Mode — Operator or Admin role required.');
+      return;
+    }
     setBusy(scenario);
     setActiveSim(scenario);
     try {
-      await apiRequest('/devices/SG-HOUSE-01/simulate', {
+      await apiRequest(`/devices/${encodeURIComponent(selectedDeviceCode)}/simulate`, {
         method: 'POST',
         body: JSON.stringify({ scenario }),
       });
-      await load(false);
+      await Promise.all([load(false, selectedDeviceCode), loadFleet()]);
       setToast(`${label} — ${t('na-update na ang live display!', 'live display updated!')}`);
+    } catch (err) {
+      handleApiError(err);
     } finally {
       setBusy(null);
     }
@@ -156,45 +244,63 @@ export function App() {
 
   const toggleZoneManual = async (z: LoadZone) => {
     if (z.priorityTier === 1) return;
+    if (!canOperate) {
+      setToast('Read-Only Viewer Mode — Operator or Admin role required.');
+      return;
+    }
     setBusy(`zone-${z.channelNum}`);
     try {
-      await apiRequest(`/devices/SG-HOUSE-01/zones/${z.channelNum}`, {
+      await apiRequest(`/devices/${encodeURIComponent(selectedDeviceCode)}/zones/${z.channelNum}`, {
         method: 'PATCH',
         body: JSON.stringify({ currentState: !z.currentState, manualOverride: true }),
       });
-      await load(false);
+      await Promise.all([load(false, selectedDeviceCode), loadFleet()]);
       setToast(`${z.zoneName}: ${!z.currentState ? 'ON (Manual)' : 'OFF (Manual)'}`);
+    } catch (err) {
+      handleApiError(err);
     } finally {
       setBusy(null);
     }
   };
 
   const restoreZoneAuto = async (z: LoadZone) => {
+    if (!canOperate) return;
     setBusy(`auto-${z.channelNum}`);
     try {
-      await apiRequest(`/devices/SG-HOUSE-01/zones/${z.channelNum}`, {
+      await apiRequest(`/devices/${encodeURIComponent(selectedDeviceCode)}/zones/${z.channelNum}`, {
         method: 'PATCH',
         body: JSON.stringify({ manualOverride: false }),
       });
-      await load(false);
+      await load(false, selectedDeviceCode);
       setToast(`${z.zoneName}: ${t('balik sa Smart Auto Mode', 'back to Smart Auto Mode')}`);
+    } catch (err) {
+      handleApiError(err);
     } finally {
       setBusy(null);
     }
   };
 
   const updateZoneShed = async (z: LoadZone, shedBelowSocPct: number) => {
-    await apiRequest(`/devices/SG-HOUSE-01/zones/${z.channelNum}`, {
-      method: 'PATCH',
-      body: JSON.stringify({
-        shedBelowSocPct,
-        restoreAboveSocPct: Math.min(95, shedBelowSocPct + 10),
-      }),
-    });
-    await load(false);
+    if (!canOperate) return;
+    try {
+      await apiRequest(`/devices/${encodeURIComponent(selectedDeviceCode)}/zones/${z.channelNum}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          shedBelowSocPct,
+          restoreAboveSocPct: Math.min(95, shedBelowSocPct + 10),
+        }),
+      });
+      await load(false, selectedDeviceCode);
+    } catch (err) {
+      handleApiError(err);
+    }
   };
 
   const applySmartPreset = async (preset: 'normal' | 'typhoon' | 'comfort') => {
+    if (!canOperate) {
+      setToast('Read-Only Viewer Mode — Operator or Admin role required.');
+      return;
+    }
     setBusy(`preset-${preset}`);
     setActivePreset(preset);
     const map = {
@@ -204,17 +310,19 @@ export function App() {
     }[preset];
     try {
       await Promise.all([
-        apiRequest('/devices/SG-HOUSE-01/zones/1', {
+        apiRequest(`/devices/${encodeURIComponent(selectedDeviceCode)}/zones/1`, {
           method: 'PATCH',
           body: JSON.stringify({ manualOverride: false, shedBelowSocPct: map.t2, restoreAboveSocPct: map.t2 + 10 }),
         }),
-        apiRequest('/devices/SG-HOUSE-01/zones/2', {
+        apiRequest(`/devices/${encodeURIComponent(selectedDeviceCode)}/zones/2`, {
           method: 'PATCH',
           body: JSON.stringify({ manualOverride: false, shedBelowSocPct: map.t3, restoreAboveSocPct: Math.min(95, map.t3 + 10) }),
         }),
       ]);
-      await load(false);
+      await load(false, selectedDeviceCode);
       setToast(`Preset active: ${map.msg}`);
+    } catch (err) {
+      handleApiError(err);
     } finally {
       setBusy(null);
     }
@@ -222,9 +330,13 @@ export function App() {
 
   const saveMicrogridSettings = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!canOperate) {
+      setToast('Read-Only Viewer Mode — Operator or Admin role required.');
+      return;
+    }
     setBusy('settings');
     try {
-      await apiRequest('/devices/SG-HOUSE-01/settings', {
+      await apiRequest(`/devices/${encodeURIComponent(selectedDeviceCode)}/settings`, {
         method: 'PATCH',
         body: JSON.stringify({
           utilityRatePhp: Number(settingsForm.utilityRatePhp),
@@ -232,27 +344,39 @@ export function App() {
           reserveSocPct: Number(settingsForm.reserveSocPct),
         }),
       });
-      await load(true);
+      await Promise.all([load(true, selectedDeviceCode), loadFleet()]);
       setToast(t('Na-save ang bill & battery settings.', 'Saved utility & battery calibration.'));
+    } catch (err) {
+      handleApiError(err);
     } finally {
       setBusy(null);
     }
   };
 
   const handleResolveAlert = async (id: string) => {
-    await apiRequest(`/alerts/${id}/resolve`, { method: 'POST' });
-    await load(false);
+    if (!canOperate) {
+      setToast('Read-Only Viewer Mode — Operator or Admin role required.');
+      return;
+    }
+    try {
+      await apiRequest(`/alerts/${id}/resolve`, { method: 'POST' });
+      await Promise.all([load(false, selectedDeviceCode), loadFleet()]);
+    } catch (err) {
+      handleApiError(err);
+    }
   };
 
   const handleResolveAllAlerts = async () => {
-    if (!data) return;
+    if (!data || !canOperate) return;
     const open = data.alerts.filter((a) => !a.resolved);
     if (open.length === 0) return;
     setBusy('resolve-all');
     try {
       await Promise.all(open.map((a) => apiRequest(`/alerts/${a.id}/resolve`, { method: 'POST' })));
-      await load(false);
+      await Promise.all([load(false, selectedDeviceCode), loadFleet()]);
       setToast(t(`Na-clear ang ${open.length} alert(s).`, `Cleared ${open.length} alert(s).`));
+    } catch (err) {
+      handleApiError(err);
     } finally {
       setBusy(null);
     }
@@ -292,10 +416,22 @@ export function App() {
     return map[alertType]?.[lang] ?? alertType.replace(/_/g, ' ');
   };
 
+  if (!authChecked) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#051F20] text-xs font-mono text-[#DAF1DE]">
+        VERIFYING ENTERPRISE SESSION...
+      </div>
+    );
+  }
+
+  if (!user) {
+    return <LoginGate onAuthenticated={(authenticatedUser) => setUser(authenticatedUser)} />;
+  }
+
   if (!data) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#EDF5EF] text-xs font-mono text-[#235347]">
-        LOADING SINAGGRID PH...
+        LOADING SINAGGRID PH TELEMETRY...
       </div>
     );
   }
@@ -338,8 +474,8 @@ export function App() {
       {/* Compact 52px Top Navigation Bar */}
       <header className="shrink-0 z-30 bg-[#0B2B26] text-[#DAF1DE] border-b border-[#163832]">
         <div className="mx-auto flex h-13 max-w-6xl items-center justify-between px-4 sm:px-5 gap-3">
-          {/* Brand */}
-          <div className="flex items-center gap-2 shrink-0">
+          {/* Brand + Multi-Site Fleet Switcher */}
+          <div className="flex items-center gap-2.5 shrink-0">
             <div className="flex h-7.5 w-7.5 items-center justify-center rounded-lg bg-[#163832] border border-[#235347] text-[#DAF1DE]">
               <Sun className="h-4 w-4" />
             </div>
@@ -349,23 +485,39 @@ export function App() {
                 PH
               </span>
             </div>
+
+            {fleet && fleet.sites.length > 0 && (
+              <select
+                value={selectedDeviceCode}
+                onChange={(e) => handleSelectSite(e.target.value)}
+                aria-label="Select Microgrid Site"
+                className="hidden xl:block rounded-lg bg-[#051F20] border border-[#235347] px-2 py-1 font-mono text-[10.5px] font-semibold text-[#DAF1DE] focus:outline-none cursor-pointer"
+              >
+                {fleet.sites.map((s) => (
+                  <option key={s.id} value={s.deviceCode}>
+                    {s.deviceCode} · {s.houseName.slice(0, 22)}
+                  </option>
+                ))}
+              </select>
+            )}
           </div>
 
-          {/* 4 Crystal-Clear Tabs */}
-          <nav className="hidden md:flex items-center gap-1 rounded-lg bg-[#051F20] border border-[#163832] p-0.5">
+          {/* 5 Enterprise Tabs */}
+          <nav className="hidden lg:flex items-center gap-1 rounded-lg bg-[#051F20] border border-[#163832] p-0.5">
             {(
               [
                 ['overview', t('Overview', 'Overview'), LayoutDashboard],
                 ['controls', t('Power Control', 'Power Control'), Sliders],
                 ['weather', t('Weather Guard', 'Weather Guard'), CloudLightning],
-                ['telemetry', t('Insights & Alerts', 'Insights & Alerts'), Activity],
+                ['telemetry', t('Insights', 'Insights'), Activity],
+                ['enterprise', t('Fleet & Security', 'Fleet & Security'), Building2],
               ] as const
             ).map(([key, label, Icon]) => (
               <button
                 key={key}
                 type="button"
                 onClick={() => setTab(key)}
-                className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                   tab === key
                     ? 'bg-[#DAF1DE] text-[#051F20] font-semibold'
                     : 'text-[#8EB69B] hover:text-[#DAF1DE]'
@@ -389,22 +541,31 @@ export function App() {
             ))}
           </nav>
 
-          {/* Right: Live ESP32 Pinout Button + FIL | EN */}
-          <div className="flex items-center gap-2 shrink-0">
+          {/* Right: Hardware Pinout + Role Badge + FIL/EN + Sign Out */}
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
               onClick={() => setShowHardwareModal(true)}
-              className="hidden sm:inline-flex items-center gap-1.5 rounded-lg bg-[#163832] hover:bg-[#235347] border border-[#235347] px-2.5 py-1 font-mono text-[10px] text-[#DAF1DE] transition-colors cursor-pointer"
+              title="ESP32 Pinout & Firmware Info"
+              className="hidden sm:inline-flex items-center gap-1 rounded-lg bg-[#163832] hover:bg-[#235347] border border-[#235347] px-2 py-1 font-mono text-[10px] text-[#DAF1DE] transition-colors cursor-pointer"
             >
               <Cpu className="h-3.5 w-3.5 text-[#8EB69B]" />
-              {device.deviceCode}
+              <span className="hidden 2xl:inline">{device.deviceCode}</span>
             </button>
+
+            <span
+              title={`${user.fullName} (${user.email})`}
+              className="hidden sm:inline-flex items-center gap-1 rounded-lg bg-[#051F20] border border-[#235347] px-2 py-1 font-mono text-[9.5px] font-bold text-[#DAF1DE]"
+            >
+              {!canOperate && <Lock className="h-2.5 w-2.5 text-[#8EB69B]" />}
+              {user.role}
+            </span>
 
             <div className="inline-flex rounded-lg bg-[#051F20] border border-[#163832] p-0.5 text-[10px] font-semibold">
               <button
                 type="button"
                 onClick={() => setLang('fil')}
-                className={`rounded px-2 py-0.5 cursor-pointer transition-colors ${
+                className={`rounded px-1.5 py-0.5 cursor-pointer transition-colors ${
                   lang === 'fil' ? 'bg-[#235347] text-[#DAF1DE]' : 'text-[#8EB69B]'
                 }`}
               >
@@ -413,31 +574,41 @@ export function App() {
               <button
                 type="button"
                 onClick={() => setLang('en')}
-                className={`rounded px-2 py-0.5 cursor-pointer transition-colors ${
+                className={`rounded px-1.5 py-0.5 cursor-pointer transition-colors ${
                   lang === 'en' ? 'bg-[#235347] text-[#DAF1DE]' : 'text-[#8EB69B]'
                 }`}
               >
                 EN
               </button>
             </div>
+
+            <button
+              type="button"
+              onClick={handleSignOut}
+              title="Sign Out"
+              className="inline-flex items-center gap-1 rounded-lg bg-[#163832] hover:bg-[#235347] border border-[#235347] px-2 py-1 font-mono text-[10px] text-[#DAF1DE] cursor-pointer transition-colors"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+            </button>
           </div>
         </div>
 
-        {/* Mobile Tabs */}
-        <div className="md:hidden border-t border-[#163832] px-4 py-1.5 flex gap-1.5 bg-[#051F20]">
+        {/* Mobile / Tablet Tabs */}
+        <div className="lg:hidden border-t border-[#163832] px-3 py-1.5 flex gap-1 bg-[#051F20] overflow-x-auto">
           {(
             [
               ['overview', 'Overview'],
               ['controls', 'Power'],
               ['weather', 'Weather'],
               ['telemetry', `Alerts (${openAlerts.length})`],
+              ['enterprise', 'Fleet'],
             ] as const
           ).map(([key, label]) => (
             <button
               key={key}
               type="button"
               onClick={() => setTab(key)}
-              className={`flex-1 rounded-md py-1 text-xs font-medium ${
+              className={`flex-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium ${
                 tab === key ? 'bg-[#DAF1DE] text-[#051F20] font-semibold' : 'text-[#8EB69B]'
               }`}
             >
@@ -452,38 +623,53 @@ export function App() {
         <div className="mx-auto max-w-6xl h-full px-4 sm:px-5 py-3.5 flex flex-col gap-3">
           {/* Ultra-Slim Single-Row Scenario Bar + Live Toast */}
           <section className={`${CARD} px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0`}>
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[11px] font-semibold text-[#235347] mr-1">
-                {t('Live Test:', 'Live Test:')}
-              </span>
-              {(
-                [
-                  ['SUNNY_NOON', t('Sunny 88%', 'Sunny 88%'), Sun],
-                  ['CLOUDY_AFTERNOON', t('Maulap · Off T3', 'Cloudy · Off T3'), CloudRain],
-                  ['TYPHOON_BROWNOUT', t('Brownout 32%', 'Brownout 32%'), AlertTriangle],
-                  ['THERMAL_OVERHEAT', t('Overheat 48°C', 'Overheat 48°C'), Flame],
-                  ['OFFLINE_BURST_SYNC', 'LittleFS Sync', Wifi],
-                ] as const
-              ).map(([sc, lbl, Icon]) => {
-                const selected = activeSim === sc;
-                return (
-                  <button
-                    key={sc}
-                    type="button"
-                    disabled={busy !== null}
-                    onClick={() => triggerSim(sc, lbl)}
-                    className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer disabled:opacity-50 ${
-                      selected
-                        ? 'bg-[#0B2B26] text-[#DAF1DE]'
-                        : 'bg-[#F6FAF7] text-[#163832] border border-[#DCE8E0] hover:bg-[#DAF1DE]/75'
-                    }`}
-                  >
-                    <Icon className="h-3 w-3" />
-                    {lbl}
-                  </button>
-                );
-              })}
-            </div>
+            {canOperate ? (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] font-semibold text-[#235347] mr-1">
+                  {t('Live Test:', 'Live Test:')}
+                </span>
+                {(
+                  [
+                    ['SUNNY_NOON', t('Sunny 88%', 'Sunny 88%'), Sun],
+                    ['CLOUDY_AFTERNOON', t('Maulap · Off T3', 'Cloudy · Off T3'), CloudRain],
+                    ['TYPHOON_BROWNOUT', t('Brownout 32%', 'Brownout 32%'), AlertTriangle],
+                    ['THERMAL_OVERHEAT', t('Overheat 48°C', 'Overheat 48°C'), Flame],
+                    ['OFFLINE_BURST_SYNC', 'LittleFS Sync', Wifi],
+                  ] as const
+                ).map(([sc, lbl, Icon]) => {
+                  const selected = activeSim === sc;
+                  return (
+                    <button
+                      key={sc}
+                      type="button"
+                      disabled={busy !== null}
+                      onClick={() => triggerSim(sc, lbl)}
+                      className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer disabled:opacity-50 ${
+                        selected
+                          ? 'bg-[#0B2B26] text-[#DAF1DE]'
+                          : 'bg-[#F6FAF7] text-[#163832] border border-[#DCE8E0] hover:bg-[#DAF1DE]/75'
+                      }`}
+                    >
+                      <Icon className="h-3 w-3" />
+                      {lbl}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="inline-flex items-center gap-2 text-xs text-[#163832]">
+                <span className="inline-flex items-center gap-1 rounded-md bg-[#0B2B26] px-2 py-0.5 font-mono text-[10px] font-bold text-[#DAF1DE]">
+                  <Lock className="h-3 w-3" />
+                  READ-ONLY EXECUTIVE MODE
+                </span>
+                <span className="text-[11px] text-[#235347]">
+                  {t(
+                    'Viewing live telemetry & PDF reports · Naka-lock ang relay & hardware writes.',
+                    'Viewing live telemetry & PDF reports · Hardware mutations are locked for VIEWER role.'
+                  )}
+                </span>
+              </div>
+            )}
 
             {toast ? (
               <span className="rounded-md bg-[#DAF1DE] px-2.5 py-1 text-[11px] font-semibold text-[#051F20]">
@@ -949,6 +1135,19 @@ export function App() {
               onCityChange={handleCityChange}
               onToggleTyphoonSim={handleToggleTyphoonSim}
               onApplyPolicy={handleApplyWeatherPolicy}
+            />
+          )}
+
+          {/* ===================== TAB 5: ENTERPRISE FLEET, PDF REPORTS & SECURITY ===================== */}
+          {tab === 'enterprise' && (
+            <EnterpriseConsole
+              user={user}
+              fleet={fleet}
+              activeDeviceCode={selectedDeviceCode}
+              lang={lang}
+              onSelectSite={handleSelectSite}
+              onFleetChanged={loadFleet}
+              onToast={setToast}
             />
           )}
 

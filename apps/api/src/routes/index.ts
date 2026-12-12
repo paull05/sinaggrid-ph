@@ -1,6 +1,28 @@
 import { Router } from 'express';
+import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
+import { env } from '../config/env.js';
 import { getDb } from '../db/client.js';
+import {
+  clearSessionCookie,
+  requireAuth,
+  requireRole,
+  setSessionCookie,
+} from '../middleware/auth.js';
+import {
+  createTeamUser,
+  listTeamUsers,
+  loginWithCredentials,
+  recordLogoutAudit,
+  updateTeamUserStatus,
+} from '../services/auth.service.js';
+import {
+  buildExecutiveReport,
+  listAuditLogs,
+  listFleetDevices,
+  provisionNewDevice,
+  rotateDeviceApiKey,
+} from '../services/enterprise.service.js';
 import {
   getDashboardSnapshot,
   ingestOfflineBatch,
@@ -18,18 +40,65 @@ import {
 
 export const v1Router = Router();
 
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: env.NODE_ENV === 'test' ? 500 : 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    error: { code: 'RATE_LIMITED', message: 'Too many sign-in attempts. Please wait 15 minutes.' },
+  },
+});
+
 v1Router.get('/health', async (_req, res) => {
   try {
     const db = getDb();
     await db.query('SELECT 1');
-    res.json({ status: 'ok', service: 'sinaggrid-ph-api', dbEngine: db.mode, timestamp: new Date().toISOString() });
+    res.json({
+      status: 'ok',
+      service: 'sinaggrid-ph-api',
+      dbEngine: db.mode,
+      enterpriseRbac: true,
+      timestamp: new Date().toISOString(),
+    });
   } catch {
     res.status(503).json({ status: 'degraded' });
   }
 });
 
-// Dashboard live snapshot
-v1Router.get('/dashboard', async (req, res, next) => {
+// ==================== ENTERPRISE AUTH & SESSIONS (JWT HttpOnly Cookie) ====================
+const loginSchema = z.object({
+  email: z.string().email(),
+  password: z.string().min(6).max(128),
+});
+
+v1Router.post('/auth/login', loginLimiter, async (req, res, next) => {
+  try {
+    const b = loginSchema.parse(req.body);
+    const { user, token } = await loginWithCredentials(b.email, b.password);
+    setSessionCookie(res, token);
+    res.json({ data: { user } });
+  } catch (err) {
+    next(err);
+  }
+});
+
+v1Router.post('/auth/logout', async (req, res, next) => {
+  try {
+    await recordLogoutAudit(req.user);
+    clearSessionCookie(res);
+    res.json({ data: { signedOut: true } });
+  } catch (err) {
+    next(err);
+  }
+});
+
+v1Router.get('/auth/me', requireAuth, (req, res) => {
+  res.json({ data: { user: req.user } });
+});
+
+// ==================== DASHBOARD & TELEMETRY (AUTHENTICATED) ====================
+v1Router.get('/dashboard', requireAuth, async (req, res, next) => {
   try {
     const code = typeof req.query.device === 'string' ? req.query.device : 'SG-HOUSE-01';
     res.json({ data: await getDashboardSnapshot(code) });
@@ -38,7 +107,7 @@ v1Router.get('/dashboard', async (req, res, next) => {
   }
 });
 
-// Zone manual override & priority threshold controls
+// ==================== OPERATIONAL CONTROLS (ADMIN & OPERATOR ONLY) ====================
 const zoneUpdateSchema = z.object({
   currentState: z.boolean().optional(),
   manualOverride: z.boolean().optional(),
@@ -46,17 +115,21 @@ const zoneUpdateSchema = z.object({
   restoreAboveSocPct: z.coerce.number().min(15).max(95).optional(),
 });
 
-v1Router.patch('/devices/:code/zones/:channel', async (req, res, next) => {
-  try {
-    const b = zoneUpdateSchema.parse(req.body);
-    const channel = Number.parseInt(req.params.channel, 10);
-    res.json({ data: await updateZoneControl(req.params.code, channel, b) });
-  } catch (err) {
-    next(err);
+v1Router.patch(
+  '/devices/:code/zones/:channel',
+  requireAuth,
+  requireRole('ADMIN', 'OPERATOR'),
+  async (req, res, next) => {
+    try {
+      const b = zoneUpdateSchema.parse(req.body);
+      const channel = Number.parseInt(req.params.channel, 10);
+      res.json({ data: await updateZoneControl(req.params.code, channel, b) });
+    } catch (err) {
+      next(err);
+    }
   }
-});
+);
 
-// Device settings (Utility Rate PHP/kWh, Battery Wh, Reserve %)
 const settingsSchema = z.object({
   houseName: z.string().min(2).max(120).optional(),
   utilityRatePhp: z.coerce.number().min(0).max(100).optional(),
@@ -64,16 +137,20 @@ const settingsSchema = z.object({
   reserveSocPct: z.coerce.number().min(5).max(40).optional(),
 });
 
-v1Router.patch('/devices/:code/settings', async (req, res, next) => {
-  try {
-    const b = settingsSchema.parse(req.body);
-    res.json({ data: await updateDeviceSettings(req.params.code, b) });
-  } catch (err) {
-    next(err);
+v1Router.patch(
+  '/devices/:code/settings',
+  requireAuth,
+  requireRole('ADMIN', 'OPERATOR'),
+  async (req, res, next) => {
+    try {
+      const b = settingsSchema.parse(req.body);
+      res.json({ data: await updateDeviceSettings(req.params.code, b) });
+    } catch (err) {
+      next(err);
+    }
   }
-});
+);
 
-// Interactive Philippine Hardware & Weather Scenario Simulator
 const simSchema = z.object({
   scenario: z.enum([
     'SUNNY_NOON',
@@ -84,30 +161,39 @@ const simSchema = z.object({
   ]),
 });
 
-v1Router.post('/devices/:code/simulate', async (req, res, next) => {
-  try {
-    const b = simSchema.parse(req.body);
-    res.json({ data: await runHardwareSimulation(req.params.code, b.scenario) });
-  } catch (err) {
-    next(err);
+v1Router.post(
+  '/devices/:code/simulate',
+  requireAuth,
+  requireRole('ADMIN', 'OPERATOR'),
+  async (req, res, next) => {
+    try {
+      const b = simSchema.parse(req.body);
+      res.json({ data: await runHardwareSimulation(req.params.code, b.scenario) });
+    } catch (err) {
+      next(err);
+    }
   }
-});
+);
 
-// Resolve alert
-v1Router.post('/alerts/:id/resolve', async (req, res, next) => {
-  try {
-    res.json({ data: await resolveAlert(req.params.id) });
-  } catch (err) {
-    next(err);
+v1Router.post(
+  '/alerts/:id/resolve',
+  requireAuth,
+  requireRole('ADMIN', 'OPERATOR'),
+  async (req, res, next) => {
+    try {
+      res.json({ data: await resolveAlert(req.params.id) });
+    } catch (err) {
+      next(err);
+    }
   }
-});
+);
 
-// --- LIVE PHILIPPINE TYPHOON-AWARE WEATHER INTELLIGENCE (OPEN-METEO, FREE, ZERO API KEY) ---
+// ==================== LIVE PHILIPPINE TYPHOON-AWARE WEATHER INTELLIGENCE ====================
 v1Router.get('/weather/cities', (_req, res) => {
   res.json({ data: PHILIPPINE_CITIES });
 });
 
-v1Router.get('/weather', async (req, res, next) => {
+v1Router.get('/weather', requireAuth, async (req, res, next) => {
   try {
     const city = typeof req.query.city === 'string' ? req.query.city : 'manila';
     const simulateTyphoon = req.query.simulateTyphoon === 'true';
@@ -122,16 +208,122 @@ const applyWeatherSchema = z.object({
   simulateTyphoon: z.boolean().default(false),
 });
 
-v1Router.post('/devices/:code/apply-weather-policy', async (req, res, next) => {
+v1Router.post(
+  '/devices/:code/apply-weather-policy',
+  requireAuth,
+  requireRole('ADMIN', 'OPERATOR'),
+  async (req, res, next) => {
+    try {
+      const b = applyWeatherSchema.parse(req.body ?? {});
+      res.json({ data: await applyWeatherPolicyToDevice(req.params.code, b.city, b.simulateTyphoon) });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+// ==================== MULTI-SITE FLEET, EXECUTIVE REPORT & ADMIN RBAC ====================
+v1Router.get('/fleet', requireAuth, async (_req, res, next) => {
   try {
-    const b = applyWeatherSchema.parse(req.body ?? {});
-    res.json({ data: await applyWeatherPolicyToDevice(req.params.code, b.city, b.simulateTyphoon) });
+    res.json({ data: await listFleetDevices() });
   } catch (err) {
     next(err);
   }
 });
 
-// --- REAL ESP32 EDGE TELEMETRY INGESTION (DEVICE API KEY AUTHENTICATED) ---
+v1Router.get('/devices/:code/executive-report', requireAuth, async (req, res, next) => {
+  try {
+    res.json({ data: await buildExecutiveReport(req.params.code, req.user!) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+const provisionDeviceSchema = z.object({
+  houseName: z.string().min(3).max(120),
+  locationLabel: z.string().min(3).max(120),
+  cityId: z.string().min(2).max(32).default('manila'),
+  siteTier: z.enum(['RESIDENTIAL', 'COMMERCIAL', 'ENTERPRISE']).default('COMMERCIAL'),
+  batteryCapacityWh: z.coerce.number().min(10).max(100000).default(2560),
+  utilityRatePhp: z.coerce.number().min(1).max(60).default(12.8),
+});
+
+v1Router.post(
+  '/fleet/devices',
+  requireAuth,
+  requireRole('ADMIN'),
+  async (req, res, next) => {
+    try {
+      const b = provisionDeviceSchema.parse(req.body);
+      res.status(201).json({ data: await provisionNewDevice(req.user!, b) });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+v1Router.post(
+  '/fleet/devices/:code/rotate-key',
+  requireAuth,
+  requireRole('ADMIN'),
+  async (req, res, next) => {
+    try {
+      res.json({ data: await rotateDeviceApiKey(req.user!, req.params.code) });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+v1Router.get('/admin/users', requireAuth, requireRole('ADMIN'), async (_req, res, next) => {
+  try {
+    res.json({ data: await listTeamUsers() });
+  } catch (err) {
+    next(err);
+  }
+});
+
+const createUserSchema = z.object({
+  email: z.string().email(),
+  fullName: z.string().min(2).max(120),
+  password: z.string().min(8).max(128),
+  role: z.enum(['ADMIN', 'OPERATOR', 'VIEWER']),
+  organizationName: z.string().min(2).max(120).optional(),
+});
+
+v1Router.post('/admin/users', requireAuth, requireRole('ADMIN'), async (req, res, next) => {
+  try {
+    const b = createUserSchema.parse(req.body);
+    res.status(201).json({ data: await createTeamUser(req.user!, b) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+const updateUserSchema = z.object({
+  isActive: z.boolean().optional(),
+  role: z.enum(['ADMIN', 'OPERATOR', 'VIEWER']).optional(),
+});
+
+v1Router.patch('/admin/users/:id', requireAuth, requireRole('ADMIN'), async (req, res, next) => {
+  try {
+    const b = updateUserSchema.parse(req.body);
+    res.json({ data: await updateTeamUserStatus(req.user!, req.params.id, b) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+v1Router.get('/admin/audit-logs', requireAuth, requireRole('ADMIN'), async (req, res, next) => {
+  try {
+    const limit = Number.parseInt(String(req.query.limit ?? '60'), 10) || 60;
+    res.json({ data: await listAuditLogs(limit) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ==================== REAL ESP32 EDGE TELEMETRY INGESTION (DEVICE API KEY AUTH) ====================
 const telemetrySchema = z.object({
   solarVoltageV: z.coerce.number().min(0).max(100),
   solarCurrentA: z.coerce.number().min(0).max(100),

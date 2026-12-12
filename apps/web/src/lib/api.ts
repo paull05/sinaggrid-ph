@@ -137,17 +137,149 @@ export interface WeatherIntelligenceReport {
   };
 }
 
+export type EnterpriseRole = 'ADMIN' | 'OPERATOR' | 'VIEWER';
+
+export interface AuthUser {
+  id: string;
+  email: string;
+  fullName: string;
+  role: EnterpriseRole;
+  organizationName: string;
+  lastLoginAt: string | null;
+}
+
+export interface FleetSite {
+  id: string;
+  deviceCode: string;
+  houseName: string;
+  locationLabel: string;
+  cityId: string;
+  siteTier: 'RESIDENTIAL' | 'COMMERCIAL' | 'ENTERPRISE';
+  batteryCapacityWh: number;
+  reserveSocPct: number;
+  utilityRatePhp: number;
+  totalSolarKwh: number;
+  estimatedSavingsPhp: number;
+  co2AvoidedKg: number;
+  firmwareVersion: string;
+  isOnline: boolean;
+  lastSeenAt: string | null;
+  latest: {
+    solarPowerW: number;
+    loadPowerW: number;
+    batterySocPct: number;
+    tempCelsius: number;
+    operatingMode: OperatingMode;
+    recordedAt: string;
+  } | null;
+  activeZones: number;
+  totalZones: number;
+  openAlerts: number;
+}
+
+export interface FleetResponse {
+  sites: FleetSite[];
+  totals: {
+    totalSites: number;
+    onlineSites: number;
+    totalCapacityWh: number;
+    totalSolarKwh: number;
+    totalSavingsPhp: number;
+    totalCo2AvoidedKg: number;
+    totalOpenAlerts: number;
+  };
+}
+
+export interface ProvisionedDeviceResult {
+  deviceCode: string;
+  houseName: string;
+  siteTier: string;
+  oneTimeApiKey: string;
+  warning: string;
+}
+
+export interface TeamUser {
+  id: string;
+  email: string;
+  fullName: string;
+  role: EnterpriseRole;
+  organizationName: string;
+  isActive: boolean;
+  lastLoginAt: string | null;
+  createdAt: string;
+}
+
+export interface AuditLogEntry {
+  id: string;
+  actorEmail: string;
+  action: string;
+  entityType: string;
+  entityId: string;
+  details: unknown;
+  createdAt: string;
+}
+
+export interface ExecutiveReport {
+  reportId: string;
+  generatedAt: string;
+  generatedBy: {
+    fullName: string;
+    email: string;
+    role: EnterpriseRole;
+    organization: string;
+  };
+  site: DashboardSnapshot['device'] & { cityId: string; siteTier: string };
+  esgAndFinancial: {
+    totalSolarKwh: number;
+    utilityRatePhp: number;
+    estimatedSavingsPhp: number;
+    co2AvoidedKg: number;
+    emissionFactorLabel: string;
+    unoptimizedRuntimeHrs: number;
+    protectedRuntimeHrs: number;
+    runtimeBonusPct: number;
+  };
+  latestTelemetry: TelemetryPoint;
+  zones: LoadZone[];
+  weatherOutlook: {
+    city: string;
+    source: string;
+    riskLevel: string;
+    tempC: number;
+    peakRainProbPct: number;
+    peakSolarWm2: number;
+    adviceEn: string;
+  };
+  recentAlerts: AlertEvent[];
+  integritySha256: string;
+}
+
+export class ApiError extends Error {
+  status: number;
+  code: string;
+  constructor(status: number, code: string, message: string) {
+    super(message);
+    this.status = status;
+    this.code = code;
+  }
+}
+
 export async function apiRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
   const res = await fetch(`${API_BASE}/api/v1${path}`, {
+    credentials: 'include',
     ...options,
     headers: {
       'Content-Type': 'application/json',
       ...(options.headers ?? {}),
     },
   });
-  const json = await res.json();
+  const json = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(json?.error?.message ?? `Request failed (${res.status})`);
+    throw new ApiError(
+      res.status,
+      json?.error?.code ?? 'API_ERROR',
+      json?.error?.message ?? `Request failed (${res.status})`
+    );
   }
   return json.data as T;
 }
