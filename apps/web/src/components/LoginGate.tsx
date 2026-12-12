@@ -42,7 +42,7 @@ export function LoginGate({ onAuthenticated }: Props) {
   };
 
   return (
-    <div className="min-h-screen lg:h-screen lg:overflow-hidden bg-[#090C0B] text-[#F2F5F4] grid grid-cols-1 lg:grid-cols-12">
+    <div className="h-[100dvh] overflow-hidden bg-[#090C0B] text-[#F2F5F4] grid grid-cols-1 lg:grid-cols-12">
       {/* Left: Desktop-Only Editorial Panel (Hidden on Phones so Sign-In Appears Instantly!) */}
       <section className="hidden lg:flex lg:col-span-7 relative sg-map-atmosphere p-12 xl:p-16 flex-col justify-between lg:border-r border-white/[0.07] overflow-hidden">
         {/* Subtle Real Philippines Archipelago Silhouette + Scanline + Live Leyte Beacon */}
@@ -183,8 +183,8 @@ export function LoginGate({ onAuthenticated }: Props) {
         </div>
       </section>
 
-      {/* Right: Crisp Matte Charcoal Sign-In with Subtle Architectural Framing & Staggered Reveal */}
-      <section className="lg:col-span-5 relative min-h-screen lg:min-h-0 flex flex-col items-center justify-center bg-[#090C0B] lg:bg-[#0B0E0D] px-5 py-8 sm:px-12 overflow-hidden">
+      {/* Right: Crisp Matte Charcoal Sign-In (Zero-Scroll 100dvh Locked on Phone & Laptop!) */}
+      <section className="lg:col-span-5 relative h-full flex flex-col items-center justify-center bg-[#090C0B] lg:bg-[#0B0E0D] px-4 py-4 sm:px-12 overflow-hidden">
         {/* Subtle Precision Architectural Crosshair Hairlines (Desktop Right Side) */}
         <div aria-hidden="true" className="hidden lg:block pointer-events-none absolute inset-0">
           <div className="absolute left-1/2 top-0 bottom-0 w-px bg-white/[0.035]" />
@@ -192,31 +192,31 @@ export function LoginGate({ onAuthenticated }: Props) {
         </div>
 
         {/* Compact Native Mobile Brand Header (Visible ONLY on Phones < lg) */}
-        <div className="lg:hidden w-full max-w-[376px] mb-6 flex items-center justify-between animate-open-1">
+        <div className="lg:hidden w-full max-w-[368px] mb-4 px-1 flex items-center justify-between animate-open-1 shrink-0">
           <div className="flex items-center gap-2.5">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
               <path d="M4 15L11 8" stroke="#F2F5F4" strokeWidth="2.1" strokeLinecap="round" className="animate-brand-stroke" />
               <path d="M7 18L17 8" stroke="#F2F5F4" strokeWidth="2.1" strokeLinecap="round" className="animate-brand-stroke" />
               <path d="M13 18L20 11" stroke="#34D399" strokeWidth="2.1" strokeLinecap="round" className="animate-brand-stroke" />
             </svg>
-            <span className="font-display text-base font-medium text-white">
+            <span className="font-display text-sm font-medium text-white">
               SinagGrid<span className="text-[#7C8883] ml-1 font-normal">PH</span>
             </span>
           </div>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.04] border border-white/[0.08] px-2.5 py-1 font-mono text-[9.5px] text-[#8C9892]">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.04] border border-white/[0.08] px-2.5 py-0.5 font-mono text-[9px] text-[#8C9892]">
             <span className="h-1.5 w-1.5 rounded-full bg-[#34D399]" />
             LEYTE LIVE
           </span>
         </div>
 
         {/* Precision Outer Corner Brackets Wrapper */}
-        <div className="relative w-full max-w-[388px] p-2 animate-corner-frame">
+        <div className="relative w-full max-w-[368px] sm:max-w-[388px] p-1 sm:p-2 animate-corner-frame shrink-0">
           <span aria-hidden="true" className="hidden sm:block pointer-events-none absolute top-0 left-0 h-3 w-3 border-t border-l border-white/25 rounded-tl-sm" />
           <span aria-hidden="true" className="hidden sm:block pointer-events-none absolute top-0 right-0 h-3 w-3 border-t border-r border-white/25 rounded-tr-sm" />
           <span aria-hidden="true" className="hidden sm:block pointer-events-none absolute bottom-0 left-0 h-3 w-3 border-b border-l border-white/25 rounded-bl-sm" />
           <span aria-hidden="true" className="hidden sm:block pointer-events-none absolute bottom-0 right-0 h-3 w-3 border-b border-r border-white/25 rounded-br-sm" />
 
-          <div className="relative w-full rounded-2xl sg-card p-6 sm:p-8 overflow-hidden animate-open-card">
+          <div className="relative w-full rounded-2xl sg-card p-5 sm:p-8 overflow-hidden animate-open-card">
             {/* Continuous Subtle 1.5px Top Border Emerald Trace */}
             <div
               aria-hidden="true"
