@@ -54,43 +54,28 @@ export function SolarHouseVisual({ data, lang }: Props) {
       {/* Luminous Dark Architectural Blueprint Stage */}
       <div className="flex-1 min-h-0 p-3.5 bg-[#051F20]/65 flex items-center justify-center relative">
         <svg viewBox="0 0 560 264" className="w-full h-full max-h-[360px]" preserveAspectRatio="xMidYMid meet">
-          <defs>
-            <filter id="sgGlow" x="-30%" y="-30%" width="160%" height="160%">
-              <feGaussianBlur stdDeviation="3.2" result="blur" />
-              <feMerge>
-                <feMergeNode in="blur" />
-                <feMergeNode in="SourceGraphic" />
-              </feMerge>
-            </filter>
-            <linearGradient id="pvGrad" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stopColor={isHarvesting ? '#235347' : '#0B2B26'} />
-              <stop offset="100%" stopColor={isHarvesting ? '#8EB69B' : '#163832'} stopOpacity="0.65" />
-            </linearGradient>
-          </defs>
-
-          {/* Subtle Blueprint Crosshair Grid */}
-          <g opacity="0.14" stroke="#8EB69B" strokeWidth="0.6">
+          {/* Subtle Blueprint Reference Lines */}
+          <g opacity="0.12" stroke="#8EB69B" strokeWidth="0.6">
             <line x1="20" y1="100" x2="540" y2="100" strokeDasharray="3 5" />
             <line x1="20" y1="240" x2="540" y2="240" strokeDasharray="3 5" />
           </g>
 
-          {/* Luminous Weather / PV Core Orb */}
+          {/* Clean Weather / PV Status Indicator */}
           <g>
             <circle
               cx="66"
               cy="46"
-              r={isHarvesting ? 22 : 15}
-              fill={isStorm ? '#EF4444' : '#DAF1DE'}
-              opacity={isHarvesting ? '0.16' : '0.10'}
+              r={isHarvesting ? 18 : 13}
+              fill={isStorm ? '#EF4444' : '#235347'}
+              opacity="0.35"
             />
             <circle
               cx="66"
               cy="46"
-              r="9"
+              r="8"
               fill={isStorm ? '#EF4444' : isHarvesting ? '#DAF1DE' : '#8EB69B'}
-              filter={isHarvesting || isStorm ? 'url(#sgGlow)' : undefined}
             />
-            <text x="66" y="78" textAnchor="middle" fontSize="9.5" fontWeight="700" fill="#DAF1DE" fontFamily="monospace">
+            <text x="66" y="76" textAnchor="middle" fontSize="9.5" fontWeight="700" fill="#DAF1DE" fontFamily="monospace">
               {isStorm ? 'BROWNOUT' : `${latest.solarPowerW.toFixed(1)}W PV`}
             </text>
           </g>
@@ -101,31 +86,24 @@ export function SolarHouseVisual({ data, lang }: Props) {
           {/* Roof-Mounted Solar Array */}
           <polygon
             points="182,78 286,32 354,64 250,110"
-            fill="url(#pvGrad)"
+            fill={isHarvesting ? '#235347' : '#163832'}
             stroke="#DAF1DE"
-            strokeWidth="1.6"
-            filter={isHarvesting ? 'url(#sgGlow)' : undefined}
+            strokeWidth="1.5"
           />
-          <line x1="217" y1="63" x2="286" y2="95" stroke="#DAF1DE" strokeWidth="0.9" opacity="0.55" />
-          <line x1="252" y1="47" x2="320" y2="79" stroke="#DAF1DE" strokeWidth="0.9" opacity="0.55" />
+          <line x1="217" y1="63" x2="286" y2="95" stroke="#DAF1DE" strokeWidth="0.9" opacity="0.5" />
+          <line x1="252" y1="47" x2="320" y2="79" stroke="#DAF1DE" strokeWidth="0.9" opacity="0.5" />
           <text x="268" y="74" textAnchor="middle" fontSize="8.5" fontWeight="700" fill="#DAF1DE" fontFamily="monospace">
             SOLAR PV ARRAY
           </text>
 
-          {/* Animated Luminous Flow Conduit: Solar -> Battery */}
-          <path
-            d="M 244 102 L 100 102 L 100 142"
-            fill="none"
-            stroke="#163832"
-            strokeWidth="4"
-          />
+          {/* Animated Flow Line: Solar -> Battery */}
+          <path d="M 244 102 L 100 102 L 100 142" fill="none" stroke="#163832" strokeWidth="3.5" />
           <path
             d="M 244 102 L 100 102 L 100 142"
             fill="none"
             stroke={isHarvesting ? '#DAF1DE' : '#8EB69B'}
-            strokeWidth="2.2"
+            strokeWidth="2"
             className={isHarvesting ? 'animate-flow' : ''}
-            filter={isHarvesting ? 'url(#sgGlow)' : undefined}
           />
 
           {/* Battery Bank Chamber */}
@@ -199,13 +177,7 @@ export function SolarHouseVisual({ data, lang }: Props) {
             strokeOpacity={tier1?.currentState ? '0.65' : '0.4'}
             strokeWidth="1.2"
           />
-          <circle
-            cx="240"
-            cy="140"
-            r="10"
-            fill={tier1?.currentState ? '#DAF1DE' : '#163832'}
-            filter={tier1?.currentState ? 'url(#sgGlow)' : undefined}
-          />
+          <circle cx="240" cy="140" r="9.5" fill={tier1?.currentState ? '#DAF1DE' : '#163832'} />
           <text x="240" y="169" textAnchor="middle" fontSize="9" fontWeight="700" fill="#DAF1DE" fontFamily="monospace">
             TIER 1 · CRIT
           </text>
@@ -244,13 +216,7 @@ export function SolarHouseVisual({ data, lang }: Props) {
             strokeOpacity={tier2?.currentState ? '0.65' : '0.45'}
             strokeWidth="1.2"
           />
-          <circle
-            cx="352"
-            cy="140"
-            r="10"
-            fill={tier2?.currentState ? '#8EB69B' : '#163832'}
-            filter={tier2?.currentState ? 'url(#sgGlow)' : undefined}
-          />
+          <circle cx="352" cy="140" r="9.5" fill={tier2?.currentState ? '#8EB69B' : '#163832'} />
           <text x="352" y="169" textAnchor="middle" fontSize="9" fontWeight="700" fill="#DAF1DE" fontFamily="monospace">
             TIER 2 · RLY1
           </text>
@@ -292,13 +258,7 @@ export function SolarHouseVisual({ data, lang }: Props) {
             strokeWidth="1.2"
             strokeDasharray={tier3?.currentState ? '' : '4 3'}
           />
-          <circle
-            cx="479"
-            cy="156"
-            r="9.5"
-            fill={tier3?.currentState ? '#8EB69B' : '#163832'}
-            filter={tier3?.currentState ? 'url(#sgGlow)' : undefined}
-          />
+          <circle cx="479" cy="156" r="9.5" fill={tier3?.currentState ? '#8EB69B' : '#163832'} />
           <text x="479" y="183" textAnchor="middle" fontSize="9" fontWeight="700" fill="#DAF1DE" fontFamily="monospace">
             TIER 3 · RLY2
           </text>

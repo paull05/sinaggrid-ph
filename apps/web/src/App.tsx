@@ -530,18 +530,11 @@ export function App() {
                       : 'bg-[#051F20]/70 border-[#8EB69B]/25 text-[#DAF1DE]'
                   }`}
                 >
-                  <span className="relative flex h-2 w-2">
-                    <span
-                      className={`animate-radar absolute inline-flex h-full w-full rounded-full ${
-                        statusVerdict.critical ? 'bg-red-400' : 'bg-[#DAF1DE]'
-                      }`}
-                    />
-                    <span
-                      className={`relative inline-flex rounded-full h-2 w-2 ${
-                        statusVerdict.critical ? 'bg-red-400' : 'bg-[#DAF1DE]'
-                      }`}
-                    />
-                  </span>
+                  <span
+                    className={`h-2 w-2 rounded-full ${
+                      statusVerdict.critical ? 'bg-red-400' : 'bg-[#DAF1DE]'
+                    }`}
+                  />
                   <span className="font-semibold">{statusVerdict.title}</span>
                   <span className="text-[#8EB69B]">·</span>
                   <span className="text-[#8EB69B]">{statusVerdict.sub}</span>
@@ -889,10 +882,10 @@ export function App() {
                               aria-checked={z.currentState}
                               disabled={busy !== null || !canOperate}
                               onClick={() => toggleZoneManual(z)}
-                              className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-all cursor-pointer disabled:opacity-45 ${
+                              className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors cursor-pointer disabled:opacity-45 ${
                                 z.currentState
-                                  ? 'bg-[#DAF1DE] shadow-[0_0_14px_rgba(218,241,222,0.4)]'
-                                  : 'bg-[#051F20] border border-[#8EB69B]/35'
+                                  ? 'bg-[#DAF1DE]'
+                                  : 'bg-[#051F20] border border-[#235347]'
                               }`}
                             >
                               <span
@@ -983,7 +976,7 @@ export function App() {
                       <div className="h-full bg-[#235347]" style={{ width: `${Math.max(0, t3Cut - t2Cut)}%` }} />
                       <div className="h-full bg-[#8EB69B]" style={{ width: `${Math.max(0, 100 - t3Cut)}%` }} />
                       <div
-                        className="absolute top-0 bottom-0 w-1.5 rounded-full bg-[#DAF1DE] shadow-[0_0_10px_#DAF1DE]"
+                        className="absolute top-0 bottom-0 w-1.5 rounded-full bg-[#DAF1DE]"
                         style={{ left: `calc(${socPctClamped}% - 3px)` }}
                       />
                     </div>
@@ -1388,10 +1381,10 @@ export function App() {
                 key={key}
                 type="button"
                 onClick={() => setTab(key)}
-                className={`relative inline-flex items-center gap-2 rounded-xl px-3.5 py-2 font-display text-xs transition-all duration-200 cursor-pointer whitespace-nowrap ${
+                className={`relative inline-flex items-center gap-2 rounded-xl px-3.5 py-2 font-display text-xs transition-colors cursor-pointer whitespace-nowrap ${
                   active
-                    ? 'bg-[#DAF1DE] text-[#051F20] font-bold shadow-[0_0_20px_rgba(218,241,222,0.3)] scale-[1.02]'
-                    : 'text-[#8EB69B] hover:text-[#DAF1DE] hover:bg-[#163832]/80 font-medium'
+                    ? 'bg-[#DAF1DE] text-[#051F20] font-bold'
+                    : 'text-[#8EB69B] hover:text-[#DAF1DE] hover:bg-[#163832] font-medium'
                 }`}
               >
                 <Icon className="h-4 w-4 shrink-0" />

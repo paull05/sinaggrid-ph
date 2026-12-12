@@ -109,10 +109,10 @@ export function WeatherGuardPanel({
           <button
             type="button"
             onClick={() => onToggleTyphoonSim(!simulateTyphoon)}
-            className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[11px] font-semibold transition-all cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[11px] font-semibold transition-colors cursor-pointer ${
               simulateTyphoon
-                ? 'bg-red-500 text-white shadow-[0_0_18px_rgba(239,68,68,0.4)]'
-                : 'border border-[#8EB69B]/30 bg-[#051F20]/75 text-[#DAF1DE] hover:bg-[#163832]'
+                ? 'bg-red-500 text-white'
+                : 'border border-[#235347] bg-[#051F20] text-[#DAF1DE] hover:bg-[#163832]'
             }`}
           >
             <CloudLightning className="h-3.5 w-3.5" />
@@ -196,11 +196,11 @@ export function WeatherGuardPanel({
                       <div
                         className={`w-full max-w-[18px] rounded-t-md transition-all duration-300 ${
                           highRain
-                            ? 'bg-red-500 shadow-[0_0_12px_rgba(239,68,68,0.45)]'
+                            ? 'bg-red-500'
                             : pt.rainProbPct >= 45
                             ? 'bg-[#8EB69B]'
-                            : 'bg-[#235347] border-t border-[#8EB69B]/50'
-                        } ${isHovered ? 'ring-2 ring-[#DAF1DE]' : ''}`}
+                            : 'bg-[#235347]'
+                        } ${isHovered ? 'ring-1 ring-[#DAF1DE]' : ''}`}
                         style={{ height: `${rainH}%` }}
                         title={`${pt.hourLabel}: ${pt.rainProbPct}% rain`}
                       />
@@ -247,9 +247,9 @@ export function WeatherGuardPanel({
         <div className="lg:col-span-5 flex flex-col gap-3 min-h-0">
           {/* Weather Verdict Hero Card */}
           <div
-            className={`rounded-2xl p-4 space-y-2.5 shrink-0 transition-all ${
+            className={`rounded-2xl p-4 space-y-2.5 shrink-0 ${
               isStorm
-                ? 'bg-red-950/55 border border-red-400/50 text-red-100 backdrop-blur-xl shadow-[0_0_28px_rgba(239,68,68,0.18)]'
+                ? 'bg-red-950/60 border border-red-400/45 text-red-100'
                 : 'sg-glass-accent text-[#DAF1DE]'
             }`}
           >

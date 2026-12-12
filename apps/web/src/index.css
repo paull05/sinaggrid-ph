@@ -30,257 +30,95 @@
   }
 }
 
-/* Signature Spatial Obsidian-Emerald Canvas with subtle architectural blueprint grid */
+/* Pure Matte Architectural Emerald Surfaces (Zero Glassmorphism, Zero Glow) */
 .sg-spatial-bg {
   background-color: #051F20;
-  background-image:
-    radial-gradient(ellipse 65% 45% at 18% 0%, rgba(35, 83, 71, 0.42), transparent 70%),
-    radial-gradient(ellipse 55% 40% at 85% 100%, rgba(22, 56, 50, 0.55), transparent 72%),
-    radial-gradient(rgba(142, 182, 155, 0.12) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 28px 28px;
 }
 
-/* Sculpted Translucent Emerald Glass Surface */
 .sg-glass {
-  background: linear-gradient(180deg, rgba(14, 49, 43, 0.82) 0%, rgba(8, 34, 31, 0.88) 100%);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  border: 1px solid rgba(142, 182, 155, 0.22);
-  box-shadow:
-    inset 0 1px 0 rgba(218, 241, 222, 0.08),
-    0 12px 32px rgba(0, 0, 0, 0.28);
-  transition: border-color 220ms ease, box-shadow 220ms ease, transform 220ms ease;
+  background-color: #0B2B26;
+  border: 1px solid #1C423A;
+  transition: border-color 160ms ease;
 }
 
 .sg-glass:hover {
-  border-color: rgba(142, 182, 155, 0.42);
+  border-color: #2B5E52;
 }
 
-/* Highlight Hero Glass Card */
 .sg-glass-accent {
-  background: linear-gradient(135deg, rgba(35, 83, 71, 0.55) 0%, rgba(11, 43, 38, 0.92) 100%);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  border: 1px solid rgba(218, 241, 222, 0.30);
-  box-shadow:
-    inset 0 1px 0 rgba(218, 241, 222, 0.16),
-    0 14px 36px rgba(0, 0, 0, 0.34);
+  background-color: #163832;
+  border: 1px solid #2A5C50;
 }
 
-/* Floating Rivian / VisionOS Bottom Command Dock */
 .sg-dock {
-  background: rgba(8, 34, 31, 0.86);
-  backdrop-filter: blur(22px);
-  -webkit-backdrop-filter: blur(22px);
-  border: 1px solid rgba(142, 182, 155, 0.28);
-  box-shadow:
-    inset 0 1px 0 rgba(218, 241, 222, 0.14),
-    0 18px 48px rgba(0, 0, 0, 0.52);
+  background-color: #0B2B26;
+  border: 1px solid #235347;
 }
 
-/* Smooth Spatial Tab Entrance */
+/* Quiet, Disciplined Architectural Fade (No Blur, No Flashy Bounce) */
 @keyframes stageIn {
   from {
     opacity: 0;
-    transform: translateY(8px) scale(0.994);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-.animate-stage-in {
-  animation: stageIn 280ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-
-/* Luminous Animated Solar Power Flow */
-@keyframes dashFlow {
-  to {
-    stroke-dashoffset: -24;
-  }
-}
-
-.animate-flow {
-  stroke-dasharray: 5 7;
-  animation: dashFlow 1.05s linear infinite;
-}
-
-/* Subtle Radar / Heartbeat Pulse */
-@keyframes radarPing {
-  0% {
-    transform: scale(0.85);
-    opacity: 0.75;
-  }
-  100% {
-    transform: scale(1.9);
-    opacity: 0;
-  }
-}
-
-.animate-radar {
-  animation: radarPing 2.2s cubic-bezier(0, 0, 0.2, 1) infinite;
-}
-
-/* Cinematic Opening Choreography & Orbital Effects for Sign In */
-@keyframes spinSlow {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-@keyframes spinReverse {
-  from {
-    transform: rotate(360deg);
-  }
-  to {
-    transform: rotate(0deg);
-  }
-}
-
-@keyframes auroraFloat {
-  0%, 100% {
-    transform: translate3d(0, 0, 0) scale(1);
-    opacity: 0.45;
-  }
-  50% {
-    transform: translate3d(26px, -18px, 0) scale(1.08);
-    opacity: 0.72;
-  }
-}
-
-@keyframes riseReveal {
-  from {
-    opacity: 0;
-    transform: translateY(18px);
-    filter: blur(4px);
+    transform: translateY(4px);
   }
   to {
     opacity: 1;
     transform: translateY(0);
-    filter: blur(0);
   }
 }
 
-@keyframes vaultReveal {
-  from {
-    opacity: 0;
-    transform: translateY(20px) scale(0.96);
-    filter: blur(6px);
-  }
+.animate-stage-in {
+  animation: stageIn 200ms ease-out forwards;
+}
+
+/* Subtle Clean Energy Flow Line inside House Blueprint */
+@keyframes dashFlow {
   to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-    filter: blur(0);
+    stroke-dashoffset: -20;
   }
 }
 
-@keyframes buttonSheen {
-  0% {
-    transform: translateX(-120%) skewX(-20deg);
-  }
-  100% {
-    transform: translateX(260%) skewX(-20deg);
-  }
+.animate-flow {
+  stroke-dasharray: 4 6;
+  animation: dashFlow 1.2s linear infinite;
 }
 
-.animate-spin-slow {
-  transform-origin: center;
-  animation: spinSlow 34s linear infinite;
-}
-
-.animate-spin-reverse {
-  transform-origin: center;
-  animation: spinReverse 22s linear infinite;
-}
-
-.animate-aurora {
-  animation: auroraFloat 9s ease-in-out infinite;
-}
-
-.animate-rise-1 {
-  opacity: 0;
-  animation: riseReveal 680ms cubic-bezier(0.16, 1, 0.3, 1) 60ms forwards;
-}
-
-.animate-rise-2 {
-  opacity: 0;
-  animation: riseReveal 720ms cubic-bezier(0.16, 1, 0.3, 1) 180ms forwards;
-}
-
-.animate-rise-3 {
-  opacity: 0;
-  animation: riseReveal 760ms cubic-bezier(0.16, 1, 0.3, 1) 300ms forwards;
-}
-
-.animate-vault-in {
-  opacity: 0;
-  animation: vaultReveal 780ms cubic-bezier(0.16, 1, 0.3, 1) 160ms forwards;
-}
-
-.sg-btn-sheen {
-  position: relative;
-  overflow: hidden;
-}
-
-.sg-btn-sheen::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 40%;
-  height: 100%;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
-  transform: translateX(-140%) skewX(-20deg);
-}
-
-.sg-btn-sheen:hover::after {
-  animation: buttonSheen 750ms ease forwards;
-}
-
-/* Precision Luminous Emerald Range Slider */
+/* Clean Matte Range Slider */
 input[type='range'].sg-slider {
   -webkit-appearance: none;
   appearance: none;
-  height: 6px;
+  height: 5px;
   border-radius: 9999px;
-  background: rgba(22, 56, 50, 0.95);
-  border: 1px solid rgba(142, 182, 155, 0.25);
+  background: #163832;
   outline: none;
 }
 
 input[type='range'].sg-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 16px;
-  height: 16px;
+  width: 14px;
+  height: 14px;
   border-radius: 9999px;
   background: #DAF1DE;
-  border: 2.5px solid #051F20;
-  box-shadow: 0 0 12px rgba(218, 241, 222, 0.55);
+  border: 2px solid #051F20;
   cursor: pointer;
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  transition: transform 0.12s ease;
 }
 
 input[type='range'].sg-slider::-webkit-slider-thumb:hover {
-  transform: scale(1.15);
-  box-shadow: 0 0 18px rgba(218, 241, 222, 0.85);
+  transform: scale(1.1);
 }
 
 input[type='range'].sg-slider::-moz-range-thumb {
-  width: 16px;
-  height: 16px;
+  width: 14px;
+  height: 14px;
   border-radius: 9999px;
   background: #DAF1DE;
-  border: 2.5px solid #051F20;
-  box-shadow: 0 0 12px rgba(218, 241, 222, 0.55);
+  border: 2px solid #051F20;
   cursor: pointer;
 }
 
-/* Sleek Dark Emerald Scrollbar */
+/* Minimal Scrollbar */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -289,9 +127,9 @@ input[type='range'].sg-slider::-moz-range-thumb {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(142, 182, 155, 0.35);
+  background: #235347;
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(218, 241, 222, 0.55);
+  background: #8EB69B;
 }
