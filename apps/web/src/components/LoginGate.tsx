@@ -19,6 +19,7 @@ export function LoginGate({ onAuthenticated }: Props) {
   const [email, setEmail] = useState('admin@sinaggrid.ph');
   const [password, setPassword] = useState('');
   const [selectedQuick, setSelectedQuick] = useState<string | null>(null);
+  const [focusedField, setFocusedField] = useState<'email' | 'password' | null>(null);
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -182,8 +183,14 @@ export function LoginGate({ onAuthenticated }: Props) {
         </div>
       </section>
 
-      {/* Right: Crisp Matte Charcoal Sign-In (Full Native Mobile App Experience on Phone!) */}
-      <section className="lg:col-span-5 min-h-screen lg:min-h-0 flex flex-col items-center justify-center bg-[#090C0B] lg:bg-[#0B0E0D] px-5 py-8 sm:px-12">
+      {/* Right: Crisp Matte Charcoal Sign-In with Subtle Architectural Framing & Staggered Reveal */}
+      <section className="lg:col-span-5 relative min-h-screen lg:min-h-0 flex flex-col items-center justify-center bg-[#090C0B] lg:bg-[#0B0E0D] px-5 py-8 sm:px-12 overflow-hidden">
+        {/* Subtle Precision Architectural Crosshair Hairlines (Desktop Right Side) */}
+        <div aria-hidden="true" className="hidden lg:block pointer-events-none absolute inset-0">
+          <div className="absolute left-1/2 top-0 bottom-0 w-px bg-white/[0.035]" />
+          <div className="absolute top-1/2 left-0 right-0 h-px bg-white/[0.035]" />
+        </div>
+
         {/* Compact Native Mobile Brand Header (Visible ONLY on Phones < lg) */}
         <div className="lg:hidden w-full max-w-[376px] mb-6 flex items-center justify-between animate-open-1">
           <div className="flex items-center gap-2.5">
@@ -202,122 +209,153 @@ export function LoginGate({ onAuthenticated }: Props) {
           </span>
         </div>
 
-        <div className="relative w-full max-w-[376px] rounded-2xl sg-card p-6 sm:p-8 overflow-hidden animate-open-card">
-          {/* Clean One-Time 1px Top Border Light Trace on Browser Open */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute top-0 left-0 right-0 h-[1.5px] overflow-hidden"
-          >
+        {/* Precision Outer Corner Brackets Wrapper */}
+        <div className="relative w-full max-w-[388px] p-2 animate-corner-frame">
+          <span aria-hidden="true" className="hidden sm:block pointer-events-none absolute top-0 left-0 h-3 w-3 border-t border-l border-white/25 rounded-tl-sm" />
+          <span aria-hidden="true" className="hidden sm:block pointer-events-none absolute top-0 right-0 h-3 w-3 border-t border-r border-white/25 rounded-tr-sm" />
+          <span aria-hidden="true" className="hidden sm:block pointer-events-none absolute bottom-0 left-0 h-3 w-3 border-b border-l border-white/25 rounded-bl-sm" />
+          <span aria-hidden="true" className="hidden sm:block pointer-events-none absolute bottom-0 right-0 h-3 w-3 border-b border-r border-white/25 rounded-br-sm" />
+
+          <div className="relative w-full rounded-2xl sg-card p-6 sm:p-8 overflow-hidden animate-open-card">
+            {/* Continuous Subtle 1.5px Top Border Emerald Trace */}
             <div
-              className="h-full w-full opacity-0 animate-hairline-trace"
-              style={{
-                background: 'linear-gradient(90deg, transparent, rgba(52, 211, 153, 0.85), transparent)',
-              }}
-            />
-          </div>
-
-          <div className="flex items-center justify-between">
-            <h2 className="font-display text-2xl font-light tracking-[-0.025em] text-white">
-              Sign in
-            </h2>
-            <span className="rounded-full bg-white/[0.05] border border-white/[0.08] px-2.5 py-0.5 font-mono text-[10px] text-[#8C9892]">
-              RBAC
-            </span>
-          </div>
-          <p className="text-xs text-[#7C8883] mt-1">
-            Access your SinagGrid monitoring and relay console.
-          </p>
-
-          {error && (
-            <div className="mt-4 rounded-xl border border-red-500/30 bg-red-500/10 px-3.5 py-2.5 text-xs text-red-300">
-              {error}
-            </div>
-          )}
-
-          <form onSubmit={handleSubmit} className="mt-6 space-y-4">
-            <div>
-              <label className="block text-[11px] font-medium text-[#8C9892] mb-1.5">Email</label>
-              <input
-                type="email"
-                required
-                autoComplete="email"
-                value={email}
-                onChange={(e) => {
-                  setEmail(e.target.value);
-                  setSelectedQuick(null);
+              aria-hidden="true"
+              className="pointer-events-none absolute top-0 left-0 right-0 h-[1.5px] overflow-hidden"
+            >
+              <div
+                className="h-full w-full opacity-0 animate-hairline-trace"
+                style={{
+                  background: 'linear-gradient(90deg, transparent, rgba(52, 211, 153, 0.85), transparent)',
                 }}
-                placeholder="name@sinaggrid.ph"
-                className="w-full rounded-xl border border-white/[0.09] bg-[#090C0B] focus:border-white/30 focus:outline-none px-3.5 py-2.5 text-sm text-white placeholder:text-[#5B6661] transition-colors"
               />
             </div>
 
-            <div>
-              <label className="block text-[11px] font-medium text-[#8C9892] mb-1.5">Password</label>
-              <div className="relative">
+            <div className="animate-field-1">
+              <div className="flex items-center justify-between">
+                <h2 className="font-display text-2xl font-light tracking-[-0.025em] text-white">
+                  Sign in
+                </h2>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.05] border border-white/[0.08] px-2.5 py-0.5 font-mono text-[10px] text-[#8C9892]">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#34D399]" />
+                  RBAC
+                </span>
+              </div>
+              <p className="text-xs text-[#7C8883] mt-1">
+                Access your SinagGrid monitoring and relay console.
+              </p>
+            </div>
+
+            {error && (
+              <div className="mt-4 rounded-xl border border-red-500/30 bg-red-500/10 px-3.5 py-2.5 text-xs text-red-300">
+                {error}
+              </div>
+            )}
+
+            <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+              <div className="animate-field-2">
+                <label className="flex items-center justify-between text-[11px] font-medium text-[#8C9892] mb-1.5">
+                  <span>Email</span>
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full transition-opacity duration-200 ${
+                      focusedField === 'email' ? 'bg-[#34D399] opacity-100' : 'opacity-0'
+                    }`}
+                  />
+                </label>
                 <input
-                  type={showPassword ? 'text' : 'password'}
+                  type="email"
                   required
-                  autoComplete="current-password"
-                  value={password}
+                  autoComplete="email"
+                  value={email}
+                  onFocus={() => setFocusedField('email')}
+                  onBlur={() => setFocusedField(null)}
                   onChange={(e) => {
-                    setPassword(e.target.value);
+                    setEmail(e.target.value);
                     setSelectedQuick(null);
                   }}
-                  placeholder="Enter password"
-                  className="w-full rounded-xl border border-white/[0.09] bg-[#090C0B] focus:border-white/30 focus:outline-none px-3.5 py-2.5 pr-10 text-sm text-white placeholder:text-[#5B6661] transition-colors"
+                  placeholder="name@sinaggrid.ph"
+                  className="w-full rounded-xl border border-white/[0.09] bg-[#090C0B] focus:border-[#34D399]/60 focus:outline-none px-3.5 py-2.5 text-sm text-white placeholder:text-[#5B6661] transition-colors"
                 />
+              </div>
+
+              <div className="animate-field-3">
+                <label className="flex items-center justify-between text-[11px] font-medium text-[#8C9892] mb-1.5">
+                  <span>Password</span>
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full transition-opacity duration-200 ${
+                      focusedField === 'password' ? 'bg-[#34D399] opacity-100' : 'opacity-0'
+                    }`}
+                  />
+                </label>
+                <div className="relative">
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    required
+                    autoComplete="current-password"
+                    value={password}
+                    onFocus={() => setFocusedField('password')}
+                    onBlur={() => setFocusedField(null)}
+                    onChange={(e) => {
+                      setPassword(e.target.value);
+                      setSelectedQuick(null);
+                    }}
+                    placeholder="Enter password"
+                    className="w-full rounded-xl border border-white/[0.09] bg-[#090C0B] focus:border-[#34D399]/60 focus:outline-none px-3.5 py-2.5 pr-10 text-sm text-white placeholder:text-[#5B6661] transition-colors"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((s) => !s)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[#7C8883] hover:text-white cursor-pointer transition-colors"
+                    aria-label="Toggle password visibility"
+                  >
+                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
+              </div>
+
+              <div className="animate-field-4">
                 <button
-                  type="button"
-                  onClick={() => setShowPassword((s) => !s)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[#7C8883] hover:text-white cursor-pointer"
-                  aria-label="Toggle password visibility"
+                  type="submit"
+                  disabled={submitting}
+                  className="group w-full rounded-xl bg-white hover:bg-[#E6ECE9] active:scale-[0.99] py-2.5 px-4 text-sm font-medium text-[#090C0B] inline-flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-60"
                 >
-                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  <span>{submitting ? 'Signing in...' : 'Continue'}</span>
+                  <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
                 </button>
               </div>
-            </div>
+            </form>
 
-            <button
-              type="submit"
-              disabled={submitting}
-              className="group w-full rounded-xl bg-white hover:bg-[#E6ECE9] py-2.5 px-4 text-sm font-medium text-[#090C0B] inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-60"
-            >
-              <span>{submitting ? 'Signing in...' : 'Continue'}</span>
-              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
-            </button>
-          </form>
-
-          {/* Clean Flat Demo Role Selector */}
-          <div className="mt-6 pt-5 border-t border-white/[0.07]">
-            <div className="flex items-center justify-between mb-2">
-              <span className="font-mono text-[10px] uppercase tracking-wider text-[#7C8883]">
-                Demo Roles
-              </span>
-              <span className="font-mono text-[10px] text-[#5B6661]">Click to fill</span>
-            </div>
-            <div className="grid grid-cols-3 gap-1 rounded-xl bg-[#090C0B] p-1 border border-white/[0.07]">
-              {QUICK_ACCOUNTS.map((acc) => {
-                const active = selectedQuick === acc.id;
-                return (
-                  <button
-                    key={acc.id}
-                    type="button"
-                    onClick={() => {
-                      setEmail(acc.email);
-                      setPassword(acc.pass);
-                      setSelectedQuick(acc.id);
-                      setError(null);
-                    }}
-                    className={`rounded-lg py-1.5 font-mono text-[10.5px] font-medium transition-colors cursor-pointer ${
-                      active
-                        ? 'bg-white text-[#090C0B] font-semibold'
-                        : 'text-[#8C9892] hover:text-white'
-                    }`}
-                  >
-                    {acc.label}
-                  </button>
-                );
-              })}
+            {/* Clean Flat Demo Role Selector */}
+            <div className="mt-6 pt-5 border-t border-white/[0.07] animate-field-4">
+              <div className="flex items-center justify-between mb-2">
+                <span className="font-mono text-[10px] uppercase tracking-wider text-[#7C8883]">
+                  Demo Roles
+                </span>
+                <span className="font-mono text-[10px] text-[#5B6661]">Click to fill</span>
+              </div>
+              <div className="grid grid-cols-3 gap-1 rounded-xl bg-[#090C0B] p-1 border border-white/[0.07]">
+                {QUICK_ACCOUNTS.map((acc) => {
+                  const active = selectedQuick === acc.id;
+                  return (
+                    <button
+                      key={acc.id}
+                      type="button"
+                      onClick={() => {
+                        setEmail(acc.email);
+                        setPassword(acc.pass);
+                        setSelectedQuick(acc.id);
+                        setError(null);
+                      }}
+                      className={`rounded-lg py-1.5 font-mono text-[10.5px] font-medium transition-all cursor-pointer ${
+                        active
+                          ? 'bg-white text-[#090C0B] font-semibold'
+                          : 'text-[#8C9892] hover:text-white hover:bg-white/[0.04]'
+                      }`}
+                    >
+                      {acc.label}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </div>
         </div>
