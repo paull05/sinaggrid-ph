@@ -42,8 +42,8 @@ export function LoginGate({ onAuthenticated }: Props) {
 
   return (
     <div className="min-h-screen lg:h-screen lg:overflow-hidden bg-[#090C0B] text-[#F2F5F4] grid grid-cols-1 lg:grid-cols-12">
-      {/* Left: Clean Obsidian Editorial Panel with Real 48-Island Philippines Telemetry Backdrop */}
-      <section className="lg:col-span-7 relative sg-map-atmosphere p-8 sm:p-12 lg:p-16 flex flex-col justify-between lg:border-r border-white/[0.07] overflow-hidden">
+      {/* Left: Desktop-Only Editorial Panel (Hidden on Phones so Sign-In Appears Instantly!) */}
+      <section className="hidden lg:flex lg:col-span-7 relative sg-map-atmosphere p-12 xl:p-16 flex-col justify-between lg:border-r border-white/[0.07] overflow-hidden">
         {/* Subtle Real Philippines Archipelago Silhouette + Scanline + Live Leyte Beacon */}
         <svg
           aria-hidden="true"
@@ -182,9 +182,27 @@ export function LoginGate({ onAuthenticated }: Props) {
         </div>
       </section>
 
-      {/* Right: Crisp Matte Charcoal Sign-In with Subtle One-Time Top Hairline Trace */}
-      <section className="lg:col-span-5 flex items-center justify-center bg-[#0B0E0D] px-6 py-10 sm:px-12">
-        <div className="relative w-full max-w-[376px] rounded-2xl sg-card p-7 sm:p-8 overflow-hidden animate-open-card">
+      {/* Right: Crisp Matte Charcoal Sign-In (Full Native Mobile App Experience on Phone!) */}
+      <section className="lg:col-span-5 min-h-screen lg:min-h-0 flex flex-col items-center justify-center bg-[#090C0B] lg:bg-[#0B0E0D] px-5 py-8 sm:px-12">
+        {/* Compact Native Mobile Brand Header (Visible ONLY on Phones < lg) */}
+        <div className="lg:hidden w-full max-w-[376px] mb-6 flex items-center justify-between animate-open-1">
+          <div className="flex items-center gap-2.5">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M4 15L11 8" stroke="#F2F5F4" strokeWidth="2.1" strokeLinecap="round" className="animate-brand-stroke" />
+              <path d="M7 18L17 8" stroke="#F2F5F4" strokeWidth="2.1" strokeLinecap="round" className="animate-brand-stroke" />
+              <path d="M13 18L20 11" stroke="#34D399" strokeWidth="2.1" strokeLinecap="round" className="animate-brand-stroke" />
+            </svg>
+            <span className="font-display text-base font-medium text-white">
+              SinagGrid<span className="text-[#7C8883] ml-1 font-normal">PH</span>
+            </span>
+          </div>
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.04] border border-white/[0.08] px-2.5 py-1 font-mono text-[9.5px] text-[#8C9892]">
+            <span className="h-1.5 w-1.5 rounded-full bg-[#34D399]" />
+            LEYTE LIVE
+          </span>
+        </div>
+
+        <div className="relative w-full max-w-[376px] rounded-2xl sg-card p-6 sm:p-8 overflow-hidden animate-open-card">
           {/* Clean One-Time 1px Top Border Light Trace on Browser Open */}
           <div
             aria-hidden="true"

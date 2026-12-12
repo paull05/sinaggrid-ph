@@ -166,7 +166,7 @@ export function WeatherGuardPanel({
             </div>
           </div>
 
-          <div className="flex-1 min-h-0 p-5 flex flex-col justify-between gap-3">
+          <div className="flex-1 min-h-[230px] sm:min-h-0 p-4 sm:p-5 flex flex-col justify-between gap-3">
             <div className="flex-1 min-h-0 flex items-end justify-between gap-2 pt-4 pb-1 border-b border-white/[0.07]">
               {next12h.hourly.map((pt, idx) => {
                 const rainH = Math.max(8, pt.rainProbPct);

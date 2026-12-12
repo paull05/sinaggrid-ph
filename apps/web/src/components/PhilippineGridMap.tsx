@@ -146,17 +146,24 @@ export function PhilippineGridMap({
     <div className="relative h-full rounded-2xl sg-map-atmosphere border border-white/[0.08] overflow-hidden flex flex-col">
       {stage === 'map' ? (
         <>
-          {/* Top-Left Editorial Overlay */}
-          <div className="absolute top-4 left-5 z-20 pointer-events-none">
-            <h2 className="font-display text-2xl sm:text-[26px] font-light tracking-[-0.03em] text-white/95 leading-none">
-              Microgrid Live Map
-            </h2>
+          {/* Top-Left Editorial Overlay (Clean Stacked Header on Mobile, Floating Overlay on sm+) */}
+          <div className="relative sm:absolute sm:top-4 sm:left-5 z-20 px-4 pt-3.5 pb-1 sm:p-0 sm:pointer-events-none">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-display text-xl sm:text-[26px] font-light tracking-[-0.03em] text-white/95 leading-none">
+                Microgrid Live Map
+              </h2>
+              {weather && (
+                <span className="sm:hidden rounded-lg bg-white/[0.06] border border-white/[0.08] px-2 py-0.5 font-mono text-[10px] text-[#9AA8A2]">
+                  {weather.current.tempC.toFixed(0)}°C · {weather.next12h.peakRainProbPct}%
+                </span>
+              )}
+            </div>
             <div className="mt-2.5 flex flex-wrap items-center gap-1.5 pointer-events-auto">
               <select
                 value={cityId}
                 onChange={(e) => handleManualCitySelect(e.target.value)}
                 aria-label="Select Active Location"
-                className="rounded-lg sg-float px-2.5 py-1 font-mono text-[11px] text-white focus:outline-none cursor-pointer"
+                className="flex-1 sm:flex-none rounded-lg sg-float px-2.5 py-1.5 sm:py-1 font-mono text-[11px] text-white focus:outline-none cursor-pointer"
               >
                 {CITY_OPTIONS.map(([id, label]) => (
                   <option key={id} value={id} className="bg-[#111514] text-white">
@@ -168,7 +175,7 @@ export function PhilippineGridMap({
               <button
                 type="button"
                 onClick={() => detectCurrentLocation(true)}
-                className={`inline-flex items-center gap-1 rounded-lg sg-float hover:border-white/30 px-2.5 py-1 font-mono text-[10.5px] transition-colors cursor-pointer ${
+                className={`inline-flex items-center gap-1 rounded-lg sg-float hover:border-white/30 px-2.5 py-1.5 sm:py-1 font-mono text-[10.5px] transition-colors cursor-pointer ${
                   gpsCoords ? 'text-[#34D399]' : 'text-[#9AA8A2] hover:text-white'
                 }`}
                 title="Automatically locate your current GPS coordinates"
@@ -267,8 +274,8 @@ export function PhilippineGridMap({
             </div>
           </button>
 
-          {/* Bottom-Left Map Zoom Controls (+ | ◎ | -) */}
-          <div className="absolute left-5 bottom-3.5 z-20 inline-flex items-center rounded-full sg-float p-0.5">
+          {/* Bottom-Left Map Zoom Controls (+ | ◎ | -) — Hidden on xs phones to prevent overlap */}
+          <div className="hidden sm:inline-flex absolute left-5 bottom-3.5 z-20 items-center rounded-full sg-float p-0.5">
             <button
               type="button"
               onClick={() => setZoom((z) => Math.min(2.4, Number((z + 0.45).toFixed(2))))}
@@ -296,7 +303,7 @@ export function PhilippineGridMap({
           </div>
 
           {/* Accurate Natural Earth 50m Dotted-Matrix Philippines SVG (48 Real Islands, Single Auto-Located Pin!) */}
-          <div className="flex-1 min-h-0 flex items-center justify-center px-2 py-2">
+          <div className="flex-1 min-h-[290px] sm:min-h-0 flex items-center justify-center px-2 py-1 pb-14 sm:py-2">
             <svg
               viewBox={`0 0 ${PH_VIEWBOX_W} ${PH_VIEWBOX_H}`}
               className="w-full h-full max-h-[420px] select-none"
@@ -473,7 +480,7 @@ export function PhilippineGridMap({
           </div>
         </>
       ) : stage === 'house' ? (
-        <div className="flex-1 min-h-0 p-2 pb-14">
+        <div className="flex-1 min-h-[300px] sm:min-h-0 p-2 pb-16 sm:pb-14">
           <SolarHouseVisual
             data={data}
             lang={lang}
@@ -482,42 +489,43 @@ export function PhilippineGridMap({
           />
         </div>
       ) : (
-        <div className="flex-1 min-h-0 flex flex-col items-center justify-center p-4 pb-16">
-          <div className="text-center mb-3">
-            <span className="font-mono text-[10px] uppercase tracking-widest text-[#7C8883]">
-              Live Mirror · 2.4&quot; ILI9341 SPI Display (320×240 Landscape)
+        <div className="flex-1 min-h-[340px] sm:min-h-0 flex flex-col items-center justify-center p-2 pb-16 overflow-hidden">
+          <div className="text-center mb-2">
+            <span className="font-mono text-[9.5px] sm:text-[10px] uppercase tracking-widest text-[#7C8883]">
+              2.4&quot; ILI9341 SPI · 320×240 Landscape
             </span>
           </div>
-          <div className="origin-center scale-95 sm:scale-105 xl:scale-110">
+          <div className="origin-center scale-[0.86] min-[400px]:scale-95 sm:scale-105 xl:scale-110">
             <TftHudSimulator data={data} />
           </div>
         </div>
       )}
 
-      {/* Bottom Floating View Switcher Pill */}
-      <div className="absolute bottom-3.5 left-1/2 -translate-x-1/2 z-20">
-        <div className="inline-flex items-center gap-1 rounded-full sg-float p-1">
+      {/* Bottom Floating View Switcher Pill (Compact & Centered on Mobile + Desktop) */}
+      <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 max-w-[94%]">
+        <div className="inline-flex items-center gap-0.5 sm:gap-1 rounded-full sg-float p-1">
           {(
             [
-              ['map', 'Live Map', MapIcon],
-              ['house', 'Solar House', Home],
-              ['tft', '2.4" TFT HUD', Cpu],
+              ['map', 'Map', 'Live Map', MapIcon],
+              ['house', 'House', 'Solar House', Home],
+              ['tft', 'TFT', '2.4" TFT HUD', Cpu],
             ] as const
-          ).map(([id, label, Icon]) => {
+          ).map(([id, shortLbl, fullLbl, Icon]) => {
             const active = stage === id;
             return (
               <button
                 key={id}
                 type="button"
                 onClick={() => setStage(id)}
-                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 sm:py-1 text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
                   active
                     ? 'bg-white text-[#090C0B] font-semibold'
                     : 'text-[#8C9892] hover:text-white'
                 }`}
               >
-                <Icon className="h-3 w-3" />
-                <span>{label}</span>
+                <Icon className="h-3.5 w-3.5 sm:h-3 sm:w-3" />
+                <span className="sm:hidden">{shortLbl}</span>
+                <span className="hidden sm:inline">{fullLbl}</span>
               </button>
             );
           })}

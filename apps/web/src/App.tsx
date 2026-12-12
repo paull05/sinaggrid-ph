@@ -1,17 +1,22 @@
 import React, { useEffect, useState } from 'react';
 import {
+  Activity,
   AlertTriangle,
   ArrowUpRight,
+  Building2,
   CheckCircle2,
   ChevronDown,
+  CloudLightning,
   CloudRain,
   Cpu,
   Flame,
   FlaskConical,
   Lock,
   LogOut,
+  Map as MapIcon,
   RefreshCw,
   ShieldCheck,
+  Sliders,
   Sparkles,
   Sun,
   Wifi,
@@ -458,33 +463,39 @@ export function App() {
   const tier3 = zones.find((z) => z.priorityTier === 3);
 
   const topTabs = [
-    ['overview', 'Live Map'],
-    ['controls', 'Power Control'],
-    ['weather', 'Weather Guard'],
-    ['telemetry', 'Analytics'],
-    ['enterprise', 'Fleet & Security'],
+    ['overview', 'Live Map', 'Map', MapIcon],
+    ['controls', 'Power Control', 'Power', Sliders],
+    ['weather', 'Weather Guard', 'Weather', CloudLightning],
+    ['telemetry', 'Analytics', 'Alerts', Activity],
+    ['enterprise', 'Fleet & Security', 'Fleet', Building2],
   ] as const;
 
   return (
     <div className="min-h-screen lg:h-screen lg:overflow-hidden sg-canvas text-[#F2F5F4] flex flex-col">
-      {/* ==================== SINGLE MINIMAL HORIZONTAL NAV BAR (EXACT IMAGE 1 & 2 STYLE!) ==================== */}
-      <header className="h-13 shrink-0 z-30 border-b border-white/[0.07] px-4 sm:px-5 flex items-center justify-between gap-3 bg-[#090C0B]">
-        {/* Left: Minimal Diagonal Brand Mark + Clean Text/Pill Nav */}
+      {/* ==================== TOP BAR (CLEAN NATIVE HEADER ON PHONE, HORIZONTAL NAV ON LAPTOP!) ==================== */}
+      <header className="h-14 lg:h-13 shrink-0 sticky top-0 lg:static z-30 border-b border-white/[0.07] px-4 sm:px-5 flex items-center justify-between gap-3 bg-[#090C0B]/95 backdrop-blur-md lg:backdrop-blur-none lg:bg-[#090C0B]">
+        {/* Left: Minimal Diagonal Brand Mark + Desktop-Only Nav Pills */}
         <div className="flex items-center gap-4 sm:gap-6 min-w-0">
           <button
             type="button"
             onClick={() => setTab('overview')}
-            className="flex items-center gap-2 shrink-0 cursor-pointer"
+            className="flex items-center gap-2.5 shrink-0 cursor-pointer"
           >
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
               <path d="M4 15L11 8M7 18L17 8M13 18L20 11" stroke="#F2F5F4" strokeWidth="2.1" strokeLinecap="round" />
             </svg>
-            <span className="hidden sm:inline font-display text-sm font-medium text-white tracking-[-0.02em]">
-              SinagGrid
-            </span>
+            <div className="text-left leading-none">
+              <span className="font-display text-sm font-medium text-white tracking-[-0.02em]">
+                SinagGrid<span className="text-[#7C8883] ml-1 font-normal">PH</span>
+              </span>
+              <span className="lg:hidden block font-mono text-[9.5px] text-[#7C8883] mt-0.5">
+                {device.deviceCode} · {socPctClamped}%
+              </span>
+            </div>
           </button>
 
-          <nav className="flex items-center gap-1 overflow-x-auto no-scrollbar">
+          {/* Desktop Horizontal Nav (Hidden on Phones — Phones Use Fixed Native Bottom Tab Bar!) */}
+          <nav className="hidden lg:flex items-center gap-1">
             {topTabs.map(([key, label]) => {
               const active = tab === key;
               return (
@@ -605,18 +616,29 @@ export function App() {
         </div>
       </header>
 
-      {/* ==================== EDGE-TO-EDGE WORKSPACE STAGE ==================== */}
+      {/* ==================== EDGE-TO-EDGE WORKSPACE STAGE (Native Mobile Scroll + Bottom Padding, Zero-Scroll Laptop!) ==================== */}
       <main
         key={tab}
-        className="animate-stage-in flex-1 lg:min-h-0 lg:overflow-hidden p-3.5 flex flex-col gap-3"
+        className="animate-stage-in flex-1 lg:min-h-0 lg:overflow-hidden px-3.5 pt-3.5 pb-24 lg:p-3.5 flex flex-col gap-3"
       >
+        {/* Mobile Live Toast Banner */}
+        {toast && (
+          <div className="xl:hidden rounded-xl bg-white/[0.08] border border-white/[0.12] px-3.5 py-2 text-xs text-white flex items-center justify-between">
+            <span>{toast}</span>
+            <button type="button" onClick={() => setToast(null)} className="text-[#7C8883]">
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
+
         {/* ===================== TAB 1: LIVE MAP OVERVIEW (DIRECT TRAFFIC-MANAGEMENT + SPLUNK STYLE!) ===================== */}
         {tab === 'overview' && (
-          <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3">
-            {/* LEFT CONTROL RAIL (4 COLS — Exact Pinterest Image #1 Left Column!) */}
-            <div className="lg:col-span-4 flex flex-col gap-2.5 min-h-0">
-              {/* Row 1: 4 Compact Summary Pills (Exact "24 Bus | 100 Taxi | 12 Trains | 13 Trams" Style!) */}
-              <div className="grid grid-cols-4 gap-1.5 shrink-0">
+          <div className="flex-1 min-h-0 flex flex-col lg:grid lg:grid-cols-12 gap-3.5 lg:gap-3">
+            {/* MOBILE-FIRST ORDER: Live Map First on Phone (order-1 lg:order-2), Control Rail Second on Phone (order-2 lg:order-1)! */}
+            {/* LEFT CONTROL RAIL (4 COLS on Desktop) */}
+            <div className="order-2 lg:order-1 lg:col-span-4 flex flex-col gap-3 lg:gap-2.5 min-h-0">
+              {/* Row 1: Summary Pills (2x2 spacious on Phone, 4-across on sm+) */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-1.5 shrink-0">
                 <div className="rounded-xl sg-card px-2.5 py-2 text-center font-mono text-[10.5px] text-[#9AA8A2]">
                   <span className="text-white">{zones.length}</span> Zones
                 </div>
@@ -789,10 +811,10 @@ export function App() {
               </div>
             </div>
 
-            {/* RIGHT STAGE (8 COLS): LIVE PH MAP + BOTTOM TELEMETRY STRIP (Exact Image 1 & 2 Right Stage!) */}
-            <div className="lg:col-span-8 flex flex-col gap-2.5 min-h-0">
+            {/* RIGHT STAGE (8 COLS on Desktop, Top Hero on Phone!) */}
+            <div className="order-1 lg:order-2 lg:col-span-8 flex flex-col gap-3 lg:gap-2.5 min-h-0">
               {/* Top: Interactive Dotted-Matrix Philippine & Leyte Live Map */}
-              <div className="flex-1 min-h-[300px]">
+              <div className="flex-1 min-h-[380px] sm:min-h-[300px]">
                 <PhilippineGridMap
                   data={data}
                   weather={weather}
@@ -850,8 +872,8 @@ export function App() {
                   </div>
                 </div>
 
-                {/* Right: 3 Clean Minimal Metric Cards (Exact Image 2 Bottom Strip!) */}
-                <div className="md:col-span-7 grid grid-cols-3 gap-2.5">
+                {/* Right: 3 Clean Minimal Metric Cards (Spacious 1-col on tiny phone, 3-col on sm+) */}
+                <div className="md:col-span-7 grid grid-cols-3 gap-2 sm:gap-2.5">
                   <div className="rounded-2xl sg-card px-3.5 py-3 flex flex-col justify-between">
                     <div className="flex items-center gap-1.5 text-[11px] text-[#9AA8A2]">
                       <span className="h-2 w-2 rounded-full bg-[#34D399]" />
@@ -1403,6 +1425,46 @@ export function App() {
           />
         )}
       </main>
+
+      {/* ==================== NATIVE MOBILE APP BOTTOM TAB BAR (ONLY VISIBLE ON PHONES < lg!) ==================== */}
+      <nav
+        aria-label="Mobile Navigation"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-40 border-t border-white/[0.10] bg-[#0B0F0E]/95 backdrop-blur-xl px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
+      >
+        <div className="grid grid-cols-5 gap-1">
+          {topTabs.map(([key, _fullLabel, shortLabel, Icon]) => {
+            const active = tab === key;
+            return (
+              <button
+                key={key}
+                type="button"
+                onClick={() => {
+                  setTab(key);
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                className={`relative flex flex-col items-center justify-center gap-1 rounded-xl py-1.5 transition-colors cursor-pointer ${
+                  active ? 'bg-white/[0.10] text-white' : 'text-[#7C8883]'
+                }`}
+              >
+                <div className="relative">
+                  <Icon className={`h-4.5 w-4.5 ${active ? 'text-[#34D399]' : ''}`} />
+                  {key === 'weather' && weather?.assessment.riskLevel === 'STORM_ALERT' && (
+                    <span className="absolute -top-0.5 -right-1 h-2 w-2 rounded-full bg-red-500" />
+                  )}
+                  {key === 'telemetry' && openAlerts.length > 0 && (
+                    <span className="absolute -top-1 -right-2 rounded-full bg-[#34D399] px-1 text-[8px] font-mono font-bold text-[#090C0B]">
+                      {openAlerts.length}
+                    </span>
+                  )}
+                </div>
+                <span className={`text-[10px] leading-none ${active ? 'font-semibold text-white' : 'font-medium'}`}>
+                  {shortLabel}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
 
       {/* Hardware Pinout & API Modal */}
       {showHardwareModal && (
