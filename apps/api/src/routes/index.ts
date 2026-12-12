@@ -64,6 +64,7 @@ const loginLimiter = rateLimit({
   max: env.NODE_ENV === 'test' ? 500 : 30,
   standardHeaders: true,
   legacyHeaders: false,
+  validate: false,
   message: {
     error: { code: 'RATE_LIMITED', message: 'Too many sign-in attempts. Please wait 15 minutes.' },
   },
@@ -74,6 +75,7 @@ const apiLimiter = rateLimit({
   max: env.NODE_ENV === 'test' ? 2000 : 240,
   standardHeaders: true,
   legacyHeaders: false,
+  validate: false,
   message: {
     error: { code: 'RATE_LIMITED', message: 'Too many API requests. Please slow down briefly.' },
   },

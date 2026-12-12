@@ -4,7 +4,7 @@ import { getDb, type DatabaseClient } from './client.js';
 import { runMigrations } from './migrate.js';
 import { hashPassword, sha256Hex } from '../utils/crypto.js';
 
-const __filename = fileURLToPath(import.meta.url);
+const safeFile = typeof import.meta?.url === 'string' ? fileURLToPath(import.meta.url) : '';
 
 export const DEMO_DEVICE_CODE = 'SG-HOUSE-01';
 export const DEMO_DEVICE_API_KEY = 'sinaggrid_dev_esp32_key_2026';
@@ -276,7 +276,7 @@ export async function seedDatabase(db: DatabaseClient = getDb()): Promise<boolea
   return true;
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(__filename)) {
+if (safeFile && process.argv[1] && path.resolve(process.argv[1]) === path.resolve(safeFile)) {
   const db = getDb();
   seedDatabase(db)
     .then(async (seeded) => {

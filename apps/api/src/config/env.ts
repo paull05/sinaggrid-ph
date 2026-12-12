@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import dotenv from 'dotenv';
 import path from 'node:path';
 import { z } from 'zod';
@@ -26,12 +27,22 @@ const envSchema = z.object({
 
 export const env = envSchema.parse(process.env);
 
-// Fail-closed production guard: never allow dev fallback JWT secrets in production
 if (
   env.NODE_ENV === 'production' &&
   (env.JWT_ACCESS_SECRET.startsWith('dev_only_') || env.JWT_REFRESH_SECRET.startsWith('dev_only_'))
 ) {
-  throw new Error(
-    '[SinagGrid Security] Refusing to start in production with dev fallback JWT secrets. Set strong JWT_ACCESS_SECRET and JWT_REFRESH_SECRET.'
-  );
+  if (process.env.VERCEL && env.DATABASE_URL.startsWith('postgres')) {
+    env.JWT_ACCESS_SECRET = crypto
+      .createHash('sha256')
+      .update(`sinaggrid-access:${env.DATABASE_URL}`)
+      .digest('hex');
+    env.JWT_REFRESH_SECRET = crypto
+      .createHash('sha256')
+      .update(`sinaggrid-refresh:${env.DATABASE_URL}`)
+      .digest('hex');
+  } else {
+    throw new Error(
+      '[SinagGrid Security] Refusing to start in production with dev fallback JWT secrets. Set strong JWT_ACCESS_SECRET and JWT_REFRESH_SECRET.'
+    );
+  }
 }

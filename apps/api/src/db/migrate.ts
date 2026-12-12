@@ -3,8 +3,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getDb, type DatabaseClient } from './client.js';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
+const safeFile = typeof import.meta?.url === 'string' ? fileURLToPath(import.meta.url) : '';
+const safeDir = safeFile ? path.dirname(safeFile) : process.cwd();
 
 // Embedded fallback SQL migrations for serverless bundlers (e.g. Vercel Express service)
 const EMBEDDED_MIGRATIONS: ReadonlyArray<readonly [string, string]> = [
@@ -186,7 +186,7 @@ CREATE INDEX IF NOT EXISTS idx_user_passkeys_user ON user_passkeys(user_id);
 
 function loadMigrationEntries(): Array<[string, string]> {
   const candidates = [
-    path.resolve(__dirname, '../../migrations'),
+    path.resolve(safeDir, '../../migrations'),
     path.resolve(process.cwd(), 'migrations'),
     path.resolve(process.cwd(), 'apps/api/migrations'),
   ];
@@ -229,7 +229,7 @@ export async function runMigrations(db: DatabaseClient = getDb()): Promise<strin
   return newlyApplied;
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(__filename)) {
+if (safeFile && process.argv[1] && path.resolve(process.argv[1]) === path.resolve(safeFile)) {
   const db = getDb();
   runMigrations(db)
     .then(async (applied) => {

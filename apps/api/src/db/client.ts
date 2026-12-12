@@ -5,8 +5,6 @@ import { Pool, type PoolClient, type QueryResultRow } from 'pg';
 import type { PGlite as PGliteType } from '@electric-sql/pglite';
 import { env } from '../config/env.js';
 
-const require = createRequire(import.meta.url);
-
 export interface QueryResponse<T extends QueryResultRow = QueryResultRow> {
   rows: T[];
   rowCount: number;
@@ -92,8 +90,14 @@ class PGliteAdapter implements DatabaseClient {
 
   constructor(dataDir?: string) {
     // Lazy-load PGlite WASM only when pglite:// is actually used so cloud PostgreSQL uses <60MB RAM!
-    const { PGlite } = require('@electric-sql/pglite') as { PGlite: typeof PGliteType };
-    if (dataDir && dataDir !== 'memory') {
+    const localReq = createRequire(
+      typeof import.meta?.url === 'string'
+        ? import.meta.url
+        : path.join(process.cwd(), 'package.json')
+    );
+    const { PGlite } = localReq('@electric-sql/pglite') as { PGlite: typeof PGliteType };
+    const isServerless = Boolean(process.env.VERCEL);
+    if (dataDir && dataDir !== 'memory' && !isServerless) {
       const resolved = path.resolve(process.cwd(), dataDir);
       fs.mkdirSync(resolved, { recursive: true });
       const staleFiles = ['postmaster.pid', '.s.PGSQL.5432.lock.out', '.s.PGSQL.5432.lock.in'];

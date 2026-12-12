@@ -9,8 +9,10 @@ import { env } from './config/env.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { v1Router } from './routes/index.js';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
+const safeDirname =
+  typeof import.meta?.url === 'string'
+    ? path.dirname(fileURLToPath(import.meta.url))
+    : process.cwd();
 
 export function createApp() {
   const app = express();
@@ -66,7 +68,7 @@ export function createApp() {
   app.use(express.json({ limit: '2mb' }));
   app.use('/api/v1', v1Router);
 
-  const webDistDir = path.resolve(__dirname, '../../web/dist');
+  const webDistDir = path.resolve(safeDirname, '../../web/dist');
   if (env.NODE_ENV === 'production' && env.SERVE_WEB_DIST === 'true' && fs.existsSync(path.join(webDistDir, 'index.html'))) {
     app.use(
       express.static(webDistDir, {
