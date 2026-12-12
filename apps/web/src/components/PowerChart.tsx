@@ -8,7 +8,7 @@ interface Props {
 }
 
 /**
- * Clean White Precision Telemetry Chart — Fills its fixed viewport card height cleanly on laptop!
+ * Luminous Obsidian-Emerald Precision Telemetry Oscilloscope & PostgreSQL Table.
  */
 export function PowerChart({ history, lang }: Props) {
   const [view, setView] = useState<'power' | 'soc' | 'table'>('power');
@@ -90,11 +90,11 @@ export function PowerChart({ history, lang }: Props) {
   const hovered = hoverIdx !== null ? history[hoverIdx] : null;
 
   return (
-    <div className="h-full rounded-2xl border border-[#8EB69B]/75 bg-white shadow-[0_1px_3px_rgba(5,31,32,0.06)] overflow-hidden flex flex-col">
-      {/* Clean Header */}
-      <div className="px-5 py-3 border-b border-[#D4E6D9] flex flex-wrap items-center justify-between gap-2 shrink-0">
+    <div className="h-full rounded-2xl sg-glass overflow-hidden flex flex-col">
+      {/* Header */}
+      <div className="px-5 py-3 border-b border-[#8EB69B]/15 flex flex-wrap items-center justify-between gap-2 shrink-0">
         <div>
-          <h2 className="text-sm font-semibold text-[#051F20]">
+          <h2 className="font-display text-sm font-bold text-[#DAF1DE]">
             {view === 'power'
               ? lang === 'fil'
                 ? 'Pasok ng Solar vs. Gamit ng Bahay'
@@ -107,11 +107,11 @@ export function PowerChart({ history, lang }: Props) {
               ? 'Tala ng Readings (PostgreSQL)'
               : 'Recorded Readings (PostgreSQL)'}
           </h2>
-          <p className="text-[11px] text-[#235347]/80">
+          <p className="text-[11px] text-[#8EB69B]">
             {view === 'power'
               ? lang === 'fil'
-                ? 'Mas mataas ang solid line = nagcha-charge ang battery mo'
-                : 'Higher solid line than dashed line means your battery is charging'
+                ? 'Mas mataas ang luminous solid line = nagcha-charge ang battery mo'
+                : 'Higher solid curve than dashed curve means your battery is charging'
               : view === 'soc'
               ? lang === 'fil'
                 ? 'Makikita kung kailan kusang papatayin ang Porch (65%) at Fan (40%)'
@@ -123,7 +123,7 @@ export function PowerChart({ history, lang }: Props) {
         </div>
 
         <div className="flex items-center gap-1.5">
-          <div className="inline-flex rounded-lg bg-[#F4FAF5] border border-[#DCE8E0] p-0.5 text-[11px] font-medium">
+          <div className="inline-flex rounded-xl bg-[#051F20]/80 border border-[#8EB69B]/20 p-0.5 text-[11px] font-medium">
             {(
               [
                 ['power', lang === 'fil' ? 'Kuryente (W)' : 'Power (W)'],
@@ -135,8 +135,8 @@ export function PowerChart({ history, lang }: Props) {
                 key={k}
                 type="button"
                 onClick={() => setView(k)}
-                className={`rounded-md px-2.5 py-1 transition-colors cursor-pointer ${
-                  view === k ? 'bg-[#0B2B26] text-[#DAF1DE]' : 'text-[#235347] hover:text-[#051F20]'
+                className={`rounded-lg px-2.5 py-1 transition-colors cursor-pointer ${
+                  view === k ? 'bg-[#DAF1DE] text-[#051F20] font-semibold' : 'text-[#8EB69B] hover:text-[#DAF1DE]'
                 }`}
               >
                 {lbl}
@@ -148,9 +148,9 @@ export function PowerChart({ history, lang }: Props) {
             type="button"
             onClick={exportCsv}
             title="Export CSV for Capstone Thesis"
-            className="inline-flex items-center gap-1 rounded-lg border border-[#8EB69B]/75 bg-white hover:bg-[#F4FAF5] px-2.5 py-1 text-[11px] font-medium text-[#0B2B26] cursor-pointer"
+            className="inline-flex items-center gap-1 rounded-xl border border-[#8EB69B]/30 bg-[#051F20]/70 hover:bg-[#163832] px-2.5 py-1 text-[11px] font-medium text-[#DAF1DE] cursor-pointer transition-colors"
           >
-            <Download className="h-3.5 w-3.5 text-[#235347]" />
+            <Download className="h-3.5 w-3.5 text-[#8EB69B]" />
             CSV
           </button>
         </div>
@@ -161,31 +161,31 @@ export function PowerChart({ history, lang }: Props) {
         <div className="flex-1 min-h-0 p-4 flex flex-col justify-between gap-2">
           {/* Legend + Hover Readout */}
           <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] shrink-0">
-            <div className="flex items-center gap-3.5 text-[#235347]">
+            <div className="flex items-center gap-3.5 text-[#8EB69B]">
               {view === 'power' ? (
                 <>
-                  <span className="inline-flex items-center gap-1.5 font-medium text-[#051F20]">
-                    <span className="h-2 w-2 rounded-full bg-[#235347]" />
-                    {lang === 'fil' ? 'Solar Input' : 'Solar Input'}
+                  <span className="inline-flex items-center gap-1.5 font-medium text-[#DAF1DE]">
+                    <span className="h-2 w-2 rounded-full bg-[#DAF1DE]" />
+                    Solar Input
                   </span>
-                  <span className="inline-flex items-center gap-1.5 font-medium text-[#235347]">
-                    <span className="h-0.5 w-3 border-t-2 border-dashed border-[#051F20]" />
+                  <span className="inline-flex items-center gap-1.5 font-medium text-[#8EB69B]">
+                    <span className="h-0.5 w-3 border-t-2 border-dashed border-[#8EB69B]" />
                     {lang === 'fil' ? 'Gamit ng Bahay' : 'House Usage'}
                   </span>
                 </>
               ) : (
-                <span className="inline-flex items-center gap-1.5 font-medium text-[#051F20]">
-                  <span className="h-2 w-2 rounded-full bg-[#0B2B26]" />
+                <span className="inline-flex items-center gap-1.5 font-medium text-[#DAF1DE]">
+                  <span className="h-2 w-2 rounded-full bg-[#DAF1DE]" />
                   Battery (%)
                 </span>
               )}
-              <span className="inline-flex items-center gap-1.5 text-[#235347]">
-                <span className="h-2 w-2 rounded-full bg-[#DAF1DE] ring-1 ring-[#0B2B26]" />
+              <span className="inline-flex items-center gap-1.5 text-[#8EB69B]">
+                <span className="h-2 w-2 rounded-full bg-[#235347] ring-1 ring-[#DAF1DE]" />
                 Offline Sync
               </span>
             </div>
 
-            <div className="font-mono text-[10.5px] text-[#051F20] bg-[#F4FAF5] border border-[#DCE8E0] rounded-md px-2.5 py-0.5">
+            <div className="font-mono text-[10.5px] text-[#DAF1DE] bg-[#051F20]/75 border border-[#8EB69B]/20 rounded-lg px-2.5 py-0.5">
               {hovered ? (
                 <span>
                   {formatTime(hovered.recordedAt)} · PV <strong>{hovered.solarPowerW.toFixed(1)}W</strong> · Load{' '}
@@ -193,7 +193,7 @@ export function PowerChart({ history, lang }: Props) {
                   <strong>{Math.round(hovered.batterySocPct)}%</strong>
                 </span>
               ) : (
-                <span className="text-[#235347]">
+                <span className="text-[#8EB69B]">
                   {lang === 'fil' ? 'I-hover ang tuldok para sa detalye' : 'Hover any point for details'}
                 </span>
               )}
@@ -203,14 +203,14 @@ export function PowerChart({ history, lang }: Props) {
           <div className="flex-1 min-h-0 flex items-center">
             <svg
               viewBox={`0 0 ${w} ${h}`}
-              className="w-full h-full max-h-[260px]"
+              className="w-full h-full max-h-[270px]"
               preserveAspectRatio="xMidYMid meet"
               onMouseLeave={() => setHoverIdx(null)}
             >
               <defs>
-                <linearGradient id="sgLightArea" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#8EB69B" stopOpacity="0.34" />
-                  <stop offset="100%" stopColor="#DAF1DE" stopOpacity="0.03" />
+                <linearGradient id="sgDarkArea" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#DAF1DE" stopOpacity="0.28" />
+                  <stop offset="100%" stopColor="#235347" stopOpacity="0.02" />
                 </linearGradient>
               </defs>
 
@@ -219,8 +219,8 @@ export function PowerChart({ history, lang }: Props) {
                 const lbl = view === 'power' ? `${(t * maxW).toFixed(1)}W` : `${Math.round(t * 100)}%`;
                 return (
                   <g key={t}>
-                    <line x1={padL} y1={y} x2={w - padR} y2={y} stroke="#EAF2EC" strokeWidth="1" />
-                    <text x={padL - 8} y={y + 3} textAnchor="end" fontSize="9.5" fill="#235347" fontFamily="monospace">
+                    <line x1={padL} y1={y} x2={w - padR} y2={y} stroke="#8EB69B" strokeOpacity="0.14" strokeWidth="1" />
+                    <text x={padL - 8} y={y + 3} textAnchor="end" fontSize="9.5" fill="#8EB69B" fontFamily="monospace">
                       {lbl}
                     </text>
                   </g>
@@ -229,23 +229,23 @@ export function PowerChart({ history, lang }: Props) {
 
               {view === 'power' ? (
                 <>
-                  <path d={solarFill} fill="url(#sgLightArea)" />
-                  <path d={solarPath} fill="none" stroke="#235347" strokeWidth="2.3" strokeLinejoin="round" />
-                  <path d={loadPath} fill="none" stroke="#051F20" strokeWidth="1.8" strokeDasharray="4 4" strokeLinejoin="round" />
+                  <path d={solarFill} fill="url(#sgDarkArea)" />
+                  <path d={solarPath} fill="none" stroke="#DAF1DE" strokeWidth="2.4" strokeLinejoin="round" />
+                  <path d={loadPath} fill="none" stroke="#8EB69B" strokeWidth="1.8" strokeDasharray="4 4" strokeLinejoin="round" />
                 </>
               ) : (
                 <>
-                  <line x1={padL} y1={yAtSoc(65)} x2={w - padR} y2={yAtSoc(65)} stroke="#8EB69B" strokeDasharray="4 4" />
-                  <text x={w - padR} y={yAtSoc(65) - 4} textAnchor="end" fontSize="8.5" fill="#235347" fontFamily="monospace">
+                  <line x1={padL} y1={yAtSoc(65)} x2={w - padR} y2={yAtSoc(65)} stroke="#8EB69B" strokeOpacity="0.55" strokeDasharray="4 4" />
+                  <text x={w - padR} y={yAtSoc(65) - 4} textAnchor="end" fontSize="8.5" fill="#8EB69B" fontFamily="monospace">
                     Porch Auto-Off (65%)
                   </text>
-                  <line x1={padL} y1={yAtSoc(40)} x2={w - padR} y2={yAtSoc(40)} stroke="#DC2626" strokeOpacity="0.55" strokeDasharray="4 4" />
-                  <text x={w - padR} y={yAtSoc(40) - 4} textAnchor="end" fontSize="8.5" fill="#B91C1C" fontFamily="monospace">
+                  <line x1={padL} y1={yAtSoc(40)} x2={w - padR} y2={yAtSoc(40)} stroke="#F87171" strokeOpacity="0.65" strokeDasharray="4 4" />
+                  <text x={w - padR} y={yAtSoc(40) - 4} textAnchor="end" fontSize="8.5" fill="#FCA5A5" fontFamily="monospace">
                     Living/Fan Auto-Off (40%)
                   </text>
 
-                  <path d={socFill} fill="url(#sgLightArea)" />
-                  <path d={socPath} fill="none" stroke="#0B2B26" strokeWidth="2.3" strokeLinejoin="round" />
+                  <path d={socFill} fill="url(#sgDarkArea)" />
+                  <path d={socPath} fill="none" stroke="#DAF1DE" strokeWidth="2.4" strokeLinejoin="round" />
                 </>
               )}
 
@@ -255,8 +255,8 @@ export function PowerChart({ history, lang }: Props) {
                   y1={padT}
                   x2={xAt(hoverIdx)}
                   y2={padT + plotH}
-                  stroke="#0B2B26"
-                  strokeOpacity="0.22"
+                  stroke="#DAF1DE"
+                  strokeOpacity="0.35"
                   strokeDasharray="3 3"
                 />
               )}
@@ -271,12 +271,12 @@ export function PowerChart({ history, lang }: Props) {
                     <circle
                       cx={x}
                       cy={y}
-                      r={active ? 4.5 : p.syncedFromOffline ? 3.6 : 2.3}
-                      fill={p.syncedFromOffline ? '#DAF1DE' : view === 'power' ? '#235347' : '#0B2B26'}
-                      stroke={active || p.syncedFromOffline ? '#051F20' : 'none'}
-                      strokeWidth={active ? 1.8 : 1.2}
+                      r={active ? 4.8 : p.syncedFromOffline ? 3.8 : 2.5}
+                      fill={p.syncedFromOffline ? '#235347' : '#DAF1DE'}
+                      stroke={active || p.syncedFromOffline ? '#DAF1DE' : 'none'}
+                      strokeWidth={active ? 2 : 1.3}
                     />
-                    {view === 'power' && active && <circle cx={x} cy={yAtW(p.loadPowerW)} r="3.5" fill="#051F20" />}
+                    {view === 'power' && active && <circle cx={x} cy={yAtW(p.loadPowerW)} r="3.6" fill="#8EB69B" />}
                     <rect
                       x={x - hitW / 2}
                       y={padT}
@@ -299,7 +299,7 @@ export function PowerChart({ history, lang }: Props) {
                     y={h - 6}
                     textAnchor={n === 0 ? 'start' : n === 3 ? 'end' : 'middle'}
                     fontSize="9"
-                    fill="#235347"
+                    fill="#8EB69B"
                     fontFamily="monospace"
                   >
                     {formatTime(history[idx].recordedAt)}
@@ -312,7 +312,7 @@ export function PowerChart({ history, lang }: Props) {
       ) : (
         <div className="flex-1 min-h-0 overflow-auto">
           <table className="w-full text-left text-xs">
-            <thead className="sticky top-0 bg-[#F4FAF5] border-b border-[#DCE8E0] text-[10px] font-mono uppercase text-[#235347]">
+            <thead className="sticky top-0 bg-[#051F20] border-b border-[#8EB69B]/20 text-[10px] font-mono uppercase text-[#8EB69B]">
               <tr>
                 <th className="px-4 py-2">Time</th>
                 <th className="px-3 py-2">Solar</th>
@@ -322,17 +322,17 @@ export function PowerChart({ history, lang }: Props) {
                 <th className="px-4 py-2">Source</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#EAF2EC] font-mono text-[11px]">
+            <tbody className="divide-y divide-[#8EB69B]/10 font-mono text-[11px]">
               {[...history].reverse().map((p) => (
-                <tr key={p.id} className="hover:bg-[#F6FAF7]">
-                  <td className="px-4 py-1.5 text-[#235347]">{formatTime(p.recordedAt)}</td>
-                  <td className="px-3 py-1.5 font-semibold text-[#051F20]">{p.solarPowerW.toFixed(2)}W</td>
-                  <td className="px-3 py-1.5 text-[#163832]">{p.loadPowerW.toFixed(2)}W</td>
-                  <td className="px-3 py-1.5 text-[#051F20]">{Math.round(p.batterySocPct)}%</td>
-                  <td className="px-3 py-1.5 text-[#235347]">{p.tempCelsius.toFixed(1)}°C</td>
+                <tr key={p.id} className="hover:bg-[#163832]/45">
+                  <td className="px-4 py-1.5 text-[#8EB69B]">{formatTime(p.recordedAt)}</td>
+                  <td className="px-3 py-1.5 font-semibold text-[#DAF1DE]">{p.solarPowerW.toFixed(2)}W</td>
+                  <td className="px-3 py-1.5 text-[#8EB69B]">{p.loadPowerW.toFixed(2)}W</td>
+                  <td className="px-3 py-1.5 text-[#DAF1DE]">{Math.round(p.batterySocPct)}%</td>
+                  <td className="px-3 py-1.5 text-[#8EB69B]">{p.tempCelsius.toFixed(1)}°C</td>
                   <td className="px-4 py-1.5">
                     {p.syncedFromOffline ? (
-                      <span className="rounded bg-[#DAF1DE] px-1.5 py-0.5 text-[10px] text-[#051F20]">LittleFS</span>
+                      <span className="rounded bg-[#DAF1DE] px-1.5 py-0.5 text-[10px] font-bold text-[#051F20]">LittleFS</span>
                     ) : (
                       <span className="text-[#8EB69B]">Live</span>
                     )}

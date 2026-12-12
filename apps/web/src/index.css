@@ -12,8 +12,8 @@
 @layer base {
   body {
     font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-    background-color: #EDF5EF;
-    color: #051F20;
+    background-color: #051F20;
+    color: #DAF1DE;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     letter-spacing: -0.008em;
@@ -30,13 +30,106 @@
   }
 }
 
-/* Precision emerald range slider for Power Control */
+/* Signature Spatial Obsidian-Emerald Canvas with subtle architectural blueprint grid */
+.sg-spatial-bg {
+  background-color: #051F20;
+  background-image:
+    radial-gradient(ellipse 65% 45% at 18% 0%, rgba(35, 83, 71, 0.42), transparent 70%),
+    radial-gradient(ellipse 55% 40% at 85% 100%, rgba(22, 56, 50, 0.55), transparent 72%),
+    radial-gradient(rgba(142, 182, 155, 0.12) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 28px 28px;
+}
+
+/* Sculpted Translucent Emerald Glass Surface */
+.sg-glass {
+  background: linear-gradient(180deg, rgba(14, 49, 43, 0.82) 0%, rgba(8, 34, 31, 0.88) 100%);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(142, 182, 155, 0.22);
+  box-shadow:
+    inset 0 1px 0 rgba(218, 241, 222, 0.08),
+    0 12px 32px rgba(0, 0, 0, 0.28);
+  transition: border-color 220ms ease, box-shadow 220ms ease, transform 220ms ease;
+}
+
+.sg-glass:hover {
+  border-color: rgba(142, 182, 155, 0.42);
+}
+
+/* Highlight Hero Glass Card */
+.sg-glass-accent {
+  background: linear-gradient(135deg, rgba(35, 83, 71, 0.55) 0%, rgba(11, 43, 38, 0.92) 100%);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(218, 241, 222, 0.30);
+  box-shadow:
+    inset 0 1px 0 rgba(218, 241, 222, 0.16),
+    0 14px 36px rgba(0, 0, 0, 0.34);
+}
+
+/* Floating Rivian / VisionOS Bottom Command Dock */
+.sg-dock {
+  background: rgba(8, 34, 31, 0.86);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  border: 1px solid rgba(142, 182, 155, 0.28);
+  box-shadow:
+    inset 0 1px 0 rgba(218, 241, 222, 0.14),
+    0 18px 48px rgba(0, 0, 0, 0.52);
+}
+
+/* Smooth Spatial Tab Entrance */
+@keyframes stageIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.994);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-stage-in {
+  animation: stageIn 280ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Luminous Animated Solar Power Flow */
+@keyframes dashFlow {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+
+.animate-flow {
+  stroke-dasharray: 5 7;
+  animation: dashFlow 1.05s linear infinite;
+}
+
+/* Subtle Radar / Heartbeat Pulse */
+@keyframes radarPing {
+  0% {
+    transform: scale(0.85);
+    opacity: 0.75;
+  }
+  100% {
+    transform: scale(1.9);
+    opacity: 0;
+  }
+}
+
+.animate-radar {
+  animation: radarPing 2.2s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+/* Precision Luminous Emerald Range Slider */
 input[type='range'].sg-slider {
   -webkit-appearance: none;
   appearance: none;
   height: 6px;
   border-radius: 9999px;
-  background: #D4E6D9;
+  background: rgba(22, 56, 50, 0.95);
+  border: 1px solid rgba(142, 182, 155, 0.25);
   outline: none;
 }
 
@@ -46,29 +139,29 @@ input[type='range'].sg-slider::-webkit-slider-thumb {
   width: 16px;
   height: 16px;
   border-radius: 9999px;
-  background: #0B2B26;
-  border: 2.5px solid #DAF1DE;
-  box-shadow: 0 0 0 1.5px #0B2B26;
+  background: #DAF1DE;
+  border: 2.5px solid #051F20;
+  box-shadow: 0 0 12px rgba(218, 241, 222, 0.55);
   cursor: pointer;
-  transition: transform 0.12s ease, background-color 0.12s ease;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
 
 input[type='range'].sg-slider::-webkit-slider-thumb:hover {
-  transform: scale(1.12);
-  background: #235347;
+  transform: scale(1.15);
+  box-shadow: 0 0 18px rgba(218, 241, 222, 0.85);
 }
 
 input[type='range'].sg-slider::-moz-range-thumb {
   width: 16px;
   height: 16px;
   border-radius: 9999px;
-  background: #0B2B26;
-  border: 2.5px solid #DAF1DE;
-  box-shadow: 0 0 0 1.5px #0B2B26;
+  background: #DAF1DE;
+  border: 2.5px solid #051F20;
+  box-shadow: 0 0 12px rgba(218, 241, 222, 0.55);
   cursor: pointer;
 }
 
-/* Subtle custom scrollbars for internal lists */
+/* Sleek Dark Emerald Scrollbar */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -77,17 +170,9 @@ input[type='range'].sg-slider::-moz-range-thumb {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #8EB69B;
+  background: rgba(142, 182, 155, 0.35);
   border-radius: 9999px;
 }
-
-@keyframes dashFlow {
-  to {
-    stroke-dashoffset: -20;
-  }
-}
-
-.animate-flow {
-  stroke-dasharray: 4 6;
-  animation: dashFlow 1.1s linear infinite;
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(218, 241, 222, 0.55);
 }

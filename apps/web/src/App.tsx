@@ -43,9 +43,6 @@ import {
 type ActiveTab = 'overview' | 'controls' | 'weather' | 'telemetry' | 'enterprise';
 type RightPanelMode = 'alerts' | 'esp32';
 
-const CARD =
-  'rounded-2xl border border-[#8EB69B]/75 bg-white shadow-[0_1px_3px_rgba(5,31,32,0.06)]';
-
 const PINOUT_ROWS = [
   ['2.4" TFT SPI (ILI9341)', 'SCK 18 · MOSI 23 · MISO 19 · CS 5 · DC 16 · RST 17'],
   ['Relay 1 (Tier 2 Essential)', 'GPIO 26 (Living Room / Mini Fan)'],
@@ -96,7 +93,6 @@ export function App() {
     setToast(err instanceof Error ? err.message : 'Action failed.');
   };
 
-  // 1. Verify active enterprise JWT HttpOnly session on boot
   useEffect(() => {
     apiRequest<{ user: AuthUser }>('/auth/me')
       .then((res) => setUser(res.user))
@@ -165,7 +161,7 @@ export function App() {
       setCityId(site.cityId);
       loadWeather(site.cityId, simulateTyphoon);
     }
-    setToast(`Switched active command view to ${deviceCode}`);
+    setToast(`Switched active node to ${deviceCode}`);
   };
 
   const handleSignOut = async () => {
@@ -394,9 +390,9 @@ export function App() {
   };
 
   const humanZoneTitle = (z: LoadZone) => {
-    if (z.priorityTier === 1) return t('Priority 1 · Emergency Light & Wi-Fi', 'Priority 1 · Emergency Light & Wi-Fi');
-    if (z.priorityTier === 2) return t('Priority 2 · Sala / Electric Fan', 'Priority 2 · Living Room / Fan');
-    return t('Priority 3 · Ilaw sa Labas / Porch', 'Priority 3 · Outdoor / Porch Light');
+    if (z.priorityTier === 1) return t('Emergency Light & Wi-Fi', 'Emergency Light & Wi-Fi');
+    if (z.priorityTier === 2) return t('Sala / Electric Fan', 'Living Room / Fan');
+    return t('Ilaw sa Labas / Porch', 'Outdoor / Porch Light');
   };
 
   const humanZoneDesc = (z: LoadZone) => {
@@ -421,7 +417,7 @@ export function App() {
 
   if (!authChecked) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#051F20] text-xs font-mono text-[#DAF1DE]">
+      <div className="min-h-screen sg-spatial-bg flex items-center justify-center text-xs font-mono text-[#DAF1DE]">
         VERIFYING ENTERPRISE SESSION...
       </div>
     );
@@ -433,8 +429,8 @@ export function App() {
 
   if (!data) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#EDF5EF] text-xs font-mono text-[#235347]">
-        LOADING SINAGGRID PH TELEMETRY...
+      <div className="min-h-screen sg-spatial-bg flex items-center justify-center text-xs font-mono text-[#8EB69B]">
+        INITIALIZING SINAGGRID SPATIAL OS...
       </div>
     );
   }
@@ -450,288 +446,144 @@ export function App() {
     latest.operatingMode === 'THERMAL_PROTECT'
       ? {
           title: t('Babala: Mainit ang Battery', 'Warning: Battery Overheat'),
-          sub: t(`Umabot sa ${latest.tempCelsius.toFixed(1)}°C — naka-protect mode ang relays`, `Reached ${latest.tempCelsius.toFixed(1)}°C — relays auto-protected`),
+          sub: t(`Umabot sa ${latest.tempCelsius.toFixed(1)}°C — naka-protect mode`, `Reached ${latest.tempCelsius.toFixed(1)}°C — thermal protect active`),
           critical: true,
         }
       : latest.operatingMode === 'BROWNOUT_CRITICAL'
       ? {
-          title: t('Brownout Tipid Mode Active', 'Brownout Saver Mode Active'),
+          title: t('Brownout Tipid Mode', 'Brownout Saver Active'),
           sub: t('Pinoprotektahan ang Emergency Light & Wi-Fi', 'Preserving Emergency Light & Wi-Fi runtime'),
           critical: true,
         }
       : latest.operatingMode === 'ECO_SHED'
       ? {
-          title: t('Maulap · Auto-Tipid sa Porch', 'Cloudy · Auto-Saving Power'),
+          title: t('Maulap · Auto-Tipid', 'Cloudy · Eco Shed'),
           sub: t('Pinatay muna ang Porch Light para tumagal ang battery', 'Porch Light auto-paused to stretch battery life'),
           critical: false,
         }
       : {
-          title: t('Malakas ang Solar · Nagcha-charge', 'Strong Solar · Charging Healthy'),
-          sub: t(`Sobrang lakas ng solar (+${Math.max(0, analytics.netPowerW).toFixed(1)}W net surplus)`, `Harvesting surplus solar (+${Math.max(0, analytics.netPowerW).toFixed(1)}W net)`),
+          title: t('Malakas ang Solar', 'Solar Surplus Active'),
+          sub: t(`+${Math.max(0, analytics.netPowerW).toFixed(1)}W net charging`, `+${Math.max(0, analytics.netPowerW).toFixed(1)}W net surplus`),
           critical: false,
         };
 
-  const navItems = [
+  const dockItems = [
     ['overview', t('Overview', 'Overview'), LayoutDashboard],
     ['controls', t('Power Control', 'Power Control'), Sliders],
     ['weather', t('Weather Guard', 'Weather Guard'), CloudLightning],
-    ['telemetry', t('Insights & Alerts', 'Insights & Alerts'), Activity],
+    ['telemetry', t('Insights', 'Insights'), Activity],
     ['enterprise', t('Fleet & Security', 'Fleet & Security'), Building2],
   ] as const;
 
-  const activeTabMeta = {
-    overview: {
-      title: t('Microgrid Overview', 'Microgrid Overview'),
-      sub: `${device.houseName} · ${device.deviceCode}`,
-    },
-    controls: {
-      title: t('Power Control', 'Power Control'),
-      sub: t('Priority load-shedding, smart presets & battery calibration', 'Priority load-shedding, smart presets & battery calibration'),
-    },
-    weather: {
-      title: t('Weather Guard', 'Weather Guard'),
-      sub: t('Live Philippine Open-Meteo 12-hour typhoon intelligence', 'Live Philippine Open-Meteo 12-hour typhoon intelligence'),
-    },
-    telemetry: {
-      title: t('Insights & Alerts', 'Insights & Alerts'),
-      sub: t('Live wattage telemetry, alert logs & ESP32 command queue', 'Live wattage telemetry, alert logs & ESP32 command queue'),
-    },
-    enterprise: {
-      title: t('Fleet & Security', 'Fleet & Security'),
-      sub: t('Multi-site provisioning, executive PDF ESG reports & audit trail', 'Multi-site provisioning, executive PDF ESG reports & audit trail'),
-    },
-  }[tab];
+  const socPctClamped = Math.min(100, Math.max(0, Math.round(latest.batterySocPct)));
+  const ringCircumference = 2 * Math.PI * 19;
+  const ringOffset = ringCircumference - (socPctClamped / 100) * ringCircumference;
 
   return (
-    /* Full-Width Edge-to-Edge Architectural Sidebar Layout (Zero Wasted Side Margins, Zero Scroll on Laptop!) */
-    <div className="min-h-screen lg:h-screen lg:overflow-hidden flex flex-col lg:flex-row bg-[#EDF5EF] text-[#051F20]">
-      {/* Desktop Left Sidebar Rail (#051F20 Deep Emerald) */}
-      <aside className="hidden lg:flex w-[236px] shrink-0 flex-col bg-[#051F20] text-[#DAF1DE] border-r border-[#163832]">
-        {/* Brand Lockup */}
-        <div className="h-14 px-4 flex items-center gap-2.5 border-b border-[#163832] shrink-0">
-          <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#0B2B26] border border-[#235347] text-[#DAF1DE]">
-            <Sun className="h-4 w-4" />
-          </div>
-          <div className="leading-none">
-            <div className="flex items-center gap-1.5">
+    /* Signature Obsidian-Emerald Spatial Command OS (Zero Left Sidebar Clutter, Full-Width Edge-to-Edge, Floating Bottom Command Dock!) */
+    <div className="min-h-screen lg:h-screen lg:overflow-hidden sg-spatial-bg text-[#DAF1DE] flex flex-col">
+      {/* ==================== TOP FLOATING HORIZON TELEMETRY BAR ==================== */}
+      <header className="shrink-0 z-30 px-4 pt-3 pb-1">
+        <div className="h-13 rounded-2xl sg-glass px-3.5 sm:px-4 flex items-center justify-between gap-3">
+          {/* Left: Luminous Brand + Inline Site Node Pill */}
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#DAF1DE] text-[#051F20]">
+              <Sun className="h-4 w-4" />
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
               <span className="font-display text-[15px] font-bold tracking-[-0.03em] text-[#DAF1DE]">
                 SinagGrid
               </span>
-              <span className="rounded bg-[#235347] px-1.5 py-0.5 font-mono text-[9px] font-semibold text-[#DAF1DE]">
+              <span className="rounded-md bg-[#235347] border border-[#8EB69B]/35 px-1.5 py-0.5 font-mono text-[9.5px] font-bold text-[#DAF1DE]">
                 PH
               </span>
             </div>
-            <span className="block font-mono text-[9px] text-[#8EB69B] mt-1 tracking-wider">
-              MICROGRID OS v2.0
-            </span>
-          </div>
-        </div>
 
-        {/* Active Site Switcher */}
-        <div className="px-3 pt-3 pb-2 shrink-0">
-          <label className="block font-mono text-[9px] uppercase tracking-[0.14em] text-[#8EB69B] px-1 mb-1">
-            {t('Active Site Node', 'Active Site Node')}
-          </label>
-          {fleet && fleet.sites.length > 0 ? (
-            <select
-              value={selectedDeviceCode}
-              onChange={(e) => handleSelectSite(e.target.value)}
-              aria-label="Select Microgrid Site"
-              className="w-full rounded-xl bg-[#0B2B26] border border-[#235347] px-2.5 py-2 font-mono text-[11px] font-semibold text-[#DAF1DE] focus:border-[#8EB69B] focus:outline-none cursor-pointer"
-            >
-              {fleet.sites.map((s) => (
-                <option key={s.id} value={s.deviceCode}>
-                  {s.deviceCode} · {s.houseName.slice(0, 18)}
-                </option>
-              ))}
-            </select>
-          ) : (
-            <div className="rounded-xl bg-[#0B2B26] border border-[#235347] px-2.5 py-2 font-mono text-[11px] font-semibold text-[#DAF1DE]">
-              {device.deviceCode}
-            </div>
-          )}
-        </div>
-
-        {/* Main Vertical Navigation */}
-        <nav className="flex-1 px-3 py-2 space-y-1 overflow-y-auto">
-          <div className="font-mono text-[9px] uppercase tracking-[0.14em] text-[#8EB69B]/75 px-1.5 pb-1">
-            Workspace
-          </div>
-          {navItems.map(([key, label, Icon]) => {
-            const active = tab === key;
-            return (
-              <button
-                key={key}
-                type="button"
-                onClick={() => setTab(key)}
-                className={`w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-[12.5px] transition-colors cursor-pointer ${
-                  active
-                    ? 'bg-[#DAF1DE] text-[#051F20] font-semibold'
-                    : 'text-[#8EB69B] hover:bg-[#0B2B26] hover:text-[#DAF1DE] font-medium'
-                }`}
+            {fleet && fleet.sites.length > 0 && (
+              <select
+                value={selectedDeviceCode}
+                onChange={(e) => handleSelectSite(e.target.value)}
+                aria-label="Select Microgrid Site"
+                className="hidden sm:block rounded-xl bg-[#051F20]/85 border border-[#8EB69B]/25 hover:border-[#8EB69B]/55 px-2.5 py-1.5 font-mono text-[10.5px] font-semibold text-[#DAF1DE] focus:outline-none cursor-pointer transition-colors"
               >
-                <span className="inline-flex items-center gap-2.5 truncate">
-                  <Icon className="h-4 w-4 shrink-0" />
-                  <span className="truncate">{label}</span>
-                </span>
-                {key === 'weather' && weather?.assessment.riskLevel === 'STORM_ALERT' && (
-                  <span className="h-2 w-2 rounded-full bg-[#EF4444] animate-pulse shrink-0" />
-                )}
-                {key === 'telemetry' && openAlerts.length > 0 && (
-                  <span
-                    className={`rounded-md px-1.5 py-0.5 text-[10px] font-mono font-bold shrink-0 ${
-                      active ? 'bg-[#051F20] text-[#DAF1DE]' : 'bg-[#163832] text-[#DAF1DE]'
-                    }`}
-                  >
-                    {openAlerts.length}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </nav>
-
-        {/* Subtle Weather + ESP32 Hardware Dock */}
-        <div className="px-3 pb-3 space-y-1.5 shrink-0">
-          {weather && (
-            <button
-              type="button"
-              onClick={() => setTab('weather')}
-              className="w-full rounded-xl bg-[#0B2B26] hover:bg-[#163832] border border-[#163832] px-3 py-2 text-left transition-colors cursor-pointer"
-            >
-              <div className="flex items-center justify-between font-mono text-[9.5px] text-[#8EB69B]">
-                <span className="truncate">{weather.city.name}</span>
-                <CloudLightning className="h-3 w-3 shrink-0" />
-              </div>
-              <div className="font-mono text-xs font-bold text-[#DAF1DE] mt-0.5">
-                {weather.current.tempC.toFixed(0)}°C · {weather.next12h.peakRainProbPct}% Rain
-              </div>
-            </button>
-          )}
-
-          <button
-            type="button"
-            onClick={() => setShowHardwareModal(true)}
-            className="w-full flex items-center justify-between rounded-xl bg-[#0B2B26] hover:bg-[#163832] border border-[#163832] px-3 py-2 font-mono text-[10.5px] text-[#8EB69B] hover:text-[#DAF1DE] transition-colors cursor-pointer"
-          >
-            <span className="inline-flex items-center gap-2">
-              <Cpu className="h-3.5 w-3.5" />
-              ESP32 Pinout
-            </span>
-            <span className="text-[9.5px] text-[#DAF1DE]">{device.isOnline ? 'LIVE' : 'OFF'}</span>
-          </button>
-        </div>
-
-        {/* User Profile & Sign Out Footer */}
-        <div className="border-t border-[#163832] p-3 flex items-center justify-between gap-2 shrink-0 bg-[#04191A]">
-          <div className="min-w-0">
-            <div className="text-xs font-semibold text-[#DAF1DE] truncate">{user.fullName}</div>
-            <div className="flex items-center gap-1.5 mt-0.5">
-              <span className="inline-flex items-center gap-1 rounded bg-[#163832] px-1.5 py-0.5 font-mono text-[9px] font-bold text-[#DAF1DE]">
-                {!canOperate && <Lock className="h-2.5 w-2.5 text-[#8EB69B]" />}
-                {user.role}
-              </span>
-              <span className="font-mono text-[9.5px] text-[#8EB69B] truncate">{user.email}</span>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={handleSignOut}
-            title="Sign Out"
-            className="rounded-lg bg-[#0B2B26] hover:bg-[#163832] border border-[#235347] p-2 text-[#8EB69B] hover:text-[#DAF1DE] cursor-pointer transition-colors shrink-0"
-          >
-            <LogOut className="h-3.5 w-3.5" />
-          </button>
-        </div>
-      </aside>
-
-      {/* Mobile Compact Header (Visible < lg) */}
-      <header className="lg:hidden shrink-0 z-30 bg-[#051F20] text-[#DAF1DE] border-b border-[#163832]">
-        <div className="flex h-12 items-center justify-between px-3.5 gap-2">
-          <div className="flex items-center gap-2">
-            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#0B2B26] border border-[#235347]">
-              <Sun className="h-3.5 w-3.5" />
-            </div>
-            <span className="font-display text-sm font-bold">SinagGrid PH</span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <span className="rounded bg-[#163832] px-1.5 py-0.5 font-mono text-[9.5px] font-bold">
-              {user.role}
-            </span>
-            <button
-              type="button"
-              onClick={handleSignOut}
-              className="rounded-lg bg-[#0B2B26] p-1.5 text-[#DAF1DE]"
-              aria-label="Sign Out"
-            >
-              <LogOut className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        </div>
-        <div className="border-t border-[#163832] px-3 py-1.5 flex gap-1 overflow-x-auto">
-          {navItems.map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => setTab(key)}
-              className={`flex-1 whitespace-nowrap rounded-lg px-2.5 py-1 text-[11px] font-medium ${
-                tab === key ? 'bg-[#DAF1DE] text-[#051F20] font-semibold' : 'text-[#8EB69B]'
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      </header>
-
-      {/* Right Full-Width Fluid Workspace (ZERO Wasted Side Margins!) */}
-      <div className="flex-1 min-w-0 flex flex-col lg:h-screen lg:overflow-hidden">
-        {/* Ultra-Clean Single 56px Minimal Top Bar (Zero Clutter!) */}
-        <div className="h-14 shrink-0 bg-white border-b border-[#D4E6D9] px-4 sm:px-5 flex items-center justify-between gap-3">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <h1 className="font-display text-base font-bold text-[#051F20] truncate">
-                {activeTabMeta.title}
-              </h1>
-              {!canOperate && (
-                <span className="inline-flex items-center gap-1 rounded-md bg-[#0B2B26] px-2 py-0.5 font-mono text-[9.5px] font-bold text-[#DAF1DE] shrink-0">
-                  <Lock className="h-2.5 w-2.5" />
-                  READ-ONLY
-                </span>
-              )}
-            </div>
-            <p className="text-[11px] text-[#235347]/80 truncate">{activeTabMeta.sub}</p>
+                {fleet.sites.map((s) => (
+                  <option key={s.id} value={s.deviceCode} className="bg-[#051F20] text-[#DAF1DE]">
+                    {s.deviceCode} · {s.houseName.slice(0, 22)}
+                  </option>
+                ))}
+              </select>
+            )}
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
-            {toast && (
-              <span className="hidden md:inline-block rounded-lg bg-[#DAF1DE] border border-[#8EB69B]/60 px-2.5 py-1 text-[11px] font-semibold text-[#051F20]">
+          {/* Center: Live Animated System Pulse Pill + Leyte Weather Telemetry */}
+          <div className="hidden xl:flex items-center gap-2">
+            {toast ? (
+              <span className="rounded-xl bg-[#DAF1DE] px-3 py-1 text-[11px] font-bold text-[#051F20]">
                 {toast}
               </span>
-            )}
+            ) : (
+              <>
+                <div
+                  className={`inline-flex items-center gap-2 rounded-xl px-3 py-1 border font-mono text-[10.5px] ${
+                    statusVerdict.critical
+                      ? 'bg-red-500/20 border-red-400/45 text-red-200'
+                      : 'bg-[#051F20]/70 border-[#8EB69B]/25 text-[#DAF1DE]'
+                  }`}
+                >
+                  <span className="relative flex h-2 w-2">
+                    <span
+                      className={`animate-radar absolute inline-flex h-full w-full rounded-full ${
+                        statusVerdict.critical ? 'bg-red-400' : 'bg-[#DAF1DE]'
+                      }`}
+                    />
+                    <span
+                      className={`relative inline-flex rounded-full h-2 w-2 ${
+                        statusVerdict.critical ? 'bg-red-400' : 'bg-[#DAF1DE]'
+                      }`}
+                    />
+                  </span>
+                  <span className="font-semibold">{statusVerdict.title}</span>
+                  <span className="text-[#8EB69B]">·</span>
+                  <span className="text-[#8EB69B]">{statusVerdict.sub}</span>
+                </div>
 
-            {/* Single Clean Live Test Scenario Dropdown (Replaces Cluttered Top Row!) */}
-            {canOperate && (
+                {weather && (
+                  <button
+                    type="button"
+                    onClick={() => setTab('weather')}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#051F20]/70 hover:bg-[#163832] border border-[#8EB69B]/25 px-3 py-1 font-mono text-[10.5px] text-[#8EB69B] hover:text-[#DAF1DE] transition-colors cursor-pointer"
+                  >
+                    <CloudLightning className="h-3.5 w-3.5 text-[#DAF1DE]" />
+                    <span>
+                      {weather.city.name}: <strong className="text-[#DAF1DE]">{weather.current.tempC.toFixed(0)}°C</strong> ·{' '}
+                      {weather.next12h.peakRainProbPct}% Rain
+                    </span>
+                  </button>
+                )}
+              </>
+            )}
+          </div>
+
+          {/* Right: Clean Simulate Popover + FIL/EN + Role & Sign Out */}
+          <div className="flex items-center gap-1.5 shrink-0">
+            {canOperate ? (
               <div className="relative">
                 <button
                   type="button"
                   disabled={busy !== null}
                   onClick={() => setSimMenuOpen((o) => !o)}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#8EB69B]/80 bg-[#F2F8F4] hover:bg-[#DAF1DE] px-3 py-1.5 font-display text-xs font-semibold text-[#051F20] transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#DAF1DE] hover:bg-white px-2.5 sm:px-3 py-1.5 font-display text-xs font-bold text-[#051F20] transition-colors cursor-pointer"
                 >
-                  <FlaskConical className="h-3.5 w-3.5 text-[#235347]" />
-                  <span>{t('Live Test', 'Live Test')}</span>
-                  <ChevronDown className="h-3.5 w-3.5 text-[#235347]" />
+                  <FlaskConical className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">Live Test</span>
+                  <ChevronDown className="h-3.5 w-3.5" />
                 </button>
 
                 {simMenuOpen && (
                   <>
-                    <div
-                      className="fixed inset-0 z-30"
-                      onClick={() => setSimMenuOpen(false)}
-                    />
-                    <div className="absolute right-0 mt-1.5 w-56 rounded-2xl border border-[#8EB69B] bg-white p-1.5 shadow-[0_8px_24px_rgba(5,31,32,0.12)] z-40">
-                      <div className="px-2.5 py-1 font-mono text-[9.5px] uppercase tracking-wider text-[#235347]">
+                    <div className="fixed inset-0 z-30" onClick={() => setSimMenuOpen(false)} />
+                    <div className="absolute right-0 mt-2 w-60 rounded-2xl sg-dock p-1.5 z-40">
+                      <div className="px-2.5 py-1.5 font-mono text-[9.5px] uppercase tracking-wider text-[#8EB69B]">
                         {t('Hardware Scenarios', 'Hardware Scenarios')}
                       </div>
                       {(
@@ -754,8 +606,8 @@ export function App() {
                             }}
                             className={`w-full flex items-center gap-2 rounded-xl px-2.5 py-2 text-left text-xs font-medium transition-colors cursor-pointer ${
                               selected
-                                ? 'bg-[#0B2B26] text-[#DAF1DE]'
-                                : 'text-[#051F20] hover:bg-[#F2F8F4]'
+                                ? 'bg-[#DAF1DE] text-[#051F20] font-semibold'
+                                : 'text-[#DAF1DE] hover:bg-[#163832]'
                             }`}
                           >
                             <Icon className="h-3.5 w-3.5 shrink-0" />
@@ -767,15 +619,19 @@ export function App() {
                   </>
                 )}
               </div>
+            ) : (
+              <span className="inline-flex items-center gap-1 rounded-xl bg-[#051F20]/80 border border-[#8EB69B]/30 px-2.5 py-1.5 font-mono text-[10px] font-bold text-[#DAF1DE]">
+                <Lock className="h-3 w-3 text-[#8EB69B]" />
+                READ-ONLY
+              </span>
             )}
 
-            {/* Clean Compact FIL | EN Switcher */}
-            <div className="inline-flex rounded-xl bg-[#F2F8F4] border border-[#DCE8E0] p-0.5 text-[10.5px] font-semibold">
+            <div className="inline-flex rounded-xl bg-[#051F20]/80 border border-[#8EB69B]/20 p-0.5 text-[10px] font-semibold">
               <button
                 type="button"
                 onClick={() => setLang('fil')}
                 className={`rounded-lg px-2 py-1 cursor-pointer transition-colors ${
-                  lang === 'fil' ? 'bg-[#0B2B26] text-[#DAF1DE]' : 'text-[#235347]'
+                  lang === 'fil' ? 'bg-[#235347] text-[#DAF1DE]' : 'text-[#8EB69B]'
                 }`}
               >
                 FIL
@@ -784,748 +640,799 @@ export function App() {
                 type="button"
                 onClick={() => setLang('en')}
                 className={`rounded-lg px-2 py-1 cursor-pointer transition-colors ${
-                  lang === 'en' ? 'bg-[#0B2B26] text-[#DAF1DE]' : 'text-[#235347]'
+                  lang === 'en' ? 'bg-[#235347] text-[#DAF1DE]' : 'text-[#8EB69B]'
                 }`}
               >
                 EN
               </button>
             </div>
+
+            <span
+              title={`${user.fullName} (${user.email})`}
+              className="hidden md:inline-flex items-center rounded-xl bg-[#051F20]/80 border border-[#8EB69B]/25 px-2.5 py-1.5 font-mono text-[10px] font-bold text-[#8EB69B]"
+            >
+              {user.role}
+            </span>
+
+            <button
+              type="button"
+              onClick={handleSignOut}
+              title="Sign Out"
+              className="rounded-xl bg-[#051F20]/80 hover:bg-[#163832] border border-[#8EB69B]/25 p-1.5 text-[#8EB69B] hover:text-[#DAF1DE] cursor-pointer transition-colors"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+            </button>
           </div>
         </div>
+      </header>
 
-        {/* Full-Width Edge-to-Edge Stage (No max-w-6xl Empty Side Margins!) */}
-        <main className="flex-1 lg:min-h-0 lg:overflow-hidden p-4 flex flex-col gap-3">
-
-          {/* ===================== TAB 1: OVERVIEW (ZERO SCROLL ON LAPTOP!) ===================== */}
-          {tab === 'overview' && (
-            <div className="flex-1 min-h-0 flex flex-col gap-3">
-              {/* Compact 4 KPI Row */}
-              <section className="grid grid-cols-2 lg:grid-cols-4 gap-3 shrink-0">
-                <div className={`${CARD} px-4 py-3`}>
-                  <div className="flex items-center justify-between text-[11px] font-medium text-[#235347]">
-                    <span>{t('Solar Input', 'Solar Input')}</span>
-                    <Sun className="h-3.5 w-3.5 text-[#235347]" />
-                  </div>
-                  <p className="text-2xl font-bold font-mono tracking-tight text-[#051F20] mt-1">
-                    {latest.solarPowerW.toFixed(2)}
-                    <span className="text-xs font-medium text-[#235347] ml-0.5">W</span>
-                  </p>
-                  <p className="text-[10.5px] font-mono text-[#235347]/80">
-                    {latest.solarVoltageV.toFixed(1)}V · {latest.solarCurrentA.toFixed(2)}A
-                  </p>
+      {/* ==================== EDGE-TO-EDGE ANIMATED SPATIAL BENTO STAGE ==================== */}
+      <main
+        key={tab}
+        className="animate-stage-in flex-1 lg:min-h-0 lg:overflow-hidden px-4 py-2.5 flex flex-col gap-3"
+      >
+        {/* ===================== TAB 1: OVERVIEW ===================== */}
+        {tab === 'overview' && (
+          <div className="flex-1 min-h-0 flex flex-col gap-3">
+            {/* 4 Luminous Bento KPI Cards (With Live Radial Battery Arc Ring!) */}
+            <section className="grid grid-cols-2 lg:grid-cols-4 gap-3 shrink-0">
+              <div className="rounded-2xl sg-glass px-4 py-3">
+                <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-wider text-[#8EB69B]">
+                  <span>Solar Input</span>
+                  <Sun className="h-3.5 w-3.5 text-[#DAF1DE]" />
                 </div>
+                <p className="text-2xl font-bold font-mono tracking-tight text-[#DAF1DE] mt-1">
+                  {latest.solarPowerW.toFixed(2)}
+                  <span className="text-xs font-medium text-[#8EB69B] ml-1">W</span>
+                </p>
+                <p className="text-[10.5px] font-mono text-[#8EB69B]/85">
+                  {latest.solarVoltageV.toFixed(1)}V · {latest.solarCurrentA.toFixed(2)}A
+                </p>
+              </div>
 
-                <div className={`${CARD} px-4 py-3`}>
-                  <div className="flex items-center justify-between text-[11px] font-medium text-[#235347]">
-                    <span>{t('Battery Charge', 'Battery Charge')}</span>
-                    <BatteryCharging className="h-3.5 w-3.5 text-[#235347]" />
+              <div className="rounded-2xl sg-glass px-4 py-2.5 flex items-center justify-between gap-3">
+                <div>
+                  <div className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-[#8EB69B]">
+                    <BatteryCharging className="h-3.5 w-3.5 text-[#DAF1DE]" />
+                    <span>Battery Charge</span>
                   </div>
-                  <p className="text-2xl font-bold font-mono tracking-tight text-[#051F20] mt-1">
-                    {Math.round(latest.batterySocPct)}
-                    <span className="text-xs font-medium text-[#235347] ml-0.5">%</span>
+                  <p className="text-2xl font-bold font-mono tracking-tight text-[#DAF1DE] mt-0.5">
+                    {socPctClamped}
+                    <span className="text-xs font-medium text-[#8EB69B] ml-0.5">%</span>
                   </p>
-                  <p className="text-[10.5px] text-[#235347]/85">
+                  <p className="text-[10.5px] text-[#8EB69B]">
                     {analytics.estimatedRuntimeHours !== null
-                      ? t(`${analytics.estimatedRuntimeHours} oras natitira`, `${analytics.estimatedRuntimeHours} hrs left`)
+                      ? t(`${analytics.estimatedRuntimeHours} hrs left`, `${analytics.estimatedRuntimeHours} hrs left`)
                       : analytics.estimatedTimeToFullHours !== null
-                      ? t(`Puno sa ${analytics.estimatedTimeToFullHours} hrs`, `Full in ${analytics.estimatedTimeToFullHours} hrs`)
+                      ? t(`Full in ${analytics.estimatedTimeToFullHours} hrs`, `Full in ${analytics.estimatedTimeToFullHours} hrs`)
                       : t('Balanced / Full', 'Balanced / Full')}
                   </p>
                 </div>
 
-                <div className={`${CARD} px-4 py-3`}>
-                  <div className="flex items-center justify-between text-[11px] font-medium text-[#235347]">
-                    <span>{t('Gamit ng Bahay', 'House Usage')}</span>
-                    <Zap className="h-3.5 w-3.5 text-[#235347]" />
-                  </div>
-                  <p className="text-2xl font-bold font-mono tracking-tight text-[#051F20] mt-1">
-                    {latest.loadPowerW.toFixed(2)}
-                    <span className="text-xs font-medium text-[#235347] ml-0.5">W</span>
-                  </p>
-                  <p className="text-[10.5px] font-mono text-[#235347]/80">
-                    Net {analytics.netPowerW >= 0 ? '+' : ''}
-                    {analytics.netPowerW.toFixed(1)}W · {latest.tempCelsius.toFixed(1)}°C
-                  </p>
-                </div>
+                {/* Live Animated SVG Radial Arc Gauge */}
+                <svg width="48" height="48" viewBox="0 0 48 48" className="shrink-0 -rotate-90">
+                  <circle cx="24" cy="24" r="19" fill="none" stroke="rgba(142,182,155,0.18)" strokeWidth="4.5" />
+                  <circle
+                    cx="24"
+                    cy="24"
+                    r="19"
+                    fill="none"
+                    stroke={socPctClamped <= 35 ? '#F87171' : '#DAF1DE'}
+                    strokeWidth="4.5"
+                    strokeLinecap="round"
+                    strokeDasharray={ringCircumference}
+                    strokeDashoffset={ringOffset}
+                    className="transition-all duration-700"
+                  />
+                </svg>
+              </div>
 
-                <div className="rounded-2xl bg-[#0B2B26] border border-[#163832] px-4 py-3 text-[#DAF1DE]">
-                  <div className="flex items-center justify-between text-[11px] font-medium text-[#8EB69B]">
-                    <span>{t('Natipid sa Bill', 'Est. Bill Saved')}</span>
-                    <span className="font-mono text-[9.5px]">₱{device.utilityRatePhp}/kWh</span>
-                  </div>
-                  <p className="text-2xl font-bold font-mono tracking-tight text-[#DAF1DE] mt-1">
-                    ₱{analytics.estimatedSavingsPhp.toFixed(2)}
-                  </p>
-                  <p className="text-[10.5px] font-mono text-[#8EB69B]">
-                    {device.totalSolarKwh.toFixed(3)} kWh solar harvest
-                  </p>
+              <div className="rounded-2xl sg-glass px-4 py-3">
+                <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-wider text-[#8EB69B]">
+                  <span>{t('Gamit ng Bahay', 'House Usage')}</span>
+                  <Zap className="h-3.5 w-3.5 text-[#DAF1DE]" />
                 </div>
-              </section>
+                <p className="text-2xl font-bold font-mono tracking-tight text-[#DAF1DE] mt-1">
+                  {latest.loadPowerW.toFixed(2)}
+                  <span className="text-xs font-medium text-[#8EB69B] ml-1">W</span>
+                </p>
+                <p className="text-[10.5px] font-mono text-[#8EB69B]/85">
+                  Net {analytics.netPowerW >= 0 ? '+' : ''}
+                  {analytics.netPowerW.toFixed(1)}W · {latest.tempCelsius.toFixed(1)}°C
+                </p>
+              </div>
 
-              {/* Main Stage Fills Exact Remaining Laptop Height */}
-              <section className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3.5">
-                <div className="lg:col-span-8 min-h-0">
-                  <SolarHouseVisual data={data} lang={lang} />
+              <div className="rounded-2xl sg-glass-accent px-4 py-3">
+                <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-wider text-[#8EB69B]">
+                  <span>{t('Natipid sa Bill', 'Est. Bill Saved')}</span>
+                  <span>₱{device.utilityRatePhp}/kWh</span>
                 </div>
+                <p className="text-2xl font-bold font-mono tracking-tight text-[#DAF1DE] mt-1">
+                  ₱{analytics.estimatedSavingsPhp.toFixed(2)}
+                </p>
+                <p className="text-[10.5px] font-mono text-[#8EB69B]">
+                  {device.totalSolarKwh.toFixed(3)} kWh harvested
+                </p>
+              </div>
+            </section>
 
-                <div className={`lg:col-span-4 ${CARD} p-3.5 flex flex-col items-center justify-between min-h-0 overflow-hidden`}>
-                  <div className="w-full flex items-center justify-between border-b border-[#D4E6D9] pb-2 shrink-0">
-                    <div>
-                      <h2 className="text-xs font-semibold text-[#051F20]">2.4&quot; TFT Hardware HUD</h2>
-                      <p className="text-[10px] font-mono text-[#235347]/80">ILI9341 · 240×320 SPI</p>
-                    </div>
-                    <span className="rounded bg-[#DAF1DE] px-2 py-0.5 font-mono text-[9.5px] font-semibold text-[#051F20]">
-                      LIVE
-                    </span>
-                  </div>
-                  <div className="flex-1 min-h-0 flex items-center justify-center origin-center lg:scale-[0.80] xl:scale-[0.92]">
-                    <TftHudSimulator data={data} />
-                  </div>
-                </div>
-              </section>
-            </div>
-          )}
+            {/* Main Spatial Stage */}
+            <section className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3.5">
+              <div className="lg:col-span-8 min-h-0">
+                <SolarHouseVisual data={data} lang={lang} />
+              </div>
 
-          {/* ===================== TAB 2: POWER CONTROL (ZERO-GAP PRECISION CONSOLE) ===================== */}
-          {tab === 'controls' && (
-            <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-start lg:overflow-y-auto pr-0.5">
-              {/* Left 8 Cols: Live Bus Strip + 3 Tight, Zero-Gap Appliance Priority Cards */}
-              <div className="lg:col-span-8 flex flex-col gap-2.5">
-                {/* Architectural Dark Emerald Bus Header */}
-                <div className="rounded-2xl bg-[#0B2B26] border border-[#163832] px-4 py-3 text-[#DAF1DE] flex flex-wrap items-center justify-between gap-3">
+              <div className="lg:col-span-4 rounded-2xl sg-glass p-3.5 flex flex-col items-center justify-between min-h-0 overflow-hidden">
+                <div className="w-full flex items-center justify-between border-b border-[#8EB69B]/15 pb-2 shrink-0">
                   <div>
-                    <h2 className="font-display text-[15px] font-bold tracking-tight text-[#DAF1DE]">
-                      {t('Smart Appliance Priority Control', 'Smart Appliance Priority Control')}
-                    </h2>
-                    <p className="text-[11px] text-[#8EB69B] mt-0.5">
-                      {t(
-                        'I-set kung anong battery % kusang papatayin ang bawat zone — o i-switch nang manual anytime.',
-                        'Set automatic low-battery cutoffs per zone — or manually toggle relays anytime.'
-                      )}
-                    </p>
+                    <h2 className="font-display text-xs font-bold text-[#DAF1DE]">2.4&quot; TFT Hardware HUD</h2>
+                    <p className="text-[10px] font-mono text-[#8EB69B]">ILI9341 · 240×320 SPI</p>
                   </div>
-                  <div className="flex items-center gap-3 rounded-xl bg-[#051F20] border border-[#163832] px-3 py-1.5">
-                    <div>
-                      <div className="font-mono text-[9px] uppercase tracking-wider text-[#8EB69B]">
-                        {t('Active', 'Active')}
-                      </div>
-                      <div className="font-mono text-xs font-bold text-[#DAF1DE]">
-                        {zones.filter((z) => z.currentState).length}/{zones.length} ON
-                      </div>
+                  <span className="rounded-md bg-[#DAF1DE] px-2 py-0.5 font-mono text-[9.5px] font-bold text-[#051F20]">
+                    LIVE
+                  </span>
+                </div>
+                <div className="flex-1 min-h-0 flex items-center justify-center origin-center lg:scale-[0.78] xl:scale-[0.90]">
+                  <TftHudSimulator data={data} />
+                </div>
+              </div>
+            </section>
+          </div>
+        )}
+
+        {/* ===================== TAB 2: POWER CONTROL (ZERO-GAP SPATIAL CONSOLE) ===================== */}
+        {tab === 'controls' && (
+          <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-start lg:overflow-y-auto pr-0.5">
+            {/* Left 8 Cols */}
+            <div className="lg:col-span-8 flex flex-col gap-2.5">
+              <div className="rounded-2xl sg-glass-accent px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="font-display text-[15px] font-bold text-[#DAF1DE]">
+                    {t('Smart Appliance Priority Control', 'Smart Appliance Priority Control')}
+                  </h2>
+                  <p className="text-[11px] text-[#8EB69B] mt-0.5">
+                    {t(
+                      'I-set kung anong battery % kusang papatayin ang bawat zone — o i-switch nang manual anytime.',
+                      'Set automatic low-battery cutoffs per zone — or manually toggle relays anytime.'
+                    )}
+                  </p>
+                </div>
+                <div className="flex items-center gap-3 rounded-xl bg-[#051F20]/80 border border-[#8EB69B]/25 px-3 py-1.5">
+                  <div>
+                    <div className="font-mono text-[9px] uppercase text-[#8EB69B]">Active</div>
+                    <div className="font-mono text-xs font-bold text-[#DAF1DE]">
+                      {zones.filter((z) => z.currentState).length}/{zones.length} ON
                     </div>
-                    <div className="h-6 w-px bg-[#163832]" />
-                    <div>
-                      <div className="font-mono text-[9px] uppercase tracking-wider text-[#8EB69B]">
-                        {t('Est. Load', 'Est. Load')}
-                      </div>
-                      <div className="font-mono text-xs font-bold text-[#DAF1DE]">
-                        {zones
-                          .filter((z) => z.currentState)
-                          .reduce((sum, z) => sum + z.estimatedWatts, 0)
-                          .toFixed(1)}
-                        W
-                      </div>
+                  </div>
+                  <div className="h-6 w-px bg-[#8EB69B]/20" />
+                  <div>
+                    <div className="font-mono text-[9px] uppercase text-[#8EB69B]">Est. Load</div>
+                    <div className="font-mono text-xs font-bold text-[#DAF1DE]">
+                      {zones
+                        .filter((z) => z.currentState)
+                        .reduce((sum, z) => sum + z.estimatedWatts, 0)
+                        .toFixed(1)}
+                      W
                     </div>
-                    <div className="h-6 w-px bg-[#163832]" />
-                    <div>
-                      <div className="font-mono text-[9px] uppercase tracking-wider text-[#8EB69B]">
-                        {t('Battery', 'Battery')}
-                      </div>
-                      <div className="font-mono text-xs font-bold text-[#DAF1DE]">
-                        {Math.round(latest.batterySocPct)}%
-                      </div>
-                    </div>
+                  </div>
+                  <div className="h-6 w-px bg-[#8EB69B]/20" />
+                  <div>
+                    <div className="font-mono text-[9px] uppercase text-[#8EB69B]">Battery</div>
+                    <div className="font-mono text-xs font-bold text-[#DAF1DE]">{socPctClamped}%</div>
                   </div>
                 </div>
+              </div>
 
-                {/* 3 Crisp, Self-Contained Zone Cards (Zero Empty Internal Gaps) */}
-                <div className="flex flex-col gap-2.5">
-                  {zones.map((z) => {
-                    const isBelowCutoff = z.priorityTier > 1 && latest.batterySocPct < z.shedBelowSocPct;
-                    const headroomPct = Math.max(0, Math.round(latest.batterySocPct - device.reserveSocPct));
-                    return (
-                      <div key={z.id} className={`${CARD} px-4 py-3.5 transition-colors`}>
-                        <div className="flex items-center justify-between gap-3">
-                          <div className="flex items-center gap-3 min-w-0">
-                            <div
-                              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl font-mono text-xs font-bold ${
-                                z.priorityTier === 1
-                                  ? 'bg-[#0B2B26] text-[#DAF1DE]'
-                                  : z.currentState
-                                  ? 'bg-[#DAF1DE] text-[#051F20] border border-[#8EB69B]'
-                                  : 'bg-[#F2F8F4] text-[#235347] border border-[#DCE8E0]'
-                              }`}
-                            >
-                              P{z.priorityTier}
-                            </div>
-
-                            <div className="min-w-0">
-                              <div className="flex flex-wrap items-center gap-2">
-                                <span className="font-display text-[14px] font-bold text-[#051F20] leading-tight">
-                                  {humanZoneTitle(z).replace(/^Priority \d · /, '')}
-                                </span>
-                                <span
-                                  className={`rounded-md px-2 py-0.5 font-mono text-[10px] font-semibold ${
-                                    z.currentState
-                                      ? 'bg-[#DAF1DE] text-[#051F20]'
-                                      : 'bg-[#FEF2F2] text-[#B91C1C]'
-                                  }`}
-                                >
-                                  {z.currentState
-                                    ? 'ON'
-                                    : z.shedByAutomation
-                                    ? t('AUTO-OFF · TIPID', 'AUTO-OFF · SAVED')
-                                    : 'OFF'}
-                                </span>
-                                {z.manualOverride && (
-                                  <button
-                                    type="button"
-                                    onClick={() => restoreZoneAuto(z)}
-                                    className="inline-flex items-center gap-1 rounded-md border border-[#8EB69B] bg-[#F2F8F4] hover:bg-[#DAF1DE] px-2 py-0.5 font-mono text-[10px] font-medium text-[#051F20] cursor-pointer transition-colors"
-                                  >
-                                    <RefreshCw className="h-2.5 w-2.5" />
-                                    {t('Balik sa Auto', 'Reset Auto')}
-                                  </button>
-                                )}
-                              </div>
-                              <p className="text-[11px] text-[#235347] mt-0.5">{humanZoneDesc(z)}</p>
-                            </div>
+              {/* 3 Luminous Glass Zone Cards */}
+              <div className="flex flex-col gap-2.5">
+                {zones.map((z) => {
+                  const isBelowCutoff = z.priorityTier > 1 && latest.batterySocPct < z.shedBelowSocPct;
+                  const headroomPct = Math.max(0, Math.round(latest.batterySocPct - device.reserveSocPct));
+                  return (
+                    <div key={z.id} className="rounded-2xl sg-glass px-4 py-3.5">
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div
+                            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl font-mono text-xs font-bold ${
+                              z.priorityTier === 1
+                                ? 'bg-[#DAF1DE] text-[#051F20]'
+                                : z.currentState
+                                ? 'bg-[#235347] text-[#DAF1DE] border border-[#8EB69B]/50'
+                                : 'bg-[#051F20] text-[#8EB69B] border border-[#8EB69B]/20'
+                            }`}
+                          >
+                            P{z.priorityTier}
                           </div>
 
-                          <div className="flex items-center gap-3 shrink-0">
-                            <span className="hidden sm:inline-block rounded-lg bg-[#F2F8F4] border border-[#DCE8E0] px-2 py-1 font-mono text-[10.5px] font-semibold text-[#163832]">
-                              ~{z.estimatedWatts.toFixed(1)}W
-                            </span>
-
-                            {z.priorityTier > 1 ? (
-                              <button
-                                type="button"
-                                role="switch"
-                                aria-checked={z.currentState}
-                                disabled={busy !== null}
-                                onClick={() => toggleZoneManual(z)}
-                                className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors cursor-pointer disabled:opacity-50 ${
-                                  z.currentState ? 'bg-[#0B2B26]' : 'bg-[#D4E6D9]'
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-display text-[14px] font-bold text-[#DAF1DE] leading-tight">
+                                {humanZoneTitle(z)}
+                              </span>
+                              <span
+                                className={`rounded-md px-2 py-0.5 font-mono text-[10px] font-bold ${
+                                  z.currentState
+                                    ? 'bg-[#DAF1DE]/15 border border-[#DAF1DE]/35 text-[#DAF1DE]'
+                                    : 'bg-red-500/20 border border-red-400/40 text-red-200'
                                 }`}
                               >
-                                <span
-                                  className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${
-                                    z.currentState ? 'translate-x-6' : 'translate-x-1'
-                                  }`}
-                                />
-                              </button>
-                            ) : (
-                              <span className="inline-flex items-center gap-1 rounded-lg bg-[#0B2B26] px-2.5 py-1.5 font-mono text-[10px] font-semibold text-[#DAF1DE] shrink-0">
-                                <ShieldCheck className="h-3.5 w-3.5" />
-                                PROTECTED
+                                {z.currentState
+                                  ? 'ON'
+                                  : z.shedByAutomation
+                                  ? t('AUTO-OFF · TIPID', 'AUTO-OFF · SAVED')
+                                  : 'OFF'}
                               </span>
-                            )}
+                              {z.manualOverride && canOperate && (
+                                <button
+                                  type="button"
+                                  onClick={() => restoreZoneAuto(z)}
+                                  className="inline-flex items-center gap-1 rounded-md border border-[#8EB69B]/40 bg-[#051F20]/80 hover:bg-[#163832] px-2 py-0.5 font-mono text-[10px] text-[#DAF1DE] cursor-pointer"
+                                >
+                                  <RefreshCw className="h-2.5 w-2.5" />
+                                  {t('Balik sa Auto', 'Reset Auto')}
+                                </button>
+                              )}
+                            </div>
+                            <p className="text-[11px] text-[#8EB69B] mt-0.5">{humanZoneDesc(z)}</p>
                           </div>
                         </div>
 
-                        {/* Flush Control / Headroom Strip Inside Card */}
-                        {z.priorityTier === 1 ? (
-                          <div className="mt-2.5 rounded-xl bg-[#F2F8F4] border border-[#D4E6D9] px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                            <span className="text-[#163832]">
-                              {t(
-                                `Critical Backup Line · Reserve Floor: ${device.reserveSocPct}% SoC`,
-                                `Critical Backup Line · Reserve Floor: ${device.reserveSocPct}% SoC`
-                              )}
-                            </span>
-                            <span className="font-mono text-[10.5px] font-semibold text-[#0B2B26]">
-                              {t(`Safety Margin: +${headroomPct}% SoC`, `Safety Margin: +${headroomPct}% SoC`)}
-                            </span>
-                          </div>
-                        ) : (
-                          <div className="mt-2.5 rounded-xl bg-[#F2F8F4] border border-[#D4E6D9] px-3.5 py-2 flex flex-wrap items-center justify-between gap-3">
-                            <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#163832]">
-                              <span>
-                                {t('Auto-OFF <', 'Auto-OFF <')}{' '}
-                                <strong className="font-mono text-[#051F20]">{z.shedBelowSocPct}%</strong>
-                              </span>
-                              <span className="text-[#8EB69B]">·</span>
-                              <span className="font-mono text-[10.5px] text-[#235347]">
-                                {t('Auto-ON ≥', 'Auto-ON ≥')} {z.restoreAboveSocPct}%
-                              </span>
-                              <span
-                                className={`rounded px-1.5 py-0.5 font-mono text-[9.5px] font-semibold ${
-                                  isBelowCutoff
-                                    ? 'bg-[#FEF2F2] text-[#B91C1C]'
-                                    : 'bg-[#DAF1DE] text-[#051F20]'
-                                }`}
-                              >
-                                {isBelowCutoff ? t('BELOW CUTOFF', 'BELOW CUTOFF') : t('ARMED', 'ARMED')}
-                              </span>
-                            </div>
+                        <div className="flex items-center gap-3 shrink-0">
+                          <span className="hidden sm:inline-block rounded-lg bg-[#051F20]/80 border border-[#8EB69B]/20 px-2 py-1 font-mono text-[10.5px] font-semibold text-[#8EB69B]">
+                            ~{z.estimatedWatts.toFixed(1)}W
+                          </span>
 
-                            <div className="flex items-center gap-2">
-                              <span className="font-mono text-[9.5px] text-[#235347]/70">20%</span>
-                              <input
-                                type="range"
-                                min={20}
-                                max={80}
-                                step={5}
-                                value={z.shedBelowSocPct}
-                                onChange={(e) => updateZoneShed(z, Number(e.target.value))}
-                                className="sg-slider w-32 sm:w-36"
+                          {z.priorityTier > 1 ? (
+                            <button
+                              type="button"
+                              role="switch"
+                              aria-checked={z.currentState}
+                              disabled={busy !== null || !canOperate}
+                              onClick={() => toggleZoneManual(z)}
+                              className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-all cursor-pointer disabled:opacity-45 ${
+                                z.currentState
+                                  ? 'bg-[#DAF1DE] shadow-[0_0_14px_rgba(218,241,222,0.4)]'
+                                  : 'bg-[#051F20] border border-[#8EB69B]/35'
+                              }`}
+                            >
+                              <span
+                                className={`inline-block h-5 w-5 transform rounded-full transition-transform ${
+                                  z.currentState
+                                    ? 'translate-x-6 bg-[#051F20]'
+                                    : 'translate-x-1 bg-[#8EB69B]'
+                                }`}
                               />
-                              <span className="font-mono text-[9.5px] text-[#235347]/70">80%</span>
-                            </div>
-                          </div>
-                        )}
+                            </button>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 rounded-lg bg-[#DAF1DE] px-2.5 py-1.5 font-mono text-[10px] font-bold text-[#051F20] shrink-0">
+                              <ShieldCheck className="h-3.5 w-3.5" />
+                              PROTECTED
+                            </span>
+                          )}
+                        </div>
                       </div>
+
+                      {z.priorityTier === 1 ? (
+                        <div className="mt-2.5 rounded-xl bg-[#051F20]/65 border border-[#8EB69B]/15 px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                          <span className="text-[#8EB69B]">
+                            Critical Backup Line · Reserve Floor: <strong className="font-mono text-[#DAF1DE]">{device.reserveSocPct}% SoC</strong>
+                          </span>
+                          <span className="font-mono text-[10.5px] font-bold text-[#DAF1DE]">
+                            Safety Margin: +{headroomPct}% SoC
+                          </span>
+                        </div>
+                      ) : (
+                        <div className="mt-2.5 rounded-xl bg-[#051F20]/65 border border-[#8EB69B]/15 px-3.5 py-2 flex flex-wrap items-center justify-between gap-3">
+                          <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#8EB69B]">
+                            <span>
+                              Auto-OFF &lt; <strong className="font-mono text-[#DAF1DE]">{z.shedBelowSocPct}%</strong>
+                            </span>
+                            <span className="opacity-40">·</span>
+                            <span className="font-mono text-[10.5px]">Auto-ON ≥ {z.restoreAboveSocPct}%</span>
+                            <span
+                              className={`rounded px-1.5 py-0.5 font-mono text-[9.5px] font-bold ${
+                                isBelowCutoff
+                                  ? 'bg-red-500/20 text-red-200'
+                                  : 'bg-[#DAF1DE]/15 text-[#DAF1DE]'
+                              }`}
+                            >
+                              {isBelowCutoff ? 'BELOW CUTOFF' : 'ARMED'}
+                            </span>
+                          </div>
+
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono text-[9.5px] text-[#8EB69B]/70">20%</span>
+                            <input
+                              type="range"
+                              min={20}
+                              max={80}
+                              step={5}
+                              disabled={!canOperate}
+                              value={z.shedBelowSocPct}
+                              onChange={(e) => updateZoneShed(z, Number(e.target.value))}
+                              className="sg-slider w-32 sm:w-36"
+                            />
+                            <span className="font-mono text-[9.5px] text-[#8EB69B]/70">80%</span>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Priority Shedding Battery Map */}
+              {(() => {
+                const t2Cut = zones.find((z) => z.priorityTier === 2)?.shedBelowSocPct ?? 40;
+                const t3Cut = zones.find((z) => z.priorityTier === 3)?.shedBelowSocPct ?? 65;
+                const resFloor = Math.round(device.reserveSocPct);
+                return (
+                  <div className="rounded-2xl sg-glass px-4 py-3 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                      <span className="font-display text-[12.5px] font-bold text-[#DAF1DE]">
+                        {t('Auto-Tipid Battery Map', 'Priority Shedding Battery Map')}
+                      </span>
+                      <span className="font-mono text-[10.5px] font-bold text-[#051F20] rounded-md bg-[#DAF1DE] px-2 py-0.5">
+                        Now: {socPctClamped}% SoC
+                      </span>
+                    </div>
+
+                    <div className="relative h-3 w-full rounded-full overflow-hidden flex border border-[#8EB69B]/35 bg-[#051F20]">
+                      <div className="h-full bg-red-500/80" style={{ width: `${resFloor}%` }} />
+                      <div className="h-full bg-[#163832]" style={{ width: `${Math.max(0, t2Cut - resFloor)}%` }} />
+                      <div className="h-full bg-[#235347]" style={{ width: `${Math.max(0, t3Cut - t2Cut)}%` }} />
+                      <div className="h-full bg-[#8EB69B]" style={{ width: `${Math.max(0, 100 - t3Cut)}%` }} />
+                      <div
+                        className="absolute top-0 bottom-0 w-1.5 rounded-full bg-[#DAF1DE] shadow-[0_0_10px_#DAF1DE]"
+                        style={{ left: `calc(${socPctClamped}% - 3px)` }}
+                      />
+                    </div>
+
+                    <div className="mt-2 grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono text-[10px] text-[#8EB69B]">
+                      <span className="inline-flex items-center gap-1.5">
+                        <span className="h-2 w-2 rounded-full bg-red-500 shrink-0" />
+                        0–{resFloor}% Reserve
+                      </span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <span className="h-2 w-2 rounded-full bg-[#163832] border border-[#8EB69B]/50 shrink-0" />
+                        {resFloor}–{t2Cut}% P1 Only
+                      </span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <span className="h-2 w-2 rounded-full bg-[#235347] shrink-0" />
+                        {t2Cut}–{t3Cut}% P1+P2
+                      </span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <span className="h-2 w-2 rounded-full bg-[#8EB69B] shrink-0" />
+                        {t3Cut}–100% All ON
+                      </span>
+                    </div>
+                  </div>
+                );
+              })()}
+            </div>
+
+            {/* Right 4 Cols */}
+            <div className="lg:col-span-4 flex flex-col gap-2.5">
+              <div className="rounded-2xl sg-glass p-3.5">
+                <div className="flex items-center justify-between mb-2.5">
+                  <div className="flex items-center gap-1.5">
+                    <Sparkles className="h-3.5 w-3.5 text-[#DAF1DE]" />
+                    <h3 className="font-display text-[13px] font-bold text-[#DAF1DE]">1-Tap Smart Modes</h3>
+                  </div>
+                  <span className="font-mono text-[9.5px] text-[#8EB69B]">PRESETS</span>
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  {(
+                    [
+                      ['normal', t('Normal Day', 'Normal Day'), 'Porch 65% · Fan 40%'],
+                      ['typhoon', t('Bagyo / Tipid Mode', 'Typhoon Saver'), 'Porch 80% · Fan 55%'],
+                      ['comfort', t('Max Comfort', 'Max Comfort'), 'Porch 45% · Fan 25%'],
+                    ] as const
+                  ).map(([id, title, desc]) => {
+                    const isActive = activePreset === id;
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        disabled={busy !== null || !canOperate}
+                        onClick={() => applySmartPreset(id)}
+                        className={`rounded-xl border px-3 py-2 text-left transition-all cursor-pointer flex items-center justify-between gap-2 disabled:opacity-50 ${
+                          isActive
+                            ? 'bg-[#DAF1DE] border-[#DAF1DE] text-[#051F20]'
+                            : 'bg-[#051F20]/70 border-[#8EB69B]/20 text-[#DAF1DE] hover:border-[#8EB69B]/50'
+                        }`}
+                      >
+                        <div>
+                          <div className="font-display text-xs font-bold leading-tight">{title}</div>
+                          <div className={`font-mono text-[10px] mt-0.5 ${isActive ? 'text-[#163832]' : 'text-[#8EB69B]'}`}>
+                            {desc}
+                          </div>
+                        </div>
+                        {isActive && (
+                          <span className="rounded-md bg-[#051F20] px-1.5 py-0.5 font-mono text-[9px] font-bold text-[#DAF1DE]">
+                            ACTIVE
+                          </span>
+                        )}
+                      </button>
                     );
                   })}
                 </div>
+              </div>
 
-                {/* Live Priority Load-Shedding Battery Timeline (Visualizes Exact Auto-Cutoff Zones & Balances Column Height) */}
+              <div className="rounded-2xl sg-glass-accent p-3.5 space-y-2.5 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="font-display text-[13px] font-bold text-[#DAF1DE]">
+                    {t('Dagdag Tagal sa Brownout', 'Brownout Runtime Gain')}
+                  </span>
+                  <span className="rounded-md bg-[#DAF1DE] px-2 py-0.5 font-mono text-[10.5px] font-bold text-[#051F20]">
+                    +{analytics.runtimeBonusPct}%
+                  </span>
+                </div>
+
                 {(() => {
-                  const t2Cut = zones.find((z) => z.priorityTier === 2)?.shedBelowSocPct ?? 40;
-                  const t3Cut = zones.find((z) => z.priorityTier === 3)?.shedBelowSocPct ?? 65;
-                  const resFloor = Math.round(device.reserveSocPct);
-                  const socNow = Math.min(100, Math.max(0, Math.round(latest.batterySocPct)));
+                  const maxHrs = Math.max(analytics.protectedRuntimeHrs, analytics.unoptimizedRuntimeHrs, 1);
+                  const baseW = Math.max(12, Math.round((analytics.unoptimizedRuntimeHrs / maxHrs) * 100));
+                  const protW = Math.max(12, Math.round((analytics.protectedRuntimeHrs / maxHrs) * 100));
                   return (
-                    <div className={`${CARD} px-4 py-3 text-xs`}>
-                      <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-                        <span className="font-display text-[12.5px] font-bold text-[#051F20]">
-                          {t('Auto-Tipid Battery Map (Kailan Papatayin ang Bawat Zone)', 'Priority Shedding Battery Map')}
-                        </span>
-                        <span className="font-mono text-[10.5px] font-bold text-[#0B2B26] rounded-md bg-[#DAF1DE] px-2 py-0.5">
-                          {t('Now:', 'Now:')} {socNow}% SoC
-                        </span>
+                    <div className="space-y-2">
+                      <div>
+                        <div className="flex justify-between text-[10.5px] text-[#8EB69B] mb-1">
+                          <span>{t('Walang Auto-Tipid', 'Without Auto-Saver')}</span>
+                          <strong className="font-mono text-[#DAF1DE]">{analytics.unoptimizedRuntimeHrs} hrs</strong>
+                        </div>
+                        <div className="h-2 w-full rounded-full bg-[#051F20]/90 overflow-hidden">
+                          <div className="h-full rounded-full bg-[#8EB69B]/55 transition-all" style={{ width: `${baseW}%` }} />
+                        </div>
                       </div>
-
-                      <div className="relative h-3 w-full rounded-full overflow-hidden flex border border-[#8EB69B]/60">
-                        <div
-                          className="h-full bg-[#B91C1C]/80"
-                          style={{ width: `${resFloor}%` }}
-                          title={`0%-${resFloor}%: Reserve Floor`}
-                        />
-                        <div
-                          className="h-full bg-[#0B2B26]"
-                          style={{ width: `${Math.max(0, t2Cut - resFloor)}%` }}
-                          title={`${resFloor}%-${t2Cut}%: P1 Critical Only`}
-                        />
-                        <div
-                          className="h-full bg-[#235347]"
-                          style={{ width: `${Math.max(0, t3Cut - t2Cut)}%` }}
-                          title={`${t2Cut}%-${t3Cut}%: P1 + P2 Active (Porch OFF)`}
-                        />
-                        <div
-                          className="h-full bg-[#8EB69B]"
-                          style={{ width: `${Math.max(0, 100 - t3Cut)}%` }}
-                          title={`${t3Cut}%-100%: All 3 Zones Active`}
-                        />
-                        {/* Live Battery Position Marker */}
-                        <div
-                          className="absolute top-0 bottom-0 w-1 bg-white shadow-[0_0_0_1.5px_#051F20]"
-                          style={{ left: `calc(${socNow}% - 2px)` }}
-                        />
-                      </div>
-
-                      <div className="mt-2 grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono text-[10px] text-[#235347]">
-                        <span className="inline-flex items-center gap-1.5">
-                          <span className="h-2 w-2 rounded-full bg-[#B91C1C]/80 shrink-0" />
-                          0–{resFloor}% Reserve
-                        </span>
-                        <span className="inline-flex items-center gap-1.5">
-                          <span className="h-2 w-2 rounded-full bg-[#0B2B26] shrink-0" />
-                          {resFloor}–{t2Cut}% P1 Only
-                        </span>
-                        <span className="inline-flex items-center gap-1.5">
-                          <span className="h-2 w-2 rounded-full bg-[#235347] shrink-0" />
-                          {t2Cut}–{t3Cut}% P1+P2
-                        </span>
-                        <span className="inline-flex items-center gap-1.5">
-                          <span className="h-2 w-2 rounded-full bg-[#8EB69B] shrink-0" />
-                          {t3Cut}–100% All ON
-                        </span>
+                      <div>
+                        <div className="flex justify-between text-[10.5px] text-[#DAF1DE] mb-1">
+                          <span>{t('Gamit ang SinagGrid', 'With SinagGrid Priority')}</span>
+                          <strong className="font-mono text-[#DAF1DE]">{analytics.protectedRuntimeHrs} hrs</strong>
+                        </div>
+                        <div className="h-2 w-full rounded-full bg-[#051F20]/90 overflow-hidden">
+                          <div className="h-full rounded-full bg-[#DAF1DE] transition-all" style={{ width: `${protW}%` }} />
+                        </div>
                       </div>
                     </div>
                   );
                 })()}
               </div>
 
-              {/* Right 4 Cols: Tightly Stacked Modes, Runtime Visual & Calibration (Zero Empty Gaps) */}
-              <div className="lg:col-span-4 flex flex-col gap-2.5">
-                {/* 1-Tap Smart Modes */}
-                <div className={`${CARD} p-3.5`}>
-                  <div className="flex items-center justify-between mb-2.5">
-                    <div className="flex items-center gap-1.5">
-                      <Sparkles className="h-3.5 w-3.5 text-[#235347]" />
-                      <h3 className="font-display text-[13px] font-bold text-[#051F20]">
-                        {t('1-Tap Smart Modes', '1-Tap Smart Modes')}
-                      </h3>
-                    </div>
-                    <span className="font-mono text-[9.5px] text-[#235347]/80">PRESETS</span>
+              <form onSubmit={saveMicrogridSettings} className="rounded-2xl sg-glass p-3.5 text-xs">
+                <div className="flex items-center justify-between mb-2.5">
+                  <h3 className="font-display text-[13px] font-bold text-[#DAF1DE]">
+                    {t('Kuryente & Battery Setup', 'Utility & Battery Setup')}
+                  </h3>
+                  <span className="font-mono text-[9.5px] text-[#8EB69B]">CALIBRATE</span>
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  <div>
+                    <label className="block font-mono text-[10px] text-[#8EB69B] mb-1">₱ / kWh</label>
+                    <input
+                      type="number"
+                      step="0.10"
+                      min="0"
+                      required
+                      disabled={!canOperate}
+                      value={settingsForm.utilityRatePhp}
+                      onChange={(e) => setSettingsForm((s) => ({ ...s, utilityRatePhp: e.target.value }))}
+                      className="w-full rounded-xl border border-[#8EB69B]/25 bg-[#051F20]/80 focus:border-[#DAF1DE] focus:outline-none px-2.5 py-1.5 font-mono text-xs font-semibold text-[#DAF1DE]"
+                    />
                   </div>
-                  <div className="flex flex-col gap-1.5">
-                    {(
-                      [
-                        ['normal', t('Normal Day', 'Normal Day'), 'Porch 65% · Fan 40%'],
-                        ['typhoon', t('Bagyo / Tipid Mode', 'Typhoon Saver'), 'Porch 80% · Fan 55%'],
-                        ['comfort', t('Max Comfort', 'Max Comfort'), 'Porch 45% · Fan 25%'],
-                      ] as const
-                    ).map(([id, title, desc]) => {
-                      const isActive = activePreset === id;
-                      return (
-                        <button
-                          key={id}
-                          type="button"
-                          disabled={busy !== null}
-                          onClick={() => applySmartPreset(id)}
-                          className={`rounded-xl border px-3 py-2 text-left transition-colors cursor-pointer flex items-center justify-between gap-2 ${
-                            isActive
-                              ? 'bg-[#0B2B26] border-[#0B2B26] text-[#DAF1DE]'
-                              : 'bg-[#F2F8F4] border-[#DCE8E0] text-[#051F20] hover:bg-[#DAF1DE]/70'
+                  <div>
+                    <label className="block font-mono text-[10px] text-[#8EB69B] mb-1">Batt (Wh)</label>
+                    <input
+                      type="number"
+                      step="1"
+                      min="5"
+                      required
+                      disabled={!canOperate}
+                      value={settingsForm.batteryCapacityWh}
+                      onChange={(e) => setSettingsForm((s) => ({ ...s, batteryCapacityWh: e.target.value }))}
+                      className="w-full rounded-xl border border-[#8EB69B]/25 bg-[#051F20]/80 focus:border-[#DAF1DE] focus:outline-none px-2.5 py-1.5 font-mono text-xs font-semibold text-[#DAF1DE]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-mono text-[10px] text-[#8EB69B] mb-1">Reserve %</label>
+                    <input
+                      type="number"
+                      step="1"
+                      min="5"
+                      max="40"
+                      required
+                      disabled={!canOperate}
+                      value={settingsForm.reserveSocPct}
+                      onChange={(e) => setSettingsForm((s) => ({ ...s, reserveSocPct: e.target.value }))}
+                      className="w-full rounded-xl border border-[#8EB69B]/25 bg-[#051F20]/80 focus:border-[#DAF1DE] focus:outline-none px-2.5 py-1.5 font-mono text-xs font-semibold text-[#DAF1DE]"
+                    />
+                  </div>
+                </div>
+                <button
+                  type="submit"
+                  disabled={busy === 'settings' || !canOperate}
+                  className="mt-2.5 w-full rounded-xl bg-[#DAF1DE] hover:bg-white py-2 font-display text-xs font-bold text-[#051F20] cursor-pointer transition-colors disabled:opacity-45"
+                >
+                  {busy === 'settings' ? 'Saving...' : t('I-Save ang Settings', 'Save Settings')}
+                </button>
+              </form>
+            </div>
+          </div>
+        )}
+
+        {/* ===================== TAB 3: WEATHER GUARD ===================== */}
+        {tab === 'weather' && (
+          <WeatherGuardPanel
+            weather={weather}
+            data={data}
+            cityId={cityId}
+            simulateTyphoon={simulateTyphoon}
+            applying={busy === 'weather-policy'}
+            lang={lang}
+            onCityChange={handleCityChange}
+            onToggleTyphoonSim={handleToggleTyphoonSim}
+            onApplyPolicy={handleApplyWeatherPolicy}
+          />
+        )}
+
+        {/* ===================== TAB 4: INSIGHTS & ALERTS ===================== */}
+        {tab === 'telemetry' && (
+          <div className="flex-1 min-h-0 flex flex-col gap-3">
+            <section className="grid grid-cols-1 md:grid-cols-3 gap-3 shrink-0">
+              <div
+                className={`rounded-2xl px-4 py-3 ${
+                  statusVerdict.critical
+                    ? 'bg-red-950/60 border border-red-400/50 text-red-100'
+                    : 'sg-glass-accent text-[#DAF1DE]'
+                }`}
+              >
+                <p className={`text-[10px] font-mono uppercase ${statusVerdict.critical ? 'text-red-300' : 'text-[#8EB69B]'}`}>
+                  {t('Lagay ng Bahay Ngayon', 'Current System Verdict')}
+                </p>
+                <p className="font-display text-sm font-bold mt-0.5">{statusVerdict.title}</p>
+                <p className={`text-[11px] mt-0.5 ${statusVerdict.critical ? 'text-red-200/85' : 'text-[#8EB69B]'}`}>
+                  {statusVerdict.sub}
+                </p>
+              </div>
+
+              <div className="rounded-2xl sg-glass px-4 py-3">
+                <p className="text-[10px] font-mono uppercase text-[#8EB69B]">
+                  {t('Peak Solar vs. Average Gamit', 'Peak Solar vs. Avg Usage')}
+                </p>
+                <p className="text-sm font-bold font-mono text-[#DAF1DE] mt-0.5">
+                  {peakSolar.toFixed(2)}W <span className="font-sans text-xs font-normal text-[#8EB69B]">peak</span> ·{' '}
+                  {avgLoad.toFixed(2)}W <span className="font-sans text-xs font-normal text-[#8EB69B]">avg</span>
+                </p>
+                <p className="text-[11px] text-[#8EB69B]/80 mt-0.5">
+                  {t(`Base sa huling ${history.length} readings ng ESP32`, `Calculated from latest ${history.length} ESP32 snapshots`)}
+                </p>
+              </div>
+
+              <div className="rounded-2xl sg-glass px-4 py-3">
+                <p className="text-[10px] font-mono uppercase text-[#8EB69B]">
+                  {t('Proteksyon Kapag Walang Wi-Fi', 'Offline Wi-Fi Safety (LittleFS)')}
+                </p>
+                <p className="text-sm font-bold font-mono text-[#DAF1DE] mt-0.5">
+                  {offlineSyncedCount} recovered readings
+                </p>
+                <p className="text-[11px] text-[#8EB69B]/80 mt-0.5">
+                  {t('Walang nawawalang data kahit mag-brownout ang Wi-Fi', 'Zero data loss even when home Wi-Fi drops')}
+                </p>
+              </div>
+            </section>
+
+            <section className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3.5">
+              <div className="lg:col-span-7 min-h-0">
+                <PowerChart history={history} lang={lang} />
+              </div>
+
+              <div className="lg:col-span-5 rounded-2xl sg-glass overflow-hidden flex flex-col min-h-0">
+                <div className="px-4 py-3 border-b border-[#8EB69B]/15 flex items-center justify-between gap-2 shrink-0">
+                  <div className="inline-flex rounded-xl bg-[#051F20]/80 border border-[#8EB69B]/20 p-0.5 text-[11px] font-medium">
+                    <button
+                      type="button"
+                      onClick={() => setRightPanel('alerts')}
+                      className={`rounded-lg px-2.5 py-1 cursor-pointer ${
+                        rightPanel === 'alerts' ? 'bg-[#DAF1DE] text-[#051F20] font-semibold' : 'text-[#8EB69B]'
+                      }`}
+                    >
+                      Alerts ({openAlerts.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setRightPanel('esp32')}
+                      className={`rounded-lg px-2.5 py-1 cursor-pointer ${
+                        rightPanel === 'esp32' ? 'bg-[#DAF1DE] text-[#051F20] font-semibold' : 'text-[#8EB69B]'
+                      }`}
+                    >
+                      ESP32 Sync
+                    </button>
+                  </div>
+
+                  {rightPanel === 'alerts' && openAlerts.length > 0 && canOperate && (
+                    <button
+                      type="button"
+                      disabled={busy === 'resolve-all'}
+                      onClick={handleResolveAllAlerts}
+                      className="rounded-xl border border-[#8EB69B]/30 bg-[#051F20]/70 hover:bg-[#163832] px-2.5 py-1 text-[10.5px] font-medium text-[#DAF1DE] cursor-pointer"
+                    >
+                      Clear All
+                    </button>
+                  )}
+                </div>
+
+                {rightPanel === 'alerts' ? (
+                  <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-[#8EB69B]/10">
+                    {alerts.length === 0 ? (
+                      <div className="h-full flex flex-col items-center justify-center p-6 text-center gap-1.5">
+                        <ShieldCheck className="h-5 w-5 text-[#DAF1DE]" />
+                        <p className="text-xs font-medium text-[#DAF1DE]">
+                          {t('Lahat ay maayos — walang problema.', 'All systems healthy — no alerts.')}
+                        </p>
+                      </div>
+                    ) : (
+                      alerts.map((a) => (
+                        <div
+                          key={a.id}
+                          className={`px-4 py-3 text-xs flex items-start justify-between gap-3 ${
+                            a.resolved ? 'opacity-55' : ''
                           }`}
                         >
-                          <div>
-                            <div className="font-display text-xs font-bold leading-tight">{title}</div>
-                            <div className={`font-mono text-[10px] mt-0.5 ${isActive ? 'text-[#8EB69B]' : 'text-[#235347]'}`}>
-                              {desc}
+                          <div className="space-y-0.5 min-w-0">
+                            <div className="flex items-center gap-2">
+                              <span
+                                className={`h-2 w-2 rounded-full shrink-0 ${
+                                  a.resolved
+                                    ? 'bg-[#8EB69B]'
+                                    : a.severity === 'CRITICAL'
+                                    ? 'bg-red-400'
+                                    : 'bg-[#DAF1DE]'
+                                }`}
+                              />
+                              <span className="font-mono text-[10px] font-bold text-[#DAF1DE]">
+                                {humanAlertLabel(a.alert_type)}
+                              </span>
+                              <span className="font-mono text-[10px] text-[#8EB69B]/75">
+                                {formatTimestamp(a.created_at)}
+                              </span>
                             </div>
+                            <p className="leading-snug text-[11.5px] text-[#DAF1DE]/85 pl-4">{a.message}</p>
                           </div>
-                          {isActive && (
-                            <span className="rounded-md bg-[#235347] px-1.5 py-0.5 font-mono text-[9px] font-bold text-[#DAF1DE]">
-                              ACTIVE
+
+                          {!a.resolved && canOperate ? (
+                            <button
+                              type="button"
+                              onClick={() => handleResolveAlert(a.id)}
+                              className="shrink-0 rounded-lg border border-[#8EB69B]/25 hover:bg-[#163832] p-1 text-[#DAF1DE] cursor-pointer"
+                              title="Mark as Read"
+                            >
+                              <CheckCircle2 className="h-3.5 w-3.5" />
+                            </button>
+                          ) : (
+                            <span className="shrink-0 font-mono text-[9.5px] text-[#8EB69B]">
+                              {a.resolved ? 'OK' : ''}
                             </span>
                           )}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Brownout Runtime Bonus with Visual Comparison Bars */}
-                <div className="rounded-2xl bg-[#0B2B26] border border-[#163832] p-3.5 text-[#DAF1DE] space-y-2.5 text-xs">
-                  <div className="flex items-center justify-between">
-                    <span className="font-display text-[13px] font-bold">
-                      {t('Dagdag Tagal sa Brownout', 'Brownout Runtime Gain')}
-                    </span>
-                    <span className="rounded-md bg-[#235347] px-2 py-0.5 font-mono text-[10.5px] font-bold text-[#DAF1DE]">
-                      +{analytics.runtimeBonusPct}%
-                    </span>
-                  </div>
-
-                  {(() => {
-                    const maxHrs = Math.max(analytics.protectedRuntimeHrs, analytics.unoptimizedRuntimeHrs, 1);
-                    const baseW = Math.max(12, Math.round((analytics.unoptimizedRuntimeHrs / maxHrs) * 100));
-                    const protW = Math.max(12, Math.round((analytics.protectedRuntimeHrs / maxHrs) * 100));
-                    return (
-                      <div className="space-y-2">
-                        <div>
-                          <div className="flex justify-between text-[10.5px] text-[#8EB69B] mb-1">
-                            <span>{t('Walang Auto-Tipid', 'Without Auto-Saver')}</span>
-                            <strong className="font-mono text-[#DAF1DE]">{analytics.unoptimizedRuntimeHrs} hrs</strong>
-                          </div>
-                          <div className="h-2 w-full rounded-full bg-[#051F20] overflow-hidden">
-                            <div className="h-full rounded-full bg-[#8EB69B]/55 transition-all" style={{ width: `${baseW}%` }} />
-                          </div>
                         </div>
-
-                        <div>
-                          <div className="flex justify-between text-[10.5px] text-[#DAF1DE] mb-1">
-                            <span>{t('Gamit ang SinagGrid', 'With SinagGrid Priority')}</span>
-                            <strong className="font-mono text-[#DAF1DE]">{analytics.protectedRuntimeHrs} hrs</strong>
-                          </div>
-                          <div className="h-2 w-full rounded-full bg-[#051F20] overflow-hidden">
-                            <div className="h-full rounded-full bg-[#DAF1DE] transition-all" style={{ width: `${protW}%` }} />
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })()}
-                </div>
-
-                {/* Tightly Packed Utility & Battery Setup (No Stretched Gap!) */}
-                <form onSubmit={saveMicrogridSettings} className={`${CARD} p-3.5 text-xs`}>
-                  <div className="flex items-center justify-between mb-2.5">
-                    <h3 className="font-display text-[13px] font-bold text-[#051F20]">
-                      {t('Kuryente & Battery Setup', 'Utility & Battery Setup')}
-                    </h3>
-                    <span className="font-mono text-[9.5px] text-[#235347]/80">CALIBRATE</span>
-                  </div>
-                  <div className="grid grid-cols-3 gap-2">
-                    <div>
-                      <label className="block font-mono text-[10px] text-[#235347] mb-1">₱ / kWh</label>
-                      <input
-                        type="number"
-                        step="0.10"
-                        min="0"
-                        required
-                        value={settingsForm.utilityRatePhp}
-                        onChange={(e) => setSettingsForm((s) => ({ ...s, utilityRatePhp: e.target.value }))}
-                        className="w-full rounded-lg border border-[#8EB69B]/75 bg-[#F6FAF7] focus:bg-white focus:border-[#0B2B26] focus:outline-none px-2.5 py-1.5 font-mono text-xs font-semibold text-[#051F20]"
-                      />
-                    </div>
-                    <div>
-                      <label className="block font-mono text-[10px] text-[#235347] mb-1">Batt (Wh)</label>
-                      <input
-                        type="number"
-                        step="1"
-                        min="5"
-                        required
-                        value={settingsForm.batteryCapacityWh}
-                        onChange={(e) => setSettingsForm((s) => ({ ...s, batteryCapacityWh: e.target.value }))}
-                        className="w-full rounded-lg border border-[#8EB69B]/75 bg-[#F6FAF7] focus:bg-white focus:border-[#0B2B26] focus:outline-none px-2.5 py-1.5 font-mono text-xs font-semibold text-[#051F20]"
-                      />
-                    </div>
-                    <div>
-                      <label className="block font-mono text-[10px] text-[#235347] mb-1">Reserve %</label>
-                      <input
-                        type="number"
-                        step="1"
-                        min="5"
-                        max="40"
-                        required
-                        value={settingsForm.reserveSocPct}
-                        onChange={(e) => setSettingsForm((s) => ({ ...s, reserveSocPct: e.target.value }))}
-                        className="w-full rounded-lg border border-[#8EB69B]/75 bg-[#F6FAF7] focus:bg-white focus:border-[#0B2B26] focus:outline-none px-2.5 py-1.5 font-mono text-xs font-semibold text-[#051F20]"
-                      />
-                    </div>
-                  </div>
-                  <button
-                    type="submit"
-                    disabled={busy === 'settings'}
-                    className="mt-2.5 w-full rounded-xl bg-[#0B2B26] hover:bg-[#163832] py-2 font-display text-xs font-semibold text-[#DAF1DE] cursor-pointer transition-colors"
-                  >
-                    {busy === 'settings' ? 'Saving...' : t('I-Save ang Settings', 'Save Settings')}
-                  </button>
-                </form>
-              </div>
-            </div>
-          )}
-
-          {/* ===================== TAB 3: WEATHER GUARD (LIVE PH TYPHOON INTELLIGENCE) ===================== */}
-          {tab === 'weather' && (
-            <WeatherGuardPanel
-              weather={weather}
-              data={data}
-              cityId={cityId}
-              simulateTyphoon={simulateTyphoon}
-              applying={busy === 'weather-policy'}
-              lang={lang}
-              onCityChange={handleCityChange}
-              onToggleTyphoonSim={handleToggleTyphoonSim}
-              onApplyPolicy={handleApplyWeatherPolicy}
-            />
-          )}
-
-          {/* ===================== TAB 5: ENTERPRISE FLEET, PDF REPORTS & SECURITY ===================== */}
-          {tab === 'enterprise' && (
-            <EnterpriseConsole
-              user={user}
-              fleet={fleet}
-              activeDeviceCode={selectedDeviceCode}
-              lang={lang}
-              onSelectSite={handleSelectSite}
-              onFleetChanged={loadFleet}
-              onToast={setToast}
-            />
-          )}
-
-          {/* ===================== TAB 4: INSIGHTS & ALERTS (PLAIN LANGUAGE + ZERO SCROLL!) ===================== */}
-          {tab === 'telemetry' && (
-            <div className="flex-1 min-h-0 flex flex-col gap-3">
-              {/* Plain-Language Energy Verdict Strip (3 Easy-to-Read Cards) */}
-              <section className="grid grid-cols-1 md:grid-cols-3 gap-3 shrink-0">
-                <div
-                  className={`rounded-2xl border px-4 py-3 ${
-                    statusVerdict.critical
-                      ? 'border-red-300 bg-[#FEF2F2] text-[#051F20]'
-                      : 'border-[#163832] bg-[#0B2B26] text-[#DAF1DE]'
-                  }`}
-                >
-                  <p className={`text-[10px] font-mono uppercase ${statusVerdict.critical ? 'text-[#B91C1C]' : 'text-[#8EB69B]'}`}>
-                    {t('Lagay ng Bahay Ngayon', 'Current System Verdict')}
-                  </p>
-                  <p className="text-sm font-bold mt-0.5">{statusVerdict.title}</p>
-                  <p className={`text-[11px] mt-0.5 ${statusVerdict.critical ? 'text-[#7F1D1D]' : 'text-[#8EB69B]'}`}>
-                    {statusVerdict.sub}
-                  </p>
-                </div>
-
-                <div className={`${CARD} px-4 py-3`}>
-                  <p className="text-[10px] font-mono uppercase text-[#235347]">
-                    {t('Peak Solar vs. Average Gamit', 'Peak Solar vs. Avg Usage')}
-                  </p>
-                  <p className="text-sm font-bold font-mono text-[#051F20] mt-0.5">
-                    {peakSolar.toFixed(2)}W <span className="font-sans text-xs font-normal text-[#235347]">peak</span> ·{' '}
-                    {avgLoad.toFixed(2)}W <span className="font-sans text-xs font-normal text-[#235347]">avg</span>
-                  </p>
-                  <p className="text-[11px] text-[#235347]/80 mt-0.5">
-                    {t(`Base sa huling ${history.length} readings ng ESP32`, `Calculated from latest ${history.length} ESP32 snapshots`)}
-                  </p>
-                </div>
-
-                <div className={`${CARD} px-4 py-3`}>
-                  <p className="text-[10px] font-mono uppercase text-[#235347]">
-                    {t('Proteksyon Kapag Walang Wi-Fi', 'Offline Wi-Fi Safety (LittleFS)')}
-                  </p>
-                  <p className="text-sm font-bold font-mono text-[#051F20] mt-0.5">
-                    {offlineSyncedCount} {t('recovered readings', 'recovered readings')}
-                  </p>
-                  <p className="text-[11px] text-[#235347]/80 mt-0.5">
-                    {t('Walang nawawalang data kahit mag-brownout ang Wi-Fi', 'Zero data loss even when home Wi-Fi drops')}
-                  </p>
-                </div>
-              </section>
-
-              {/* Fixed Split Cockpit: Chart (Left 7) + Unified Notifications / ESP32 Sync (Right 5) */}
-              <section className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3.5">
-                <div className="lg:col-span-7 min-h-0">
-                  <PowerChart history={history} lang={lang} />
-                </div>
-
-                <div className={`lg:col-span-5 ${CARD} overflow-hidden flex flex-col min-h-0`}>
-                  <div className="px-4 py-3 border-b border-[#D4E6D9] flex items-center justify-between gap-2 shrink-0">
-                    <div className="inline-flex rounded-lg bg-[#F4FAF5] border border-[#DCE8E0] p-0.5 text-[11px] font-medium">
-                      <button
-                        type="button"
-                        onClick={() => setRightPanel('alerts')}
-                        className={`rounded-md px-2.5 py-1 cursor-pointer ${
-                          rightPanel === 'alerts' ? 'bg-[#0B2B26] text-[#DAF1DE]' : 'text-[#235347]'
-                        }`}
-                      >
-                        {t('Alerts', 'Alerts')} ({openAlerts.length})
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setRightPanel('esp32')}
-                        className={`rounded-md px-2.5 py-1 cursor-pointer ${
-                          rightPanel === 'esp32' ? 'bg-[#0B2B26] text-[#DAF1DE]' : 'text-[#235347]'
-                        }`}
-                      >
-                        {t('ESP32 Sync', 'ESP32 Sync')}
-                      </button>
-                    </div>
-
-                    {rightPanel === 'alerts' && openAlerts.length > 0 && (
-                      <button
-                        type="button"
-                        disabled={busy === 'resolve-all'}
-                        onClick={handleResolveAllAlerts}
-                        className="rounded-lg border border-[#8EB69B]/75 bg-white hover:bg-[#F4FAF5] px-2.5 py-1 text-[10.5px] font-medium text-[#0B2B26] cursor-pointer"
-                      >
-                        {t('Clear All', 'Clear All')}
-                      </button>
+                      ))
                     )}
                   </div>
+                ) : (
+                  <div className="flex-1 min-h-0 overflow-y-auto p-4 space-y-3 text-xs">
+                    <div className="rounded-xl border border-[#8EB69B]/20 bg-[#051F20]/65 divide-y divide-[#8EB69B]/10 font-mono text-[11px]">
+                      <div className="px-3 py-2 flex justify-between">
+                        <span className="text-[#8EB69B]">DEVICE ID</span>
+                        <span className="font-semibold text-[#DAF1DE]">{device.deviceCode}</span>
+                      </div>
+                      <div className="px-3 py-2 flex justify-between">
+                        <span className="text-[#8EB69B]">SECURITY</span>
+                        <span className="text-[#DAF1DE]">SHA-256 Device Key</span>
+                      </div>
+                      <div className="px-3 py-2 flex justify-between">
+                        <span className="text-[#8EB69B]">STORAGE</span>
+                        <span className="text-[#DAF1DE]">Neon PostgreSQL 16</span>
+                      </div>
+                      <div className="px-3 py-2 flex justify-between">
+                        <span className="text-[#8EB69B]">OFFLINE LOG</span>
+                        <span className="text-[#DAF1DE]">ESP32 LittleFS Flash</span>
+                      </div>
+                    </div>
 
-                  {rightPanel === 'alerts' ? (
-                    <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-[#EAF2EC]">
-                      {alerts.length === 0 ? (
-                        <div className="h-full flex flex-col items-center justify-center p-6 text-center gap-1.5">
-                          <ShieldCheck className="h-5 w-5 text-[#235347]" />
-                          <p className="text-xs font-medium text-[#051F20]">
-                            {t('Lahat ay maayos — walang problema sa bahay.', 'All systems healthy — no alerts.')}
-                          </p>
-                        </div>
+                    <div className="space-y-1.5">
+                      <p className="font-mono text-[10px] uppercase text-[#8EB69B]">
+                        Recent Cloud → ESP32 Commands
+                      </p>
+                      {recentCommands.length === 0 ? (
+                        <p className="text-[11px] text-[#8EB69B]/75">No pending commands.</p>
                       ) : (
-                        alerts.map((a) => (
+                        recentCommands.slice(0, 6).map((cmd) => (
                           <div
-                            key={a.id}
-                            className={`px-4 py-3 text-xs flex items-start justify-between gap-3 ${
-                              a.resolved ? 'bg-[#F6FAF7]/70 text-[#235347]/65' : 'bg-white text-[#051F20]'
-                            }`}
+                            key={cmd.id}
+                            className="rounded-xl border border-[#8EB69B]/20 bg-[#051F20]/65 px-3 py-1.5 flex items-center justify-between font-mono text-[10px]"
                           >
-                            <div className="space-y-0.5 min-w-0">
-                              <div className="flex items-center gap-2">
-                                <span
-                                  className={`h-2 w-2 rounded-full shrink-0 ${
-                                    a.resolved
-                                      ? 'bg-[#8EB69B]'
-                                      : a.severity === 'CRITICAL'
-                                      ? 'bg-[#B91C1C]'
-                                      : 'bg-[#235347]'
-                                  }`}
-                                />
-                                <span className="font-mono text-[10px] font-bold text-[#0B2B26]">
-                                  {humanAlertLabel(a.alert_type)}
-                                </span>
-                                <span className="font-mono text-[10px] text-[#235347]/70">
-                                  {formatTimestamp(a.created_at)}
-                                </span>
-                              </div>
-                              <p className="leading-snug text-[11.5px] pl-4">{a.message}</p>
-                            </div>
-
-                            {!a.resolved ? (
-                              <button
-                                type="button"
-                                onClick={() => handleResolveAlert(a.id)}
-                                className="shrink-0 rounded-md border border-[#DCE8E0] hover:bg-[#DAF1DE]/60 p-1 text-[#235347] cursor-pointer"
-                                title="Mark as Read / Resolved"
-                              >
-                                <CheckCircle2 className="h-3.5 w-3.5" />
-                              </button>
-                            ) : (
-                              <span className="shrink-0 font-mono text-[9.5px] text-[#8EB69B]">OK</span>
-                            )}
+                            <span className="text-[#DAF1DE]">{cmd.command_type}</span>
+                            <span className="rounded bg-[#DAF1DE] px-1.5 py-0.5 text-[9px] font-bold text-[#051F20]">
+                              {cmd.status}
+                            </span>
                           </div>
                         ))
                       )}
                     </div>
-                  ) : (
-                    <div className="flex-1 min-h-0 overflow-y-auto p-4 space-y-3 text-xs">
-                      <div className="rounded-xl border border-[#DCE8E0] divide-y divide-[#EAF2EC] font-mono text-[11px]">
-                        <div className="px-3 py-2 flex justify-between">
-                          <span className="text-[#235347]">DEVICE ID</span>
-                          <span className="font-semibold text-[#051F20]">{device.deviceCode}</span>
-                        </div>
-                        <div className="px-3 py-2 flex justify-between">
-                          <span className="text-[#235347]">SECURITY</span>
-                          <span className="text-[#051F20]">SHA-256 Device Key</span>
-                        </div>
-                        <div className="px-3 py-2 flex justify-between">
-                          <span className="text-[#235347]">STORAGE</span>
-                          <span className="text-[#051F20]">Neon PostgreSQL 16</span>
-                        </div>
-                        <div className="px-3 py-2 flex justify-between">
-                          <span className="text-[#235347]">OFFLINE LOG</span>
-                          <span className="text-[#051F20]">ESP32 LittleFS Flash</span>
-                        </div>
-                      </div>
+                  </div>
+                )}
+              </div>
+            </section>
+          </div>
+        )}
 
-                      <div className="space-y-1.5">
-                        <p className="font-mono text-[10px] uppercase text-[#235347]">
-                          {t('Mga Command Papuntang ESP32', 'Recent Cloud → ESP32 Commands')}
-                        </p>
-                        {recentCommands.length === 0 ? (
-                          <p className="text-[11px] text-[#235347]/80">
-                            {t('Wala pang remote command.', 'No remote commands yet.')}
-                          </p>
-                        ) : (
-                          recentCommands.slice(0, 6).map((cmd) => (
-                            <div
-                              key={cmd.id}
-                              className="rounded-lg border border-[#DCE8E0] bg-[#F6FAF7] px-3 py-1.5 flex items-center justify-between font-mono text-[10px]"
-                            >
-                              <span>{cmd.command_type}</span>
-                              <span className="rounded bg-[#DAF1DE] px-1.5 py-0.5 text-[9px] font-semibold text-[#051F20]">
-                                {cmd.status}
-                              </span>
-                            </div>
-                          ))
-                        )}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </section>
-            </div>
-          )}
-        </main>
-      </div>
+        {/* ===================== TAB 5: FLEET & SECURITY ===================== */}
+        {tab === 'enterprise' && (
+          <EnterpriseConsole
+            user={user}
+            fleet={fleet}
+            activeDeviceCode={selectedDeviceCode}
+            lang={lang}
+            onSelectSite={handleSelectSite}
+            onFleetChanged={loadFleet}
+            onToast={setToast}
+          />
+        )}
+      </main>
+
+      {/* ==================== FLOATING BOTTOM SPATIAL COMMAND DOCK (MACOS / RIVIAN STYLE) ==================== */}
+      <footer className="shrink-0 z-30 px-4 pb-3 pt-1 flex justify-center">
+        <nav className="sg-dock rounded-2xl p-1.5 inline-flex items-center gap-1 max-w-full overflow-x-auto">
+          {dockItems.map(([key, label, Icon]) => {
+            const active = tab === key;
+            return (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setTab(key)}
+                className={`relative inline-flex items-center gap-2 rounded-xl px-3.5 py-2 font-display text-xs transition-all duration-200 cursor-pointer whitespace-nowrap ${
+                  active
+                    ? 'bg-[#DAF1DE] text-[#051F20] font-bold shadow-[0_0_20px_rgba(218,241,222,0.3)] scale-[1.02]'
+                    : 'text-[#8EB69B] hover:text-[#DAF1DE] hover:bg-[#163832]/80 font-medium'
+                }`}
+              >
+                <Icon className="h-4 w-4 shrink-0" />
+                <span>{label}</span>
+                {key === 'weather' && weather?.assessment.riskLevel === 'STORM_ALERT' && (
+                  <span className="h-2 w-2 rounded-full bg-red-400 animate-pulse" />
+                )}
+                {key === 'telemetry' && openAlerts.length > 0 && (
+                  <span
+                    className={`rounded-md px-1.5 py-0.5 font-mono text-[9.5px] font-bold ${
+                      active ? 'bg-[#051F20] text-[#DAF1DE]' : 'bg-[#235347] text-[#DAF1DE]'
+                    }`}
+                  >
+                    {openAlerts.length}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+
+          <div className="hidden sm:block h-6 w-px bg-[#8EB69B]/20 mx-1" />
+
+          <button
+            type="button"
+            onClick={() => setShowHardwareModal(true)}
+            title="ESP32 Hardware Pinout & API"
+            className="hidden sm:inline-flex items-center gap-1.5 rounded-xl px-3 py-2 font-mono text-[10.5px] text-[#8EB69B] hover:text-[#DAF1DE] hover:bg-[#163832]/80 transition-colors cursor-pointer whitespace-nowrap"
+          >
+            <Cpu className="h-3.5 w-3.5" />
+            <span>ESP32</span>
+          </button>
+        </nav>
+      </footer>
 
       {/* Hardware Pinout & API Modal */}
       {showHardwareModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#051F20]/50 p-4">
-          <div className="w-full max-w-lg rounded-2xl border border-[#8EB69B] bg-white overflow-hidden">
-            <div className="px-5 py-3.5 bg-[#0B2B26] text-[#DAF1DE] flex items-center justify-between">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+          <div className="w-full max-w-lg rounded-2xl sg-glass overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-[#8EB69B]/20 flex items-center justify-between">
               <div>
-                <h2 className="text-sm font-semibold">ESP32 Hardware &amp; API Reference</h2>
+                <h2 className="font-display text-sm font-bold text-[#DAF1DE]">ESP32 Hardware &amp; API Reference</h2>
                 <p className="text-[11px] font-mono text-[#8EB69B]">
                   {device.deviceCode} · {device.firmwareVersion}
                 </p>
@@ -1533,22 +1440,22 @@ export function App() {
               <button
                 type="button"
                 onClick={() => setShowHardwareModal(false)}
-                className="rounded-lg p-1 text-[#8EB69B] hover:text-white cursor-pointer"
+                className="rounded-lg p-1 text-[#8EB69B] hover:text-[#DAF1DE] cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
             <div className="p-5 space-y-3 text-xs">
-              <div className="rounded-xl border border-[#DCE8E0] divide-y divide-[#EAF2EC]">
+              <div className="rounded-xl border border-[#8EB69B]/20 bg-[#051F20]/70 divide-y divide-[#8EB69B]/10">
                 {PINOUT_ROWS.map(([part, pins]) => (
                   <div key={part} className="px-3.5 py-2 flex flex-col sm:flex-row sm:justify-between gap-1">
-                    <span className="font-semibold text-[#051F20]">{part}</span>
-                    <span className="font-mono text-[11px] text-[#235347]">{pins}</span>
+                    <span className="font-semibold text-[#DAF1DE]">{part}</span>
+                    <span className="font-mono text-[11px] text-[#8EB69B]">{pins}</span>
                   </div>
                 ))}
               </div>
-              <div className="rounded-xl bg-[#F6FAF7] border border-[#DCE8E0] p-3 font-mono text-[11px] text-[#0B2B26] space-y-1">
+              <div className="rounded-xl bg-[#051F20] border border-[#8EB69B]/20 p-3 font-mono text-[11px] text-[#DAF1DE] space-y-1">
                 <div>POST /api/v1/iot/telemetry (X-Device-Key SHA-256)</div>
                 <div>POST /api/v1/iot/sync-batch (LittleFS Offline Sync)</div>
               </div>
