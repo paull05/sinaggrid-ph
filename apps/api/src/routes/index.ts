@@ -3,12 +3,22 @@ import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 import { env } from '../config/env.js';
 import { getDb } from '../db/client.js';
+import jwt from 'jsonwebtoken';
 import {
   clearSessionCookie,
+  loadAuthUserProfile,
   requireAuth,
   requireRole,
+  SESSION_COOKIE_NAME,
   setSessionCookie,
 } from '../middleware/auth.js';
+import {
+  buildPasskeyLoginOptions,
+  buildPasskeyRegisterOptions,
+  extractRpIdFromHost,
+  verifyPasskeyAuthentication,
+  verifyPasskeyRegistration,
+} from '../services/passkey.service.js';
 import {
   createTeamUser,
   createWorkspace,
@@ -135,6 +145,123 @@ v1Router.post('/auth/logout', async (req, res, next) => {
 
 v1Router.get('/auth/me', requireAuth, (req, res) => {
   res.json({ data: { user: req.user } });
+});
+
+// ==================== W3C WEBAUTHN PASSKEY / BIOMETRIC AUTH (ZERO API KEYS!) ====================
+function resolveRequestRpId(req: Request): string {
+  const originHeader = req.headers.origin;
+  if (typeof originHeader === 'string' && originHeader.startsWith('http')) {
+    try {
+      return new URL(originHeader).hostname.toLowerCase();
+    } catch {
+      // fall through
+    }
+  }
+  const fwdHost = req.headers['x-forwarded-host']?.toString();
+  return extractRpIdFromHost(fwdHost || req.get('host') || req.hostname);
+}
+
+const passkeyRegOptionsSchema = z.object({
+  fullName: z.string().min(2).max(120).optional(),
+  email: z.string().email().optional(),
+  workspaceName: z.string().min(2).max(120).optional(),
+  cityId: z.string().min(2).max(32).default('tacloban'),
+});
+
+v1Router.post('/auth/passkey/register-options', loginLimiter, async (req, res, next) => {
+  try {
+    const b = passkeyRegOptionsSchema.parse(req.body ?? {});
+    const rpId = resolveRequestRpId(req);
+
+    // Check if caller already has an active session cookie (linking Passkey to existing account)
+    let existingUser = undefined;
+    const cookieToken = req.cookies?.[SESSION_COOKIE_NAME] as string | undefined;
+    if (cookieToken && !b.email) {
+      try {
+        const decoded = jwt.verify(cookieToken, env.JWT_ACCESS_SECRET) as { sub?: string };
+        if (decoded.sub) existingUser = (await loadAuthUserProfile(decoded.sub)) ?? undefined;
+      } catch {
+        // ignore invalid cookie when registering fresh
+      }
+    }
+
+    const out = await buildPasskeyRegisterOptions({
+      rpId,
+      existingUser,
+      newAccount:
+        !existingUser && b.email && b.fullName && b.workspaceName
+          ? {
+              fullName: b.fullName,
+              email: b.email,
+              workspaceName: b.workspaceName,
+              cityId: b.cityId,
+            }
+          : undefined,
+    });
+    res.json({ data: out });
+  } catch (err) {
+    next(err);
+  }
+});
+
+const passkeyRegVerifySchema = z.object({
+  challengeToken: z.string().min(10),
+  credentialId: z.string().min(8).max(512),
+  clientDataJSON: z.string().min(16),
+  authenticatorData: z.string().min(32),
+  publicKeySpki: z.string().min(32),
+  algorithm: z.number().int().optional(),
+  deviceLabel: z.string().max(120).optional(),
+});
+
+v1Router.post('/auth/passkey/register-verify', loginLimiter, async (req, res, next) => {
+  try {
+    const b = passkeyRegVerifySchema.parse(req.body);
+    const { user, token, starterDevice, credentialId } = await verifyPasskeyRegistration(b);
+    setSessionCookie(res, token);
+    res.status(201).json({ data: { user, starterDevice, credentialId } });
+  } catch (err) {
+    next(err);
+  }
+});
+
+const passkeyLoginOptionsSchema = z.object({
+  email: z.string().email().optional(),
+  knownCredentialIds: z.array(z.string().max(512)).max(10).optional(),
+});
+
+v1Router.post('/auth/passkey/login-options', loginLimiter, async (req, res, next) => {
+  try {
+    const b = passkeyLoginOptionsSchema.parse(req.body ?? {});
+    const rpId = resolveRequestRpId(req);
+    const out = await buildPasskeyLoginOptions({
+      rpId,
+      email: b.email,
+      knownCredentialIds: b.knownCredentialIds,
+    });
+    res.json({ data: out });
+  } catch (err) {
+    next(err);
+  }
+});
+
+const passkeyLoginVerifySchema = z.object({
+  challengeToken: z.string().min(10),
+  credentialId: z.string().min(8).max(512),
+  clientDataJSON: z.string().min(16),
+  authenticatorData: z.string().min(32),
+  signature: z.string().min(16),
+});
+
+v1Router.post('/auth/passkey/login-verify', loginLimiter, async (req, res, next) => {
+  try {
+    const b = passkeyLoginVerifySchema.parse(req.body);
+    const { user, token } = await verifyPasskeyAuthentication(b);
+    setSessionCookie(res, token);
+    res.json({ data: { user } });
+  } catch (err) {
+    next(err);
+  }
 });
 
 // ==================== GOOGLE OAUTH 2.0 ("CONTINUE WITH GOOGLE") ====================

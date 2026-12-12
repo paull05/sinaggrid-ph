@@ -2,6 +2,7 @@
   "name": "sinaggrid-ph",
   "version": "1.0.0",
   "private": true,
+  "type": "module",
   "description": "SinagGrid PH — Autonomous Smart Solar Microgrid, Priority Brownout Load-Shedding & Energy Intelligence System (ESP32 + 2.4\" TFT HUD + Full-Stack Web Platform)",
   "workspaces": [
     "apps/api",

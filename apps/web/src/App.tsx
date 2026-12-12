@@ -12,6 +12,7 @@ import {
   Copy,
   Cpu,
   Download,
+  Fingerprint,
   Flame,
   FlaskConical,
   FolderKanban,
@@ -46,6 +47,13 @@ import {
   type WeatherIntelligenceReport,
   type WorkspacePlanTier,
 } from './lib/api';
+import {
+  buildOptimisticSnapshot,
+  clearInstantBootCache,
+  readInstantBootCache,
+  writeInstantBootCache,
+} from './lib/instantCache';
+import { isPasskeySupported, registerPasskeyCredential } from './lib/passkey';
 import { usePwaInstall } from './lib/pwa';
 
 type ActiveTab = 'overview' | 'controls' | 'weather' | 'telemetry' | 'enterprise';
@@ -62,10 +70,12 @@ const PINOUT_ROWS = [
 ];
 
 export function App() {
-  const [authChecked, setAuthChecked] = useState(false);
-  const [user, setUser] = useState<AuthUser | null>(null);
-  const [selectedDeviceCode, setSelectedDeviceCode] = useState('');
-  const [fleet, setFleet] = useState<FleetResponse | null>(null);
+  const [initialCache] = useState(() => readInstantBootCache());
+  const [user, setUser] = useState<AuthUser | null>(() => initialCache?.user ?? null);
+  const [selectedDeviceCode, setSelectedDeviceCode] = useState(
+    () => initialCache?.selectedDeviceCode ?? ''
+  );
+  const [fleet, setFleet] = useState<FleetResponse | null>(() => initialCache?.fleet ?? null);
 
   const [lang, setLang] = useState<'fil' | 'en'>('en');
   const [tab, setTab] = useState<ActiveTab>('overview');
@@ -86,8 +96,15 @@ export function App() {
 
   const pwa = usePwaInstall();
 
-  const [data, setData] = useState<DashboardSnapshot | null>(null);
-  const [weather, setWeather] = useState<WeatherIntelligenceReport | null>(null);
+  const [data, setData] = useState<DashboardSnapshot | null>(() =>
+    initialCache?.data ??
+    (initialCache?.user
+      ? buildOptimisticSnapshot(initialCache.user, initialCache.selectedDeviceCode)
+      : null)
+  );
+  const [weather, setWeather] = useState<WeatherIntelligenceReport | null>(
+    () => initialCache?.weather ?? null
+  );
   const [cityId, setCityId] = useState<string>(() => {
     try {
       return localStorage.getItem('sinaggrid_city_id') || 'tacloban';
@@ -113,6 +130,7 @@ export function App() {
 
   const handleApiError = (err: unknown) => {
     if (err instanceof ApiError && err.status === 401) {
+      clearInstantBootCache();
       setUser(null);
       setData(null);
       return;
@@ -122,17 +140,29 @@ export function App() {
 
   useEffect(() => {
     apiRequest<{ user: AuthUser }>('/auth/me')
-      .then((res) => setUser(res.user))
-      .catch(() => setUser(null))
-      .finally(() => setAuthChecked(true));
+      .then((res) => {
+        setUser(res.user);
+        writeInstantBootCache({ user: res.user });
+      })
+      .catch((err) => {
+        if (err instanceof ApiError && err.status === 401) {
+          clearInstantBootCache();
+          setUser(null);
+          setData(null);
+        }
+      });
   }, []);
 
   const loadFleet = async () => {
     try {
       const f = await apiRequest<FleetResponse>('/fleet');
       setFleet(f);
+      if (user) writeInstantBootCache({ user, fleet: f });
     } catch (err) {
-      if (err instanceof ApiError && err.status === 401) setUser(null);
+      if (err instanceof ApiError && err.status === 401) {
+        clearInstantBootCache();
+        setUser(null);
+      }
     }
   };
 
@@ -141,8 +171,12 @@ export function App() {
       const qs = deviceCode ? `?device=${encodeURIComponent(deviceCode)}` : '';
       const snap = await apiRequest<DashboardSnapshot>(`/dashboard${qs}`);
       setData(snap);
-      if (!deviceCode || deviceCode !== snap.device.deviceCode) {
-        setSelectedDeviceCode(snap.device.deviceCode);
+      const nextCode = snap.device.deviceCode;
+      if (!deviceCode || deviceCode !== nextCode) {
+        setSelectedDeviceCode(nextCode);
+      }
+      if (user) {
+        writeInstantBootCache({ user, selectedDeviceCode: nextCode, data: snap });
       }
       if (syncForm || !settingsLoaded) {
         setSettingsForm({
@@ -154,10 +188,10 @@ export function App() {
       }
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
+        clearInstantBootCache();
         setUser(null);
         setData(null);
       } else if (err instanceof ApiError && err.status === 403 && deviceCode) {
-        // Fallback cleanly to active workspace primary node if previous device belonged to another workspace
         setSelectedDeviceCode('');
       }
     }
@@ -169,6 +203,7 @@ export function App() {
         `/weather?city=${encodeURIComponent(city)}&simulateTyphoon=${sim ? 'true' : 'false'}`
       );
       setWeather(w);
+      if (user) writeInstantBootCache({ user, weather: w });
     } catch {
       // ignore transient weather errors
     }
@@ -261,16 +296,30 @@ export function App() {
   };
 
   const handleSignOut = async () => {
-    try {
-      await apiRequest('/auth/logout', { method: 'POST' });
-    } catch {
-      // ignore
-    }
+    clearInstantBootCache();
     setUser(null);
     setData(null);
     setFleet(null);
     setSelectedDeviceCode('');
     setTab('overview');
+    try {
+      await apiRequest('/auth/logout', { method: 'POST' });
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleLinkPasskey = async () => {
+    setWorkspaceMenuOpen(false);
+    setBusy('link-passkey');
+    try {
+      await registerPasskeyCredential();
+      setToast('Biometric Passkey linked to this device!');
+    } catch (err) {
+      setToast(err instanceof Error ? err.message : 'Passkey setup cancelled.');
+    } finally {
+      setBusy(null);
+    }
   };
 
   const handleCityChange = (nextCity: string) => {
@@ -522,21 +571,21 @@ export function App() {
     return map[alertType] ?? alertType.replace(/_/g, ' ');
   };
 
-  if (!authChecked) {
-    return (
-      <div className="min-h-screen sg-canvas flex items-center justify-center text-xs font-mono text-[#7C8883]">
-        VERIFYING SESSION...
-      </div>
-    );
-  }
-
   if (!user) {
     return (
       <LoginGate
         onAuthenticated={(authenticatedUser, starterDevice) => {
-          setSelectedDeviceCode(starterDevice?.deviceCode ?? '');
+          const nextCode = starterDevice?.deviceCode ?? '';
+          const optimistic = buildOptimisticSnapshot(authenticatedUser, nextCode || 'SG-HOUSE-01');
+          setSelectedDeviceCode(nextCode);
           setSettingsLoaded(false);
+          setData(optimistic);
           setUser(authenticatedUser);
+          writeInstantBootCache({
+            user: authenticatedUser,
+            selectedDeviceCode: nextCode,
+            data: optimistic,
+          });
           if (starterDevice) {
             setStarterDeviceReveal(starterDevice);
           }
@@ -545,15 +594,8 @@ export function App() {
     );
   }
 
-  if (!data) {
-    return (
-      <div className="min-h-screen sg-canvas flex items-center justify-center text-xs font-mono text-[#7C8883]">
-        LOADING TELEMETRY...
-      </div>
-    );
-  }
-
-  const { device, latest, analytics, zones, history, alerts, recentCommands } = data;
+  const activeData = data ?? buildOptimisticSnapshot(user, selectedDeviceCode || 'SG-HOUSE-01');
+  const { device, latest, analytics, zones, history, alerts, recentCommands } = activeData;
   const openAlerts = alerts.filter((a) => !a.resolved);
   const activeZonesCount = zones.filter((z) => z.currentState).length;
   const peakSolar = history.length > 0 ? Math.max(...history.map((p) => p.solarPowerW)) : latest.solarPowerW;
@@ -705,7 +747,7 @@ export function App() {
                       );
                     })}
                   </div>
-                  <div className="pt-1 mt-1 border-t border-white/[0.07]">
+                  <div className="pt-1 mt-1 border-t border-white/[0.07] space-y-0.5">
                     <button
                       type="button"
                       onClick={() => {
@@ -717,6 +759,16 @@ export function App() {
                       <Plus className="h-3.5 w-3.5" />
                       Create New Project Workspace
                     </button>
+                    {isPasskeySupported() && (
+                      <button
+                        type="button"
+                        onClick={handleLinkPasskey}
+                        className="w-full flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs text-[#C8D1CD] hover:text-white hover:bg-white/[0.05] transition-colors cursor-pointer"
+                      >
+                        <Fingerprint className="h-3.5 w-3.5 text-[#34D399]" />
+                        Link Biometric Passkey (PIN / Face)
+                      </button>
+                    )}
                   </div>
                 </div>
               </>
@@ -1021,7 +1073,7 @@ export function App() {
               {/* Top: Interactive Dotted-Matrix Philippine & Leyte Live Map */}
               <div className="flex-1 min-h-[380px] sm:min-h-[300px]">
                 <PhilippineGridMap
-                  data={data}
+                  data={activeData}
                   weather={weather}
                   cityId={cityId}
                   lang={lang}
@@ -1451,7 +1503,7 @@ export function App() {
         {tab === 'weather' && (
           <WeatherGuardPanel
             weather={weather}
-            data={data}
+            data={activeData}
             cityId={cityId}
             simulateTyphoon={simulateTyphoon}
             applying={busy === 'weather-policy'}

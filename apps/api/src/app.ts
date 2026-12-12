@@ -31,7 +31,12 @@ export function createApp() {
             'blob:',
             'https://lh3.googleusercontent.com',
           ],
-          connectSrc: ["'self'", 'https://api.open-meteo.com', 'https://*.onrender.com'],
+          connectSrc: [
+            "'self'",
+            'https://api.open-meteo.com',
+            'https://*.onrender.com',
+            'https://*.vercel.app',
+          ],
         },
       },
     })
@@ -45,6 +50,7 @@ export function createApp() {
           !origin ||
           origins.includes(origin) ||
           origin.endsWith('.onrender.com') ||
+          origin.endsWith('.vercel.app') ||
           env.NODE_ENV !== 'production'
         ) {
           cb(null, true);

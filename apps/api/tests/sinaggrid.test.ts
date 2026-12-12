@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
@@ -365,5 +366,113 @@ describe('SinagGrid PH — ESP32 Telemetry Auth, Priority Load-Shedding & Offlin
     expect(second.user.id).toBe(first.user.id);
     expect(second.user.activeWorkspaceId).toBe(first.user.activeWorkspaceId);
     expect(second.user.workspaces).toHaveLength(1);
+  });
+
+  it('verifies W3C WebAuthn Passkey ECDSA P-256 registration, biometric login, and rejects forged signatures', async () => {
+    const pkAgent = request.agent(app);
+
+    // 1. Request Passkey registration options for a brand-new passwordless user
+    const regOptRes = await pkAgent
+      .post('/api/v1/auth/passkey/register-options')
+      .set('Origin', 'http://localhost:5174')
+      .send({
+        fullName: 'Paul Passkey',
+        email: 'paul.passkey@leyte.ph',
+        workspaceName: 'Tacloban Biometric Solar',
+        cityId: 'tacloban',
+      });
+    expect(regOptRes.status).toBe(200);
+    const { challengeToken: regToken, options: regOpts } = regOptRes.body.data as {
+      challengeToken: string;
+      options: { challenge: string; rp: { id: string } };
+    };
+    expect(regOpts.rp.id).toBe('localhost');
+
+    // Generate a genuine hardware-equivalent ECDSA P-256 keypair
+    const { publicKey, privateKey } = crypto.generateKeyPairSync('ec', {
+      namedCurve: 'prime256v1',
+    });
+    const spkiDer = publicKey.export({ type: 'spki', format: 'der' }) as Buffer;
+    const credentialId = crypto.randomBytes(24).toString('base64url');
+
+    // Construct valid WebAuthn authenticatorData (32-byte rpIdHash + 1-byte UP|UV flags + 4-byte signCount)
+    const rpIdHash = crypto.createHash('sha256').update('localhost').digest();
+    const flags = Buffer.from([0x05]); // UP (0x01) + UV (0x04)
+    const signCount = Buffer.alloc(4);
+    signCount.writeUInt32BE(1, 0);
+    const authData = Buffer.concat([rpIdHash, flags, signCount]);
+
+    const regClientData = Buffer.from(
+      JSON.stringify({
+        type: 'webauthn.create',
+        challenge: regOpts.challenge,
+        origin: 'http://localhost:5174',
+      })
+    );
+
+    const regVerifyRes = await pkAgent.post('/api/v1/auth/passkey/register-verify').send({
+      challengeToken: regToken,
+      credentialId,
+      clientDataJSON: regClientData.toString('base64url'),
+      authenticatorData: authData.toString('base64url'),
+      publicKeySpki: spkiDer.toString('base64url'),
+      algorithm: -7,
+      deviceLabel: 'Windows Hello Test Authenticator',
+    });
+    expect(regVerifyRes.status).toBe(201);
+    expect(regVerifyRes.body.data.user.email).toBe('paul.passkey@leyte.ph');
+    expect(regVerifyRes.body.data.starterDevice.oneTimeApiKey.startsWith('sg_live_')).toBe(true);
+
+    // 2. Authenticate on a fresh session using cryptographic ECDSA P-256 signature
+    const loginAgent = request.agent(app);
+    const loginOptRes = await loginAgent
+      .post('/api/v1/auth/passkey/login-options')
+      .set('Origin', 'http://localhost:5174')
+      .send({ knownCredentialIds: [credentialId] });
+    expect(loginOptRes.status).toBe(200);
+    const { challengeToken: authToken, options: authOpts } = loginOptRes.body.data as {
+      challengeToken: string;
+      options: { challenge: string };
+    };
+
+    const getClientData = Buffer.from(
+      JSON.stringify({
+        type: 'webauthn.get',
+        challenge: authOpts.challenge,
+        origin: 'http://localhost:5174',
+      })
+    );
+    const signCount2 = Buffer.alloc(4);
+    signCount2.writeUInt32BE(2, 0);
+    const getAuthData = Buffer.concat([rpIdHash, flags, signCount2]);
+    const clientDataHash = crypto.createHash('sha256').update(getClientData).digest();
+    const signature = crypto.sign('sha256', Buffer.concat([getAuthData, clientDataHash]), privateKey);
+
+    // Forged signature MUST be rejected with 401
+    const forgedSig = Buffer.from(signature);
+    forgedSig[forgedSig.length - 1] ^= 0xff;
+    const forgedRes = await loginAgent.post('/api/v1/auth/passkey/login-verify').send({
+      challengeToken: authToken,
+      credentialId,
+      clientDataJSON: getClientData.toString('base64url'),
+      authenticatorData: getAuthData.toString('base64url'),
+      signature: forgedSig.toString('base64url'),
+    });
+    expect(forgedRes.status).toBe(401);
+
+    // Real cryptographic signature succeeds with 200 + active session cookie!
+    const okLoginRes = await loginAgent.post('/api/v1/auth/passkey/login-verify').send({
+      challengeToken: authToken,
+      credentialId,
+      clientDataJSON: getClientData.toString('base64url'),
+      authenticatorData: getAuthData.toString('base64url'),
+      signature: signature.toString('base64url'),
+    });
+    expect(okLoginRes.status).toBe(200);
+    expect(okLoginRes.body.data.user.email).toBe('paul.passkey@leyte.ph');
+
+    const meRes = await loginAgent.get('/api/v1/auth/me');
+    expect(meRes.status).toBe(200);
+    expect(meRes.body.data.user.email).toBe('paul.passkey@leyte.ph');
   });
 });

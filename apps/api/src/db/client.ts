@@ -41,7 +41,8 @@ class PgPoolAdapter implements DatabaseClient {
 
     this.pool = new Pool({
       connectionString,
-      max: 15,
+      max: env.NODE_ENV === 'production' ? 5 : 15,
+      idleTimeoutMillis: 20000,
       ...(needsSsl ? { ssl: { rejectUnauthorized: false } } : {}),
     });
   }
