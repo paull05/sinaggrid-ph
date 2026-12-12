@@ -1,402 +1,264 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import L from 'leaflet';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowUpRight,
   Cpu,
   Crosshair,
   Home,
-  Layers,
+  LocateFixed,
   Map as MapIcon,
   Minus,
   Plus,
   ShieldAlert,
   ShieldCheck,
 } from 'lucide-react';
-import type { DashboardSnapshot, FleetResponse, LoadZone, WeatherIntelligenceReport } from '../lib/api';
+import type { DashboardSnapshot, LoadZone, WeatherIntelligenceReport } from '../lib/api';
+import {
+  latLonToPhSvg,
+  PH_ARCHIPELAGO_PATHS,
+  PH_CITY_GEO,
+  PH_VIEWBOX_H,
+  PH_VIEWBOX_W,
+} from '../lib/phMapGeo';
 import { SolarHouseVisual } from './SolarHouseVisual';
 import { TftHudSimulator } from './TftHudSimulator';
 
 interface Props {
   data: DashboardSnapshot;
-  fleet: FleetResponse | null;
   weather: WeatherIntelligenceReport | null;
-  activeDeviceCode: string;
+  cityId: string;
   lang: 'fil' | 'en';
   canOperate?: boolean;
-  onSelectSite: (deviceCode: string) => void;
+  onCityChange: (nextCityId: string) => void;
   onOpenControls: () => void;
   onToggleZone?: (zone: LoadZone) => void;
 }
 
 type StageMode = 'map' | 'house' | 'tft';
-type MapStyle = 'satellite' | 'dark';
 
-// Real Philippine GPS coordinates (Latitude, Longitude)
-const CITY_GEO: Record<string, { lat: number; lon: number; label: string }> = {
-  tacloban: { lat: 11.2447, lon: 125.0038, label: 'Tacloban City, Leyte' },
-  ormoc: { lat: 11.005, lon: 124.6075, label: 'Ormoc City, Leyte' },
-  maasin: { lat: 10.1335, lon: 124.8447, label: 'Maasin, Southern Leyte' },
-  manila: { lat: 14.5547, lon: 121.0244, label: 'Makati, Metro Manila' },
-  bulacan: { lat: 14.8433, lon: 120.8114, label: 'Malolos, Bulacan' },
-  cavite: { lat: 14.3294, lon: 120.9367, label: 'Dasmariñas, Cavite' },
-  cebu: { lat: 10.3157, lon: 123.8854, label: 'Cebu City' },
-  davao: { lat: 7.1907, lon: 125.4553, label: 'Davao City' },
-  iloilo: { lat: 10.7202, lon: 122.5621, label: 'Iloilo City' },
-  baguio: { lat: 16.4023, lon: 120.596, label: 'Baguio City' },
-  cdo: { lat: 8.4542, lon: 124.6319, label: 'Cagayan de Oro' },
-};
+const CITY_OPTIONS = [
+  ['tacloban', 'Tacloban City, Leyte'],
+  ['ormoc', 'Ormoc City, Leyte'],
+  ['maasin', 'Maasin, Southern Leyte'],
+  ['cebu', 'Cebu City'],
+  ['iloilo', 'Iloilo City'],
+  ['cdo', 'Cagayan de Oro'],
+  ['davao', 'Davao City'],
+  ['manila', 'Metro Manila'],
+  ['bulacan', 'Malolos, Bulacan'],
+  ['cavite', 'Dasmariñas, Cavite'],
+  ['baguio', 'Baguio City'],
+] as const;
 
-const PH_CENTER: [number, number] = [12.35, 122.7];
-const PH_DEFAULT_ZOOM = 6;
+function findNearestPhCityId(lat: number, lon: number): string {
+  let bestId = 'tacloban';
+  let bestDist = Infinity;
+  for (const [id, c] of Object.entries(PH_CITY_GEO)) {
+    const d = Math.hypot(c.lat - lat, c.lon - lon);
+    if (d < bestDist) {
+      bestDist = d;
+      bestId = id;
+    }
+  }
+  return bestId;
+}
 
 export function PhilippineGridMap({
   data,
-  fleet,
   weather,
-  activeDeviceCode,
+  cityId,
   lang,
   canOperate = false,
-  onSelectSite,
+  onCityChange,
   onOpenControls,
   onToggleZone,
 }: Props) {
   const [stage, setStage] = useState<StageMode>('map');
-  const [mapStyle, setMapStyle] = useState<MapStyle>('satellite');
-
-  const mapContainerRef = useRef<HTMLDivElement | null>(null);
-  const mapRef = useRef<L.Map | null>(null);
-  const baseLayerRef = useRef<L.TileLayer | null>(null);
-  const labelLayerRef = useRef<L.TileLayer | null>(null);
-  const overlayGroupRef = useRef<L.LayerGroup | null>(null);
-  const lastSelectedRef = useRef<string | null>(null);
+  const [zoom, setZoom] = useState<number>(1);
+  const [gpsCoords, setGpsCoords] = useState<{ lat: number; lon: number } | null>(null);
+  const [locating, setLocating] = useState(false);
 
   const { device, latest, analytics } = data;
   const isCritical =
     latest.operatingMode === 'BROWNOUT_CRITICAL' || latest.operatingMode === 'THERMAL_PROTECT';
 
-  const plottedSites = useMemo(() => {
-    const list = fleet?.sites ?? [
-      {
-        id: device.id,
-        deviceCode: device.deviceCode,
-        houseName: device.houseName,
-        cityId: 'tacloban',
-        isOnline: device.isOnline,
-        latest: {
-          solarPowerW: latest.solarPowerW,
-          loadPowerW: latest.loadPowerW,
-          batterySocPct: latest.batterySocPct,
-          operatingMode: latest.operatingMode,
-        },
+  const detectCurrentLocation = (userTriggered = false) => {
+    if (typeof navigator === 'undefined' || !('geolocation' in navigator)) return;
+    if (userTriggered) setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const { latitude, longitude } = pos.coords;
+        // Verify coordinates fall inside the Philippines archipelago bounding box
+        if (latitude >= 4.4 && latitude <= 19.7 && longitude >= 116.6 && longitude <= 126.9) {
+          setGpsCoords({ lat: latitude, lon: longitude });
+          const nearest = findNearestPhCityId(latitude, longitude);
+          if (nearest !== cityId) onCityChange(nearest);
+        }
+        setLocating(false);
       },
-    ];
-    return list.map((s) => {
-      const cityKey = s.deviceCode === 'SG-HOUSE-01' ? 'tacloban' : s.cityId || 'manila';
-      const geo = CITY_GEO[cityKey] ?? CITY_GEO.tacloban;
-      return {
-        ...s,
-        lat: geo.lat,
-        lon: geo.lon,
-        cityLabel: geo.label,
-      };
-    });
-  }, [fleet, device, latest]);
+      () => {
+        setLocating(false);
+      },
+      { enableHighAccuracy: false, timeout: 6000, maximumAge: 300000 }
+    );
+  };
 
-  const activeNode =
-    plottedSites.find((s) => s.deviceCode === activeDeviceCode) ?? plottedSites[0];
-
-  // 1. Initialize real Leaflet map whenever stage === 'map'
+  // Automatically attempt browser geolocation once on mount so the user's real PH spot appears automatically!
   useEffect(() => {
-    if (stage !== 'map' || !mapContainerRef.current) return;
+    detectCurrentLocation(false);
+  }, []);
 
-    const map = L.map(mapContainerRef.current, {
-      center: PH_CENTER,
-      zoom: PH_DEFAULT_ZOOM,
-      minZoom: 5,
-      maxZoom: 16,
-      zoomControl: false,
-      attributionControl: true,
-    });
+  // When user manually switches PH location dropdown, clear raw GPS override so the pin moves cleanly to their chosen city
+  const handleManualCitySelect = (nextCity: string) => {
+    setGpsCoords(null);
+    onCityChange(nextCity);
+  };
 
-    const overlayGroup = L.layerGroup().addTo(map);
-    mapRef.current = map;
-    overlayGroupRef.current = overlayGroup;
-
-    // Ensure crisp layout after container paints
-    const resizeTimer = setTimeout(() => {
-      map.invalidateSize();
-    }, 120);
-
-    return () => {
-      clearTimeout(resizeTimer);
-      map.remove();
-      mapRef.current = null;
-      baseLayerRef.current = null;
-      labelLayerRef.current = null;
-      overlayGroupRef.current = null;
-    };
-  }, [stage]);
-
-  // 2. Swap Satellite vs Dark Vector tile layers cleanly
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map || stage !== 'map') return;
-
-    if (baseLayerRef.current) map.removeLayer(baseLayerRef.current);
-    if (labelLayerRef.current) map.removeLayer(labelLayerRef.current);
-
-    if (mapStyle === 'satellite') {
-      baseLayerRef.current = L.tileLayer(
-        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-        {
-          attribution: 'Esri Satellite · SinagGrid PH',
-          maxZoom: 17,
-        }
-      ).addTo(map);
-
-      labelLayerRef.current = L.tileLayer(
-        'https://{s}.basemaps.cartocdn.com/dark_only_labels/{z}/{x}/{y}{r}.png',
-        {
-          subdomains: 'abcd',
-          opacity: 0.8,
-          maxZoom: 18,
-        }
-      ).addTo(map);
-    } else {
-      baseLayerRef.current = L.tileLayer(
-        'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
-        {
-          subdomains: 'abcd',
-          attribution: 'CARTO Dark · SinagGrid PH',
-          maxZoom: 18,
-        }
-      ).addTo(map);
-      labelLayerRef.current = null;
-    }
-  }, [mapStyle, stage]);
-
-  // 3. Render live interactive site pins & dashed fleet link on the real map
-  useEffect(() => {
-    const map = mapRef.current;
-    const group = overlayGroupRef.current;
-    if (!map || !group || stage !== 'map') return;
-
-    group.clearLayers();
-
-    // Dashed telemetry polyline connecting fleet nodes across the Philippines
-    if (plottedSites.length > 1) {
-      const origin = plottedSites[0];
-      for (const s of plottedSites.slice(1)) {
-        L.polyline(
-          [
-            [origin.lat, origin.lon],
-            [s.lat, s.lon],
-          ],
-          {
-            color: '#F2F5F4',
-            weight: 1.5,
-            opacity: 0.65,
-            dashArray: '5 7',
-          }
-        ).addTo(group);
+  // High-density crisp dot matrix covering the full Philippine bounding box
+  const matrixDots = useMemo(() => {
+    const pts: Array<{ x: number; y: number; tone: number }> = [];
+    for (let y = 20; y <= 402; y += 6.5) {
+      for (let x = 185; x <= 462; x += 6.5) {
+        const hash = Math.abs(Math.sin(x * 12.9898 + y * 78.233) * 43758.5453) % 1;
+        pts.push({ x: Number(x.toFixed(1)), y: Number(y.toFixed(1)), tone: hash });
       }
     }
+    return pts;
+  }, []);
 
-    // Crisp custom site markers
-    for (const s of plottedSites) {
-      const isSelected = s.deviceCode === activeDeviceCode;
-      const nodeCrit = isSelected && isCritical;
-      const dotColor = nodeCrit ? '#EF4444' : isSelected ? '#34D399' : '#F59E0B';
-      const ringHtml = isSelected
-        ? `<span style="position:absolute;inset:-10px;border-radius:9999px;border:1px dashed ${dotColor};background:${nodeCrit ? 'rgba(239,68,68,0.16)' : 'rgba(52,211,153,0.16)'};"></span>`
-        : '';
+  const selectedCityGeo = PH_CITY_GEO[cityId] ?? PH_CITY_GEO.tacloban;
+  const activeLat = gpsCoords ? gpsCoords.lat : selectedCityGeo.lat;
+  const activeLon = gpsCoords ? gpsCoords.lon : selectedCityGeo.lon;
+  const pinPt = latLonToPhSvg(activeLat, activeLon);
 
-      const icon = L.divIcon({
-        className: 'sg-map-pin-wrapper',
-        iconSize: [24, 24],
-        iconAnchor: [12, 12],
-        html: `
-          <div style="position:relative;display:flex;align-items:center;cursor:pointer;">
-            <div style="position:relative;width:18px;height:18px;border-radius:9999px;background:#090C0B;border:2px solid ${dotColor};display:flex;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(0,0,0,0.6);">
-              ${ringHtml}
-              <span style="width:6px;height:6px;border-radius:9999px;background:${dotColor};"></span>
-            </div>
-            <div style="margin-left:8px;white-space:nowrap;padding:3px 8px;border-radius:8px;background:rgba(12,16,15,0.88);border:1px solid ${isSelected ? 'rgba(255,255,255,0.22)' : 'rgba(255,255,255,0.10)'};color:#F2F5F4;font-family:'JetBrains Mono',monospace;font-size:10px;line-height:1.25;backdrop-filter:blur(8px);">
-              <div style="font-weight:600;">${s.deviceCode}</div>
-              <div style="color:#8C9892;font-family:'Inter',sans-serif;font-size:9px;">${s.cityLabel}</div>
-            </div>
-          </div>
-        `,
-      });
-
-      const marker = L.marker([s.lat, s.lon], { icon }).addTo(group);
-      marker.on('click', () => {
-        onSelectSite(s.deviceCode);
-        map.flyTo([s.lat, s.lon], 9, { duration: 1.0 });
-      });
-    }
-
-    // Smooth flyTo only when user explicitly switches active site
-    if (lastSelectedRef.current && lastSelectedRef.current !== activeDeviceCode && activeNode) {
-      map.flyTo([activeNode.lat, activeNode.lon], 9, { duration: 1.1 });
-    }
-    lastSelectedRef.current = activeDeviceCode;
-  }, [plottedSites, activeDeviceCode, isCritical, stage, activeNode, onSelectSite]);
-
-  const handleZoomIn = () => mapRef.current?.zoomIn();
-  const handleZoomOut = () => mapRef.current?.zoomOut();
-  const handleResetPhilippines = () => {
-    mapRef.current?.flyTo(PH_CENTER, PH_DEFAULT_ZOOM, { duration: 0.9 });
-  };
-  const handleFocusActiveNode = () => {
-    if (!activeNode) return;
-    mapRef.current?.flyTo([activeNode.lat, activeNode.lon], 10, { duration: 1.0 });
-  };
-
-  // Right-edge dual circular gauges
   const socPct = Math.min(100, Math.max(0, Math.round(latest.batterySocPct)));
   const solarRatio = Math.min(1, latest.solarPowerW / Math.max(6, latest.solarPowerW * 1.25));
   const r = 21;
   const circ = 2 * Math.PI * r;
+  const pinColor = isCritical ? '#EF4444' : '#34D399';
+
+  // Compute smooth zoom transform centered cleanly on the user's active pin!
+  const zoomTransform =
+    zoom <= 1
+      ? undefined
+      : `translate(${(PH_VIEWBOX_W / 2 - pinPt.x * zoom).toFixed(1)} ${(PH_VIEWBOX_H / 2 - pinPt.y * zoom).toFixed(1)}) scale(${zoom})`;
 
   return (
-    <div className="relative h-full rounded-2xl bg-[#080C0B] border border-white/[0.08] overflow-hidden flex flex-col">
+    <div className="relative h-full rounded-2xl sg-map-atmosphere border border-white/[0.08] overflow-hidden flex flex-col">
       {stage === 'map' ? (
         <>
-          {/* Real Interactive Leaflet Map Canvas */}
-          <div
-            ref={mapContainerRef}
-            className={`absolute inset-0 z-0 ${
-              mapStyle === 'satellite' ? 'sg-leaflet-sat' : 'sg-leaflet-dark'
-            }`}
-          />
-
-          {/* Subtle Radial Edge Vignette so floating UI reads razor-sharp over real terrain */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 z-10"
-            style={{
-              background:
-                'radial-gradient(ellipse 85% 85% at 50% 50%, transparent 45%, rgba(9,12,11,0.58) 100%)',
-            }}
-          />
-
-          {/* Top-Left Editorial Title & Controls (Exact Pinterest Image #1 Traffic Management Style!) */}
+          {/* Top-Left Editorial Overlay */}
           <div className="absolute top-4 left-5 z-20 pointer-events-none">
-            <h2 className="font-display text-2xl sm:text-[26px] font-light tracking-[-0.03em] text-white leading-none drop-shadow">
-              {lang === 'fil' ? 'Microgrid Live Map' : 'Microgrid Live Map'}
+            <h2 className="font-display text-2xl sm:text-[26px] font-light tracking-[-0.03em] text-white/95 leading-none">
+              Microgrid Live Map
             </h2>
             <div className="mt-2.5 flex flex-wrap items-center gap-1.5 pointer-events-auto">
               <select
-                value={activeDeviceCode}
-                onChange={(e) => onSelectSite(e.target.value)}
-                aria-label="Map Site Selector"
+                value={cityId}
+                onChange={(e) => handleManualCitySelect(e.target.value)}
+                aria-label="Select Active Location"
                 className="rounded-lg sg-float px-2.5 py-1 font-mono text-[11px] text-white focus:outline-none cursor-pointer"
               >
-                {plottedSites.map((s) => (
-                  <option key={s.id} value={s.deviceCode} className="bg-[#111514] text-white">
-                    {s.deviceCode} · {s.cityLabel}
+                {CITY_OPTIONS.map(([id, label]) => (
+                  <option key={id} value={id} className="bg-[#111514] text-white">
+                    {label}
                   </option>
                 ))}
               </select>
 
               <button
                 type="button"
-                onClick={() => setMapStyle((m) => (m === 'satellite' ? 'dark' : 'satellite'))}
-                className="inline-flex items-center gap-1.5 rounded-lg sg-float hover:border-white/30 px-2.5 py-1 font-mono text-[10.5px] text-white/90 transition-colors cursor-pointer"
-                title="Switch Satellite Terrain vs Dark Vector Map"
+                onClick={() => detectCurrentLocation(true)}
+                className={`inline-flex items-center gap-1 rounded-lg sg-float hover:border-white/30 px-2.5 py-1 font-mono text-[10.5px] transition-colors cursor-pointer ${
+                  gpsCoords ? 'text-[#34D399]' : 'text-[#9AA8A2] hover:text-white'
+                }`}
+                title="Automatically locate your current GPS coordinates"
               >
-                <Layers className="h-3 w-3 text-[#34D399]" />
-                {mapStyle === 'satellite' ? 'Satellite' : 'Dark Vector'}
+                <LocateFixed className="h-3 w-3" />
+                {locating ? 'Locating...' : gpsCoords ? 'GPS Active' : 'Auto GPS'}
               </button>
 
               {weather && (
-                <button
-                  type="button"
-                  onClick={handleFocusActiveNode}
-                  className="hidden md:inline-flex items-center gap-1 rounded-lg sg-float hover:border-white/30 px-2.5 py-1 font-mono text-[10.5px] text-[#B8C4BF] cursor-pointer"
-                  title="Zoom to active site"
-                >
-                  {weather.city.name} · <strong className="text-white font-medium">{weather.current.tempC.toFixed(0)}°C</strong>
-                </button>
+                <span className="hidden md:inline-flex items-center rounded-lg sg-float px-2.5 py-1 font-mono text-[10.5px] text-[#9AA8A2]">
+                  {weather.current.tempC.toFixed(0)}°C · {weather.next12h.peakRainProbPct}% Rain
+                </span>
               )}
             </div>
           </div>
 
-          {/* Right-Edge Dual Thin Radial Gauges (Exact Pinterest Image #2 Signature!) */}
-          <div className="hidden sm:flex flex-col gap-4 absolute right-4 top-1/2 -translate-y-1/2 z-20 rounded-2xl sg-float px-3 py-3.5">
-            <div className="flex flex-col items-center">
-              <svg width="48" height="48" viewBox="0 0 52 52" className="-rotate-90">
-                <circle cx="26" cy="26" r={r} fill="none" stroke="rgba(255,255,255,0.10)" strokeWidth="2.6" />
+          {/* Right-Edge Dual Thin Radial Gauges */}
+          <div className="hidden sm:flex flex-col gap-4 absolute right-5 top-1/2 -translate-y-1/2 z-20">
+            <div className="flex flex-col items-end">
+              <svg width="50" height="50" viewBox="0 0 52 52" className="-rotate-90">
+                <circle cx="26" cy="26" r={r} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="2.5" />
                 <circle
                   cx="26"
                   cy="26"
                   r={r}
                   fill="none"
                   stroke={socPct <= 35 ? '#EF4444' : socPct < 65 ? '#F59E0B' : '#34D399'}
-                  strokeWidth="2.6"
+                  strokeWidth="2.5"
                   strokeLinecap="round"
                   strokeDasharray={circ}
                   strokeDashoffset={circ - (socPct / 100) * circ}
                   className="transition-all duration-500"
                 />
+                <line x1="26" y1="26" x2="38" y2="26" stroke="rgba(255,255,255,0.4)" strokeWidth="1" />
               </svg>
-              <div className="text-center mt-1">
-                <div className="text-[9.5px] text-[#8C9892]">Battery</div>
-                <div className="text-base font-light text-white leading-tight">
+              <div className="text-right mt-1">
+                <div className="text-[10px] text-[#7C8883]">Battery SoC</div>
+                <div className="text-lg font-light tracking-tight text-white leading-tight">
                   {socPct}
-                  <span className="text-[10px] text-[#8C9892]">%</span>
+                  <span className="text-xs text-[#7C8883] ml-0.5">%</span>
                 </div>
               </div>
             </div>
 
-            <div className="h-px w-full bg-white/[0.08]" />
-
-            <div className="flex flex-col items-center">
-              <svg width="48" height="48" viewBox="0 0 52 52" className="-rotate-90">
-                <circle cx="26" cy="26" r={r} fill="none" stroke="rgba(255,255,255,0.10)" strokeWidth="2.6" />
+            <div className="flex flex-col items-end">
+              <svg width="50" height="50" viewBox="0 0 52 52" className="-rotate-90">
+                <circle cx="26" cy="26" r={r} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="2.5" />
                 <circle
                   cx="26"
                   cy="26"
                   r={r}
                   fill="none"
                   stroke="#34D399"
-                  strokeWidth="2.6"
+                  strokeWidth="2.5"
                   strokeLinecap="round"
                   strokeDasharray={circ}
                   strokeDashoffset={circ - solarRatio * circ}
                   className="transition-all duration-500"
                 />
+                <line x1="26" y1="26" x2="36" y2="18" stroke="rgba(255,255,255,0.4)" strokeWidth="1" />
               </svg>
-              <div className="text-center mt-1">
-                <div className="text-[9.5px] text-[#8C9892]">Solar PV</div>
-                <div className="text-base font-light text-white leading-tight">
+              <div className="text-right mt-1">
+                <div className="text-[10px] text-[#7C8883]">Solar Input</div>
+                <div className="text-lg font-light tracking-tight text-white leading-tight">
                   {latest.solarPowerW.toFixed(1)}
-                  <span className="text-[10px] text-[#8C9892]">W</span>
+                  <span className="text-xs text-[#7C8883] ml-0.5">W</span>
                 </div>
               </div>
             </div>
           </div>
 
-          {/* Floating Node Callout Card (Exact Pinterest Image #1 "Passenger Load 87% ↗"!) */}
+          {/* Floating Active Node Telemetry Callout */}
           <button
             type="button"
             onClick={onOpenControls}
-            className="hidden md:block absolute left-5 bottom-16 z-20 w-44 rounded-xl sg-float p-3 text-left hover:border-white/25 transition-colors cursor-pointer group"
+            className="hidden md:block absolute left-5 bottom-16 z-20 w-46 rounded-xl sg-float p-3 text-left hover:border-white/25 transition-colors cursor-pointer group"
           >
             <div className="flex items-start justify-between">
               <div>
-                <div className="text-[11px] font-medium text-white">Battery Load</div>
-                <div className="text-[10px] text-[#9AA8A2] truncate max-w-[125px]">
-                  {activeNode?.cityLabel ?? 'Tacloban City, Leyte'}
+                <div className="text-[11px] font-medium text-white/95">Battery Load</div>
+                <div className="text-[10px] text-[#8C9892] truncate max-w-[132px]">
+                  {selectedCityGeo.label}
                 </div>
               </div>
-              <ArrowUpRight className="h-3.5 w-3.5 text-[#9AA8A2] group-hover:text-white transition-colors" />
+              <ArrowUpRight className="h-3.5 w-3.5 text-[#7C8883] group-hover:text-white transition-colors" />
             </div>
             <div className="mt-2 flex items-baseline justify-between">
               <span className="text-2xl font-light tracking-tight text-white">
                 {socPct}
-                <span className="text-sm text-[#8C9892]">%</span>
+                <span className="text-sm text-[#7C8883]">%</span>
               </span>
               <span className="font-mono text-[10px] text-[#34D399]">
                 {analytics.netPowerW >= 0 ? '+' : ''}
@@ -405,32 +267,175 @@ export function PhilippineGridMap({
             </div>
           </button>
 
-          {/* Bottom-Left Map Zoom Controls (+ | ◎ | - Exact Pinterest Image #1!) */}
+          {/* Bottom-Left Map Zoom Controls (+ | ◎ | -) */}
           <div className="absolute left-5 bottom-3.5 z-20 inline-flex items-center rounded-full sg-float p-0.5">
             <button
               type="button"
-              onClick={handleZoomIn}
-              title="Zoom In"
+              onClick={() => setZoom((z) => Math.min(2.4, Number((z + 0.45).toFixed(2))))}
+              title="Zoom In to Your Location"
               className="rounded-full p-1.5 text-white/80 hover:text-white hover:bg-white/[0.08] cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5" />
             </button>
             <button
               type="button"
-              onClick={handleResetPhilippines}
-              title="Fit Full Philippines"
+              onClick={() => setZoom(1)}
+              title="Reset Full Philippines View"
               className="rounded-full p-1.5 text-white/80 hover:text-white hover:bg-white/[0.08] cursor-pointer"
             >
               <Crosshair className="h-3.5 w-3.5" />
             </button>
             <button
               type="button"
-              onClick={handleZoomOut}
+              onClick={() => setZoom((z) => Math.max(1, Number((z - 0.45).toFixed(2))))}
               title="Zoom Out"
               className="rounded-full p-1.5 text-white/80 hover:text-white hover:bg-white/[0.08] cursor-pointer"
             >
               <Minus className="h-3.5 w-3.5" />
             </button>
+          </div>
+
+          {/* Accurate Natural Earth 50m Dotted-Matrix Philippines SVG (48 Real Islands, Single Auto-Located Pin!) */}
+          <div className="flex-1 min-h-0 flex items-center justify-center px-2 py-2">
+            <svg
+              viewBox={`0 0 ${PH_VIEWBOX_W} ${PH_VIEWBOX_H}`}
+              className="w-full h-full max-h-[420px] select-none"
+              preserveAspectRatio="xMidYMid meet"
+            >
+              <defs>
+                <clipPath id="realPhMask">
+                  {PH_ARCHIPELAGO_PATHS.map((d, i) => (
+                    <path key={i} d={d} />
+                  ))}
+                </clipPath>
+              </defs>
+
+              {/* Subtle Geographic Coordinate Grid */}
+              <g stroke="rgba(255,255,255,0.035)" strokeWidth="1">
+                {[75, 145, 215, 285, 355].map((y) => (
+                  <line key={y} x1="40" y1={y} x2="600" y2={y} />
+                ))}
+                {[160, 250, 340, 430, 520].map((x) => (
+                  <line key={x} x1={x} y1="16" x2={x} y2="404" />
+                ))}
+              </g>
+
+              <g
+                transform={zoomTransform}
+                style={{ transition: 'transform 420ms cubic-bezier(0.22, 1, 0.36, 1)' }}
+              >
+                {/* Authentic 48-Island Philippines Silhouette & Crisp Coastline */}
+                <g fill="rgba(22, 78, 62, 0.24)" stroke="rgba(52, 211, 153, 0.36)" strokeWidth={0.85 / zoom}>
+                  {PH_ARCHIPELAGO_PATHS.map((d, i) => (
+                    <path key={i} d={d} />
+                  ))}
+                </g>
+
+                {/* High-Density Dotted Emerald-Teal Terrain Matrix Clipped to Real Philippines */}
+                <g clipPath="url(#realPhMask)">
+                  {matrixDots.map((pt, idx) => (
+                    <circle
+                      key={idx}
+                      cx={pt.x}
+                      cy={pt.y}
+                      r={(pt.tone > 0.72 ? 1.85 : 1.3) / Math.sqrt(zoom)}
+                      fill={
+                        pt.tone > 0.89
+                          ? '#D97706'
+                          : pt.tone > 0.42
+                          ? '#34D399'
+                          : '#14B8A6'
+                      }
+                      opacity={pt.tone > 0.89 ? 0.72 : pt.tone > 0.42 ? 0.72 : 0.46}
+                    />
+                  ))}
+                </g>
+
+                {/* SINGLE ACTIVE LOCATION PIN (Strictly Your Current / Selected Location Only!) */}
+                <g
+                  onClick={() => setZoom((z) => (z < 1.8 ? 1.9 : 1))}
+                  className="cursor-pointer"
+                >
+                  {/* Crosshair Guide Lines to Exact Location */}
+                  <line
+                    x1={pinPt.x - 36 / zoom}
+                    y1={pinPt.y}
+                    x2={pinPt.x + 36 / zoom}
+                    y2={pinPt.y}
+                    stroke={pinColor}
+                    strokeOpacity="0.28"
+                    strokeWidth={0.9 / zoom}
+                    strokeDasharray="2 3"
+                  />
+                  <line
+                    x1={pinPt.x}
+                    y1={pinPt.y - 36 / zoom}
+                    x2={pinPt.x}
+                    y2={pinPt.y + 36 / zoom}
+                    stroke={pinColor}
+                    strokeOpacity="0.28"
+                    strokeWidth={0.9 / zoom}
+                    strokeDasharray="2 3"
+                  />
+
+                  {/* Outer Coverage Ring */}
+                  <circle
+                    cx={pinPt.x}
+                    cy={pinPt.y}
+                    r={22 / zoom}
+                    fill={isCritical ? 'rgba(239,68,68,0.14)' : 'rgba(52,211,153,0.14)'}
+                    stroke={pinColor}
+                    strokeOpacity="0.55"
+                    strokeWidth={1 / zoom}
+                    strokeDasharray="3 3"
+                  />
+
+                  {/* Precision Core Node */}
+                  <circle
+                    cx={pinPt.x}
+                    cy={pinPt.y}
+                    r={8.5 / zoom}
+                    fill="#090C0B"
+                    stroke={pinColor}
+                    strokeWidth={1.8 / zoom}
+                  />
+                  <circle cx={pinPt.x} cy={pinPt.y} r={3.5 / zoom} fill={pinColor} />
+
+                  {/* Crisp Floating Pin Label */}
+                  <g transform={`translate(${pinPt.x + 14 / zoom}, ${pinPt.y - 14 / zoom}) scale(${1 / zoom})`}>
+                    <rect
+                      x="0"
+                      y="0"
+                      width="148"
+                      height="32"
+                      rx="7"
+                      fill="rgba(11, 15, 14, 0.90)"
+                      stroke="rgba(255,255,255,0.16)"
+                      strokeWidth="1"
+                    />
+                    <text
+                      x="9"
+                      y="13"
+                      fontSize="9.5"
+                      fontWeight="600"
+                      fill="#FFFFFF"
+                      fontFamily="JetBrains Mono, monospace"
+                    >
+                      {device.deviceCode} · {gpsCoords ? 'GPS' : 'LIVE'}
+                    </text>
+                    <text
+                      x="9"
+                      y="25"
+                      fontSize="8.5"
+                      fill="#9AA8A2"
+                      fontFamily="Inter, sans-serif"
+                    >
+                      {selectedCityGeo.label}
+                    </text>
+                  </g>
+                </g>
+              </g>
+            </svg>
           </div>
         </>
       ) : stage === 'house' ? (

@@ -769,12 +769,11 @@ export function App() {
               <div className="flex-1 min-h-[300px]">
                 <PhilippineGridMap
                   data={data}
-                  fleet={fleet}
                   weather={weather}
-                  activeDeviceCode={selectedDeviceCode}
+                  cityId={cityId}
                   lang={lang}
                   canOperate={canOperate}
-                  onSelectSite={handleSelectSite}
+                  onCityChange={handleCityChange}
                   onOpenControls={() => setTab('controls')}
                   onToggleZone={toggleZoneManual}
                 />
