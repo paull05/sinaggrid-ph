@@ -96,6 +96,21 @@
   animation: dashFlow 1.2s linear infinite;
 }
 
+@keyframes fanSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-fan-spin {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: fanSpin 1.4s linear infinite;
+}
+
 /* Ultra-Clean Graphite Range Slider */
 input[type='range'].sg-slider {
   -webkit-appearance: none;

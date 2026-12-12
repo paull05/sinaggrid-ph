@@ -12,7 +12,7 @@ import {
   ShieldAlert,
   ShieldCheck,
 } from 'lucide-react';
-import type { DashboardSnapshot, FleetResponse, WeatherIntelligenceReport } from '../lib/api';
+import type { DashboardSnapshot, FleetResponse, LoadZone, WeatherIntelligenceReport } from '../lib/api';
 import { SolarHouseVisual } from './SolarHouseVisual';
 import { TftHudSimulator } from './TftHudSimulator';
 
@@ -22,8 +22,10 @@ interface Props {
   weather: WeatherIntelligenceReport | null;
   activeDeviceCode: string;
   lang: 'fil' | 'en';
+  canOperate?: boolean;
   onSelectSite: (deviceCode: string) => void;
   onOpenControls: () => void;
+  onToggleZone?: (zone: LoadZone) => void;
 }
 
 type StageMode = 'map' | 'house' | 'tft';
@@ -53,8 +55,10 @@ export function PhilippineGridMap({
   weather,
   activeDeviceCode,
   lang,
+  canOperate = false,
   onSelectSite,
   onOpenControls,
+  onToggleZone,
 }: Props) {
   const [stage, setStage] = useState<StageMode>('map');
   const [mapStyle, setMapStyle] = useState<MapStyle>('satellite');
@@ -430,8 +434,13 @@ export function PhilippineGridMap({
           </div>
         </>
       ) : stage === 'house' ? (
-        <div className="flex-1 min-h-0 p-2 pb-12">
-          <SolarHouseVisual data={data} lang={lang} />
+        <div className="flex-1 min-h-0 p-2 pb-14">
+          <SolarHouseVisual
+            data={data}
+            lang={lang}
+            canOperate={canOperate}
+            onToggleZone={onToggleZone}
+          />
         </div>
       ) : (
         <div className="flex-1 min-h-0 flex flex-col items-center justify-center p-4 pb-14">

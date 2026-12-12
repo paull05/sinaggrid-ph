@@ -773,8 +773,10 @@ export function App() {
                   weather={weather}
                   activeDeviceCode={selectedDeviceCode}
                   lang={lang}
+                  canOperate={canOperate}
                   onSelectSite={handleSelectSite}
                   onOpenControls={() => setTab('controls')}
+                  onToggleZone={toggleZoneManual}
                 />
               </div>
 
