@@ -44,6 +44,9 @@ const CARD =
   'rounded-2xl border border-[#8EB69B]/75 bg-white shadow-[0_1px_3px_rgba(5,31,32,0.06)]';
 
 const CITIES = [
+  ['tacloban', 'Tacloban City, Leyte (Region VIII)'],
+  ['ormoc', 'Ormoc City, Leyte (Region VIII)'],
+  ['maasin', 'Maasin City, Southern Leyte'],
   ['manila', 'Metro Manila (NCR)'],
   ['bulacan', 'Malolos, Bulacan'],
   ['cavite', 'Dasmariñas, Cavite'],
@@ -74,7 +77,7 @@ export function EnterpriseConsole({
   const [provisionForm, setProvisionForm] = useState({
     houseName: '',
     locationLabel: '',
-    cityId: 'manila',
+    cityId: 'tacloban',
     siteTier: 'COMMERCIAL' as 'RESIDENTIAL' | 'COMMERCIAL' | 'ENTERPRISE',
     batteryCapacityWh: '2560',
     utilityRatePhp: '12.80',
@@ -157,7 +160,7 @@ export function EnterpriseConsole({
       setProvisionForm({
         houseName: '',
         locationLabel: '',
-        cityId: 'manila',
+        cityId: 'tacloban',
         siteTier: 'COMMERCIAL',
         batteryCapacityWh: '2560',
         utilityRatePhp: '12.80',

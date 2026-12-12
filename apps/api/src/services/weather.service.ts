@@ -10,6 +10,9 @@ export interface PhilippineCity {
 }
 
 export const PHILIPPINE_CITIES: PhilippineCity[] = [
+  { id: 'tacloban', name: 'Tacloban City, Leyte', region: 'Eastern Visayas (Region VIII)', lat: 11.2447, lon: 125.0038 },
+  { id: 'ormoc', name: 'Ormoc City, Leyte', region: 'Eastern Visayas (Region VIII)', lat: 11.005, lon: 124.6075 },
+  { id: 'maasin', name: 'Maasin City, Southern Leyte', region: 'Eastern Visayas (Region VIII)', lat: 10.1335, lon: 124.8447 },
   { id: 'manila', name: 'Metro Manila', region: 'NCR', lat: 14.5995, lon: 120.9842 },
   { id: 'bulacan', name: 'Malolos, Bulacan', region: 'Central Luzon', lat: 14.8433, lon: 120.8114 },
   { id: 'cavite', name: 'Dasmariñas, Cavite', region: 'CALABARZON', lat: 14.3294, lon: 120.9367 },

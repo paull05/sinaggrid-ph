@@ -195,7 +195,7 @@ v1Router.get('/weather/cities', (_req, res) => {
 
 v1Router.get('/weather', requireAuth, async (req, res, next) => {
   try {
-    const city = typeof req.query.city === 'string' ? req.query.city : 'manila';
+    const city = typeof req.query.city === 'string' ? req.query.city : 'tacloban';
     const simulateTyphoon = req.query.simulateTyphoon === 'true';
     res.json({ data: await getPhilippineWeatherIntelligence(city, simulateTyphoon) });
   } catch (err) {
@@ -204,7 +204,7 @@ v1Router.get('/weather', requireAuth, async (req, res, next) => {
 });
 
 const applyWeatherSchema = z.object({
-  city: z.string().min(2).max(40).default('manila'),
+  city: z.string().min(2).max(40).default('tacloban'),
   simulateTyphoon: z.boolean().default(false),
 });
 

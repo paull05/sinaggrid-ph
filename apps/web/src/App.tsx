@@ -67,7 +67,7 @@ export function App() {
 
   const [data, setData] = useState<DashboardSnapshot | null>(null);
   const [weather, setWeather] = useState<WeatherIntelligenceReport | null>(null);
-  const [cityId, setCityId] = useState('manila');
+  const [cityId, setCityId] = useState('tacloban');
   const [simulateTyphoon, setSimulateTyphoon] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [activeSim, setActiveSim] = useState<SimulationScenario | null>('SUNNY_NOON');
@@ -970,6 +970,73 @@ export function App() {
                     );
                   })}
                 </div>
+
+                {/* Live Priority Load-Shedding Battery Timeline (Visualizes Exact Auto-Cutoff Zones & Balances Column Height) */}
+                {(() => {
+                  const t2Cut = zones.find((z) => z.priorityTier === 2)?.shedBelowSocPct ?? 40;
+                  const t3Cut = zones.find((z) => z.priorityTier === 3)?.shedBelowSocPct ?? 65;
+                  const resFloor = Math.round(device.reserveSocPct);
+                  const socNow = Math.min(100, Math.max(0, Math.round(latest.batterySocPct)));
+                  return (
+                    <div className={`${CARD} px-4 py-3 text-xs`}>
+                      <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                        <span className="font-display text-[12.5px] font-bold text-[#051F20]">
+                          {t('Auto-Tipid Battery Map (Kailan Papatayin ang Bawat Zone)', 'Priority Shedding Battery Map')}
+                        </span>
+                        <span className="font-mono text-[10.5px] font-bold text-[#0B2B26] rounded-md bg-[#DAF1DE] px-2 py-0.5">
+                          {t('Now:', 'Now:')} {socNow}% SoC
+                        </span>
+                      </div>
+
+                      <div className="relative h-3 w-full rounded-full overflow-hidden flex border border-[#8EB69B]/60">
+                        <div
+                          className="h-full bg-[#B91C1C]/80"
+                          style={{ width: `${resFloor}%` }}
+                          title={`0%-${resFloor}%: Reserve Floor`}
+                        />
+                        <div
+                          className="h-full bg-[#0B2B26]"
+                          style={{ width: `${Math.max(0, t2Cut - resFloor)}%` }}
+                          title={`${resFloor}%-${t2Cut}%: P1 Critical Only`}
+                        />
+                        <div
+                          className="h-full bg-[#235347]"
+                          style={{ width: `${Math.max(0, t3Cut - t2Cut)}%` }}
+                          title={`${t2Cut}%-${t3Cut}%: P1 + P2 Active (Porch OFF)`}
+                        />
+                        <div
+                          className="h-full bg-[#8EB69B]"
+                          style={{ width: `${Math.max(0, 100 - t3Cut)}%` }}
+                          title={`${t3Cut}%-100%: All 3 Zones Active`}
+                        />
+                        {/* Live Battery Position Marker */}
+                        <div
+                          className="absolute top-0 bottom-0 w-1 bg-white shadow-[0_0_0_1.5px_#051F20]"
+                          style={{ left: `calc(${socNow}% - 2px)` }}
+                        />
+                      </div>
+
+                      <div className="mt-2 grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono text-[10px] text-[#235347]">
+                        <span className="inline-flex items-center gap-1.5">
+                          <span className="h-2 w-2 rounded-full bg-[#B91C1C]/80 shrink-0" />
+                          0–{resFloor}% Reserve
+                        </span>
+                        <span className="inline-flex items-center gap-1.5">
+                          <span className="h-2 w-2 rounded-full bg-[#0B2B26] shrink-0" />
+                          {resFloor}–{t2Cut}% P1 Only
+                        </span>
+                        <span className="inline-flex items-center gap-1.5">
+                          <span className="h-2 w-2 rounded-full bg-[#235347] shrink-0" />
+                          {t2Cut}–{t3Cut}% P1+P2
+                        </span>
+                        <span className="inline-flex items-center gap-1.5">
+                          <span className="h-2 w-2 rounded-full bg-[#8EB69B] shrink-0" />
+                          {t3Cut}–100% All ON
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })()}
               </div>
 
               {/* Right 4 Cols: Tightly Stacked Modes, Runtime Visual & Calibration (Zero Empty Gaps) */}

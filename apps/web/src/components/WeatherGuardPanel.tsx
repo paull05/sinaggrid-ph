@@ -24,6 +24,9 @@ interface Props {
 }
 
 const CITIES = [
+  ['tacloban', 'Tacloban City, Leyte (Region VIII)'],
+  ['ormoc', 'Ormoc City, Leyte (Region VIII)'],
+  ['maasin', 'Maasin City, Southern Leyte'],
   ['manila', 'Metro Manila (NCR)'],
   ['bulacan', 'Malolos, Bulacan'],
   ['cavite', 'Dasmariñas, Cavite'],
@@ -319,36 +322,51 @@ export function WeatherGuardPanel({
             </p>
           </div>
 
-          {/* Proactive Before -> After Threshold Plan */}
-          <div className={`${CARD} p-4 flex flex-col gap-3 text-xs shrink-0`}>
-            <div className="flex items-center justify-between">
-              <h3 className="text-xs font-bold text-[#051F20]">
-                {t('Awtomatikong Plano ng SinagGrid', 'Proactive Microgrid Adjustment')}
-              </h3>
-              {alreadySynced && (
-                <span className="rounded bg-[#DAF1DE] px-2 py-0.5 font-mono text-[9.5px] font-bold text-[#051F20]">
-                  ACTIVE ON ESP32
+          {/* Proactive Before -> After Threshold Plan (Zero-Gap Dense Layout) */}
+          <div className={`${CARD} p-4 flex-1 min-h-0 flex flex-col gap-3 text-xs`}>
+            <div className="flex items-center justify-between shrink-0">
+              <div>
+                <h3 className="font-display text-[13px] font-bold text-[#051F20]">
+                  {t('Awtomatikong Plano ng SinagGrid', 'Proactive Microgrid Adjustment')}
+                </h3>
+                <p className="text-[10.5px] text-[#235347]">
+                  {t('Automated relay & reserve tuning para sa susunod na 12 oras', 'Automated relay & reserve tuning for the next 12 hours')}
+                </p>
+              </div>
+              {alreadySynced ? (
+                <span className="rounded-md bg-[#DAF1DE] px-2 py-0.5 font-mono text-[9.5px] font-bold text-[#051F20] shrink-0">
+                  SYNCED
+                </span>
+              ) : (
+                <span className="rounded-md bg-[#F2F8F4] border border-[#DCE8E0] px-2 py-0.5 font-mono text-[9.5px] font-semibold text-[#235347] shrink-0">
+                  READY TO APPLY
                 </span>
               )}
             </div>
 
-            <div className="divide-y divide-[#EAF2EC] rounded-xl border border-[#DCE8E0] bg-[#F6FAF7] font-mono text-[11px]">
-              <div className="px-3 py-2 flex items-center justify-between">
-                <span className="font-sans text-[#163832]">{t('Porch Light Auto-Off', 'Porch Auto-Off')}</span>
+            <div className="divide-y divide-[#DCE8E0] rounded-xl border border-[#DCE8E0] bg-[#F2F8F4] font-mono text-[11px] shrink-0">
+              <div className="px-3.5 py-2 flex items-center justify-between">
+                <span className="font-sans font-medium text-[#163832]">
+                  {t('Porch Light Auto-Off (Tier 3)', 'Porch Auto-Off (Tier 3)')}
+                </span>
                 <span>
                   <span className="text-[#8EB69B]">{currentT3}%</span> →{' '}
                   <strong className="text-[#051F20]">{assessment.recommendedTier3ShedPct}%</strong>
                 </span>
               </div>
-              <div className="px-3 py-2 flex items-center justify-between">
-                <span className="font-sans text-[#163832]">{t('Sala / Fan Auto-Off', 'Living/Fan Auto-Off')}</span>
+              <div className="px-3.5 py-2 flex items-center justify-between">
+                <span className="font-sans font-medium text-[#163832]">
+                  {t('Sala / Fan Auto-Off (Tier 2)', 'Living/Fan Auto-Off (Tier 2)')}
+                </span>
                 <span>
                   <span className="text-[#8EB69B]">{currentT2}%</span> →{' '}
                   <strong className="text-[#051F20]">{assessment.recommendedTier2ShedPct}%</strong>
                 </span>
               </div>
-              <div className="px-3 py-2 flex items-center justify-between">
-                <span className="font-sans text-[#163832]">{t('Emergency Reserve Floor', 'Emergency Reserve')}</span>
+              <div className="px-3.5 py-2 flex items-center justify-between">
+                <span className="font-sans font-medium text-[#163832]">
+                  {t('Emergency Reserve Floor', 'Emergency Reserve Floor')}
+                </span>
                 <span>
                   <span className="text-[#8EB69B]">{currentReserve}%</span> →{' '}
                   <strong className="text-[#051F20]">{assessment.recommendedReservePct}%</strong>
@@ -356,12 +374,61 @@ export function WeatherGuardPanel({
               </div>
             </div>
 
-            <p className="text-[11px] text-[#235347]/85 leading-snug">
-              {t(
-                'Kapag pinindot ang Apply, kusang ia-update ang PostgreSQL rules, magla-log ng alert, at isi-sync sa ESP32 bago pa mag-brownout!',
-                'Clicking Apply updates PostgreSQL rules, logs a weather alert, and queues a live sync command directly to your ESP32!'
-              )}
-            </p>
+            {/* Live Solar Window + Storm Battery Readiness (Eliminates Empty Space with Real Telemetry!) */}
+            {(() => {
+              const strongSunHours = next12h.hourly.filter((h) => h.solarRadiationWm2 >= 250).length;
+              const currentSoc = Math.round(data.latest.batterySocPct);
+              const targetSoc = isStorm ? 85 : 70;
+              const readinessPct = Math.min(100, Math.round((currentSoc / targetSoc) * 100));
+              const isReady = currentSoc >= targetSoc;
+              return (
+                <div className="grid grid-cols-2 gap-2.5 shrink-0">
+                  <div className="rounded-xl border border-[#DCE8E0] bg-[#F6FAF7] p-2.5">
+                    <span className="block font-mono text-[9.5px] uppercase text-[#235347]">
+                      {t('Solar Window (12h)', 'Solar Window (12h)')}
+                    </span>
+                    <div className="font-mono text-sm font-bold text-[#051F20] mt-0.5">
+                      {strongSunHours} {t('oras malakas', 'peak hrs')}
+                    </div>
+                    <span className="block font-mono text-[10px] text-[#235347]/85">
+                      Peak {next12h.peakSolarWm2} W/m²
+                    </span>
+                  </div>
+
+                  <div className="rounded-xl border border-[#DCE8E0] bg-[#F6FAF7] p-2.5">
+                    <div className="flex items-center justify-between font-mono text-[9.5px] uppercase text-[#235347]">
+                      <span>{t('Storm Readiness', 'Storm Readiness')}</span>
+                      <strong className={isReady ? 'text-[#0B2B26]' : 'text-[#B91C1C]'}>
+                        {currentSoc}%/{targetSoc}%
+                      </strong>
+                    </div>
+                    <div className="h-2 w-full rounded-full bg-[#DCE8E0] overflow-hidden mt-2">
+                      <div
+                        className={`h-full rounded-full transition-all ${
+                          isReady ? 'bg-[#0B2B26]' : 'bg-[#B91C1C]'
+                        }`}
+                        style={{ width: `${readinessPct}%` }}
+                      />
+                    </div>
+                    <span className="block font-mono text-[10px] text-[#235347]/85 mt-1">
+                      {isReady
+                        ? t('Handa sa brownout', 'Brownout ready')
+                        : t('Kailangan mag-ipon', 'Pre-charge needed')}
+                    </span>
+                  </div>
+                </div>
+              );
+            })()}
+
+            <div className="mt-auto rounded-xl bg-[#051F20] px-3 py-2 font-mono text-[10px] text-[#8EB69B] flex items-center justify-between gap-2">
+              <span className="truncate">
+                {t(
+                  'ESP32 Sync: PostgreSQL rules + Weather Alert + Command Queue',
+                  'ESP32 Sync: PostgreSQL rules + Weather Alert + Command Queue'
+                )}
+              </span>
+              <span className="text-[#DAF1DE] font-bold shrink-0">{data.device.deviceCode}</span>
+            </div>
           </div>
         </div>
       </section>
