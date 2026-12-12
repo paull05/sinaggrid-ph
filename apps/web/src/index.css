@@ -11,14 +11,74 @@
 
 @layer base {
   body {
-    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
     background-color: #EDF5EF;
     color: #051F20;
     -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    letter-spacing: -0.008em;
   }
+
+  h1, h2, h3, .font-display {
+    font-family: 'Space Grotesk', 'Plus Jakarta Sans', system-ui, sans-serif;
+    letter-spacing: -0.025em;
+  }
+
   code, pre, .font-mono {
     font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-variant-numeric: tabular-nums;
   }
+}
+
+/* Precision emerald range slider for Power Control */
+input[type='range'].sg-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 9999px;
+  background: #D4E6D9;
+  outline: none;
+}
+
+input[type='range'].sg-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: #0B2B26;
+  border: 2.5px solid #DAF1DE;
+  box-shadow: 0 0 0 1.5px #0B2B26;
+  cursor: pointer;
+  transition: transform 0.12s ease, background-color 0.12s ease;
+}
+
+input[type='range'].sg-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.12);
+  background: #235347;
+}
+
+input[type='range'].sg-slider::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: #0B2B26;
+  border: 2.5px solid #DAF1DE;
+  box-shadow: 0 0 0 1.5px #0B2B26;
+  cursor: pointer;
+}
+
+/* Subtle custom scrollbars for internal lists */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #8EB69B;
+  border-radius: 9999px;
 }
 
 @keyframes dashFlow {

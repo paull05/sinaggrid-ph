@@ -343,9 +343,9 @@ export function App() {
             <div className="flex h-7.5 w-7.5 items-center justify-center rounded-lg bg-[#163832] border border-[#235347] text-[#DAF1DE]">
               <Sun className="h-4 w-4" />
             </div>
-            <div className="leading-none">
-              <span className="text-[14px] font-bold tracking-[-0.02em] text-[#DAF1DE]">SinagGrid</span>
-              <span className="ml-1 rounded bg-[#235347] px-1.5 py-0.5 font-mono text-[9.5px] font-semibold text-[#DAF1DE]">
+            <div className="leading-none flex items-center">
+              <span className="font-display text-[15px] font-bold tracking-[-0.03em] text-[#DAF1DE]">SinagGrid</span>
+              <span className="ml-1.5 rounded bg-[#235347] px-1.5 py-0.5 font-mono text-[9.5px] font-semibold text-[#DAF1DE]">
                 PH
               </span>
             </div>
@@ -593,170 +593,302 @@ export function App() {
             </div>
           )}
 
-          {/* ===================== TAB 2: POWER CONTROL (HUMAN-FRIENDLY + PRO!) ===================== */}
+          {/* ===================== TAB 2: POWER CONTROL (ZERO-GAP PRECISION CONSOLE) ===================== */}
           {tab === 'controls' && (
-            <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3.5">
-              {/* Left 8 Cols: 3 Crystal-Clear Appliance Priority Cards */}
-              <div className={`lg:col-span-8 ${CARD} overflow-hidden flex flex-col min-h-0`}>
-                <div className="px-5 py-3 border-b border-[#D4E6D9] flex items-center justify-between shrink-0">
+            <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-start lg:overflow-y-auto pr-0.5">
+              {/* Left 8 Cols: Live Bus Strip + 3 Tight, Zero-Gap Appliance Priority Cards */}
+              <div className="lg:col-span-8 flex flex-col gap-2.5">
+                {/* Architectural Dark Emerald Bus Header */}
+                <div className="rounded-2xl bg-[#0B2B26] border border-[#163832] px-4 py-3 text-[#DAF1DE] flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <h2 className="text-sm font-semibold text-[#051F20]">
-                      {t('Smart Appliance Priority (Auto-Tipid Kapag Low-Batt)', 'Smart Appliance Priority (Auto-Saver on Low Battery)')}
+                    <h2 className="font-display text-[15px] font-bold tracking-tight text-[#DAF1DE]">
+                      {t('Smart Appliance Priority Control', 'Smart Appliance Priority Control')}
                     </h2>
-                    <p className="text-[11px] text-[#235347]/85">
+                    <p className="text-[11px] text-[#8EB69B] mt-0.5">
                       {t(
-                        'Piliin kung anong battery % kusang papatayin ang bawat zone — o i-switch nang manual kahit kailan.',
-                        'Choose at what battery % each zone turns off automatically — or toggle manually anytime.'
+                        'I-set kung anong battery % kusang papatayin ang bawat zone — o i-switch nang manual anytime.',
+                        'Set automatic low-battery cutoffs per zone — or manually toggle relays anytime.'
                       )}
                     </p>
                   </div>
+                  <div className="flex items-center gap-3 rounded-xl bg-[#051F20] border border-[#163832] px-3 py-1.5">
+                    <div>
+                      <div className="font-mono text-[9px] uppercase tracking-wider text-[#8EB69B]">
+                        {t('Active', 'Active')}
+                      </div>
+                      <div className="font-mono text-xs font-bold text-[#DAF1DE]">
+                        {zones.filter((z) => z.currentState).length}/{zones.length} ON
+                      </div>
+                    </div>
+                    <div className="h-6 w-px bg-[#163832]" />
+                    <div>
+                      <div className="font-mono text-[9px] uppercase tracking-wider text-[#8EB69B]">
+                        {t('Est. Load', 'Est. Load')}
+                      </div>
+                      <div className="font-mono text-xs font-bold text-[#DAF1DE]">
+                        {zones
+                          .filter((z) => z.currentState)
+                          .reduce((sum, z) => sum + z.estimatedWatts, 0)
+                          .toFixed(1)}
+                        W
+                      </div>
+                    </div>
+                    <div className="h-6 w-px bg-[#163832]" />
+                    <div>
+                      <div className="font-mono text-[9px] uppercase tracking-wider text-[#8EB69B]">
+                        {t('Battery', 'Battery')}
+                      </div>
+                      <div className="font-mono text-xs font-bold text-[#DAF1DE]">
+                        {Math.round(latest.batterySocPct)}%
+                      </div>
+                    </div>
+                  </div>
                 </div>
 
-                <div className="flex-1 min-h-0 divide-y divide-[#D4E6D9]/70 flex flex-col justify-between overflow-y-auto">
-                  {zones.map((z) => (
-                    <div key={z.id} className="px-5 py-3.5 flex-1 flex flex-col justify-center gap-2.5 text-xs">
-                      <div className="flex items-center justify-between gap-3">
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-[13px] font-bold text-[#051F20]">{humanZoneTitle(z)}</span>
-                            <span
-                              className={`rounded-md px-2 py-0.5 font-mono text-[10px] font-semibold ${
-                                z.currentState
-                                  ? 'bg-[#DAF1DE] text-[#051F20]'
-                                  : 'bg-[#FEF2F2] text-[#B91C1C]'
+                {/* 3 Crisp, Self-Contained Zone Cards (Zero Empty Internal Gaps) */}
+                <div className="flex flex-col gap-2.5">
+                  {zones.map((z) => {
+                    const isBelowCutoff = z.priorityTier > 1 && latest.batterySocPct < z.shedBelowSocPct;
+                    const headroomPct = Math.max(0, Math.round(latest.batterySocPct - device.reserveSocPct));
+                    return (
+                      <div key={z.id} className={`${CARD} px-4 py-3.5 transition-colors`}>
+                        <div className="flex items-center justify-between gap-3">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div
+                              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl font-mono text-xs font-bold ${
+                                z.priorityTier === 1
+                                  ? 'bg-[#0B2B26] text-[#DAF1DE]'
+                                  : z.currentState
+                                  ? 'bg-[#DAF1DE] text-[#051F20] border border-[#8EB69B]'
+                                  : 'bg-[#F2F8F4] text-[#235347] border border-[#DCE8E0]'
                               }`}
                             >
-                              {z.currentState ? 'ON' : z.shedByAutomation ? t('AUTO-OFF (TIPID)', 'AUTO-OFF (SAVED)') : 'OFF'}
+                              P{z.priorityTier}
+                            </div>
+
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="font-display text-[14px] font-bold text-[#051F20] leading-tight">
+                                  {humanZoneTitle(z).replace(/^Priority \d · /, '')}
+                                </span>
+                                <span
+                                  className={`rounded-md px-2 py-0.5 font-mono text-[10px] font-semibold ${
+                                    z.currentState
+                                      ? 'bg-[#DAF1DE] text-[#051F20]'
+                                      : 'bg-[#FEF2F2] text-[#B91C1C]'
+                                  }`}
+                                >
+                                  {z.currentState
+                                    ? 'ON'
+                                    : z.shedByAutomation
+                                    ? t('AUTO-OFF · TIPID', 'AUTO-OFF · SAVED')
+                                    : 'OFF'}
+                                </span>
+                                {z.manualOverride && (
+                                  <button
+                                    type="button"
+                                    onClick={() => restoreZoneAuto(z)}
+                                    className="inline-flex items-center gap-1 rounded-md border border-[#8EB69B] bg-[#F2F8F4] hover:bg-[#DAF1DE] px-2 py-0.5 font-mono text-[10px] font-medium text-[#051F20] cursor-pointer transition-colors"
+                                  >
+                                    <RefreshCw className="h-2.5 w-2.5" />
+                                    {t('Balik sa Auto', 'Reset Auto')}
+                                  </button>
+                                )}
+                              </div>
+                              <p className="text-[11px] text-[#235347] mt-0.5">{humanZoneDesc(z)}</p>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-3 shrink-0">
+                            <span className="hidden sm:inline-block rounded-lg bg-[#F2F8F4] border border-[#DCE8E0] px-2 py-1 font-mono text-[10.5px] font-semibold text-[#163832]">
+                              ~{z.estimatedWatts.toFixed(1)}W
                             </span>
-                            {z.manualOverride && (
+
+                            {z.priorityTier > 1 ? (
                               <button
                                 type="button"
-                                onClick={() => restoreZoneAuto(z)}
-                                className="inline-flex items-center gap-1 rounded-md border border-[#8EB69B] bg-[#F6FAF7] hover:bg-[#DAF1DE] px-2 py-0.5 font-mono text-[10px] text-[#051F20] cursor-pointer"
+                                role="switch"
+                                aria-checked={z.currentState}
+                                disabled={busy !== null}
+                                onClick={() => toggleZoneManual(z)}
+                                className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors cursor-pointer disabled:opacity-50 ${
+                                  z.currentState ? 'bg-[#0B2B26]' : 'bg-[#D4E6D9]'
+                                }`}
                               >
-                                <RefreshCw className="h-2.5 w-2.5" />
-                                {t('Balik sa Auto', 'Reset Auto')}
+                                <span
+                                  className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${
+                                    z.currentState ? 'translate-x-6' : 'translate-x-1'
+                                  }`}
+                                />
                               </button>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 rounded-lg bg-[#0B2B26] px-2.5 py-1.5 font-mono text-[10px] font-semibold text-[#DAF1DE] shrink-0">
+                                <ShieldCheck className="h-3.5 w-3.5" />
+                                PROTECTED
+                              </span>
                             )}
                           </div>
-                          <p className="text-[11px] text-[#235347] mt-0.5">{humanZoneDesc(z)}</p>
                         </div>
 
-                        {/* Clean Tesla/iOS-Style Toggle Switch for Relay Zones */}
-                        {z.priorityTier > 1 ? (
-                          <button
-                            type="button"
-                            role="switch"
-                            aria-checked={z.currentState}
-                            disabled={busy !== null}
-                            onClick={() => toggleZoneManual(z)}
-                            className={`relative inline-flex h-7 w-13 shrink-0 items-center rounded-full transition-colors cursor-pointer disabled:opacity-50 ${
-                              z.currentState ? 'bg-[#0B2B26]' : 'bg-[#D4E6D9]'
-                            }`}
-                          >
-                            <span
-                              className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${
-                                z.currentState ? 'translate-x-7' : 'translate-x-1'
-                              }`}
-                            />
-                          </button>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 rounded-lg bg-[#0B2B26] px-2.5 py-1 font-mono text-[10px] font-semibold text-[#DAF1DE] shrink-0">
-                            <ShieldCheck className="h-3.5 w-3.5" />
-                            PROTECTED
-                          </span>
-                        )}
-                      </div>
-
-                      {z.priorityTier > 1 && (
-                        <div className="rounded-xl bg-[#F6FAF7] border border-[#DCE8E0] px-3.5 py-2 flex flex-wrap items-center justify-between gap-3">
-                          <div className="text-[11px] text-[#163832]">
-                            {t('Auto-patay pag battery <', 'Auto-OFF when battery <')}{' '}
-                            <strong className="font-mono text-[#051F20]">{z.shedBelowSocPct}%</strong>
-                            <span className="text-[#235347]/75 ml-2 font-mono text-[10px]">
-                              ({t('Balik-ON sa', 'Auto-ON at')} {z.restoreAboveSocPct}%)
+                        {/* Flush Control / Headroom Strip Inside Card */}
+                        {z.priorityTier === 1 ? (
+                          <div className="mt-2.5 rounded-xl bg-[#F2F8F4] border border-[#D4E6D9] px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                            <span className="text-[#163832]">
+                              {t(
+                                `Critical Backup Line · Reserve Floor: ${device.reserveSocPct}% SoC`,
+                                `Critical Backup Line · Reserve Floor: ${device.reserveSocPct}% SoC`
+                              )}
+                            </span>
+                            <span className="font-mono text-[10.5px] font-semibold text-[#0B2B26]">
+                              {t(`Safety Margin: +${headroomPct}% SoC`, `Safety Margin: +${headroomPct}% SoC`)}
                             </span>
                           </div>
-                          <input
-                            type="range"
-                            min={20}
-                            max={80}
-                            step={5}
-                            value={z.shedBelowSocPct}
-                            onChange={(e) => updateZoneShed(z, Number(e.target.value))}
-                            className="w-36 accent-[#235347] cursor-pointer"
-                          />
-                        </div>
-                      )}
-                    </div>
-                  ))}
+                        ) : (
+                          <div className="mt-2.5 rounded-xl bg-[#F2F8F4] border border-[#D4E6D9] px-3.5 py-2 flex flex-wrap items-center justify-between gap-3">
+                            <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#163832]">
+                              <span>
+                                {t('Auto-OFF <', 'Auto-OFF <')}{' '}
+                                <strong className="font-mono text-[#051F20]">{z.shedBelowSocPct}%</strong>
+                              </span>
+                              <span className="text-[#8EB69B]">·</span>
+                              <span className="font-mono text-[10.5px] text-[#235347]">
+                                {t('Auto-ON ≥', 'Auto-ON ≥')} {z.restoreAboveSocPct}%
+                              </span>
+                              <span
+                                className={`rounded px-1.5 py-0.5 font-mono text-[9.5px] font-semibold ${
+                                  isBelowCutoff
+                                    ? 'bg-[#FEF2F2] text-[#B91C1C]'
+                                    : 'bg-[#DAF1DE] text-[#051F20]'
+                                }`}
+                              >
+                                {isBelowCutoff ? t('BELOW CUTOFF', 'BELOW CUTOFF') : t('ARMED', 'ARMED')}
+                              </span>
+                            </div>
+
+                            <div className="flex items-center gap-2">
+                              <span className="font-mono text-[9.5px] text-[#235347]/70">20%</span>
+                              <input
+                                type="range"
+                                min={20}
+                                max={80}
+                                step={5}
+                                value={z.shedBelowSocPct}
+                                onChange={(e) => updateZoneShed(z, Number(e.target.value))}
+                                className="sg-slider w-32 sm:w-36"
+                              />
+                              <span className="font-mono text-[9.5px] text-[#235347]/70">80%</span>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
 
-              {/* Right 4 Cols: 1-Tap Smart Presets + Runtime Bonus + Compact Calibration */}
-              <div className="lg:col-span-4 flex flex-col gap-3 min-h-0">
-                {/* 1-Tap Smart Modes (Zero Technical Guesswork!) */}
-                <div className={`${CARD} p-4 space-y-2.5 shrink-0`}>
-                  <div className="flex items-center gap-1.5">
-                    <Sparkles className="h-3.5 w-3.5 text-[#235347]" />
-                    <h3 className="text-xs font-bold text-[#051F20]">
-                      {t('1-Tap Smart Modes (Mabilisang Setup)', '1-Tap Smart Modes')}
-                    </h3>
+              {/* Right 4 Cols: Tightly Stacked Modes, Runtime Visual & Calibration (Zero Empty Gaps) */}
+              <div className="lg:col-span-4 flex flex-col gap-2.5">
+                {/* 1-Tap Smart Modes */}
+                <div className={`${CARD} p-3.5`}>
+                  <div className="flex items-center justify-between mb-2.5">
+                    <div className="flex items-center gap-1.5">
+                      <Sparkles className="h-3.5 w-3.5 text-[#235347]" />
+                      <h3 className="font-display text-[13px] font-bold text-[#051F20]">
+                        {t('1-Tap Smart Modes', '1-Tap Smart Modes')}
+                      </h3>
+                    </div>
+                    <span className="font-mono text-[9.5px] text-[#235347]/80">PRESETS</span>
                   </div>
-                  <div className="grid grid-cols-1 gap-1.5 text-left">
+                  <div className="flex flex-col gap-1.5">
                     {(
                       [
-                        ['normal', t('Normal Day', 'Normal Day'), t('Balanced · Porch 65%, Fan 40%', 'Balanced · Porch 65%, Fan 40%')],
-                        ['typhoon', t('Bagyo / Tipid Mode', 'Typhoon Saver'), t('Max Emergency · Porch 80%, Fan 55%', 'Max Emergency · Porch 80%, Fan 55%')],
-                        ['comfort', t('Max Comfort', 'Max Comfort'), t('Mas matagal bukas · Porch 45%, Fan 25%', 'Longer runtime · Porch 45%, Fan 25%')],
+                        ['normal', t('Normal Day', 'Normal Day'), 'Porch 65% · Fan 40%'],
+                        ['typhoon', t('Bagyo / Tipid Mode', 'Typhoon Saver'), 'Porch 80% · Fan 55%'],
+                        ['comfort', t('Max Comfort', 'Max Comfort'), 'Porch 45% · Fan 25%'],
                       ] as const
-                    ).map(([id, title, desc]) => (
-                      <button
-                        key={id}
-                        type="button"
-                        disabled={busy !== null}
-                        onClick={() => applySmartPreset(id)}
-                        className={`rounded-xl border px-3 py-2 text-left transition-colors cursor-pointer ${
-                          activePreset === id
-                            ? 'bg-[#0B2B26] border-[#0B2B26] text-[#DAF1DE]'
-                            : 'bg-[#F6FAF7] border-[#DCE8E0] text-[#051F20] hover:bg-[#DAF1DE]/60'
-                        }`}
-                      >
-                        <div className="text-xs font-semibold">{title}</div>
-                        <div className={`text-[10px] ${activePreset === id ? 'text-[#8EB69B]' : 'text-[#235347]'}`}>
-                          {desc}
-                        </div>
-                      </button>
-                    ))}
+                    ).map(([id, title, desc]) => {
+                      const isActive = activePreset === id;
+                      return (
+                        <button
+                          key={id}
+                          type="button"
+                          disabled={busy !== null}
+                          onClick={() => applySmartPreset(id)}
+                          className={`rounded-xl border px-3 py-2 text-left transition-colors cursor-pointer flex items-center justify-between gap-2 ${
+                            isActive
+                              ? 'bg-[#0B2B26] border-[#0B2B26] text-[#DAF1DE]'
+                              : 'bg-[#F2F8F4] border-[#DCE8E0] text-[#051F20] hover:bg-[#DAF1DE]/70'
+                          }`}
+                        >
+                          <div>
+                            <div className="font-display text-xs font-bold leading-tight">{title}</div>
+                            <div className={`font-mono text-[10px] mt-0.5 ${isActive ? 'text-[#8EB69B]' : 'text-[#235347]'}`}>
+                              {desc}
+                            </div>
+                          </div>
+                          {isActive && (
+                            <span className="rounded-md bg-[#235347] px-1.5 py-0.5 font-mono text-[9px] font-bold text-[#DAF1DE]">
+                              ACTIVE
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
 
-                {/* Brownout Runtime Bonus */}
-                <div className="rounded-2xl bg-[#0B2B26] border border-[#163832] px-4 py-3 text-[#DAF1DE] space-y-2 text-xs shrink-0">
+                {/* Brownout Runtime Bonus with Visual Comparison Bars */}
+                <div className="rounded-2xl bg-[#0B2B26] border border-[#163832] p-3.5 text-[#DAF1DE] space-y-2.5 text-xs">
                   <div className="flex items-center justify-between">
-                    <span className="font-semibold">{t('Dagdag Tagal sa Brownout', 'Brownout Runtime Gain')}</span>
-                    <span className="rounded bg-[#235347] px-2 py-0.5 font-mono text-[10px] font-bold">
+                    <span className="font-display text-[13px] font-bold">
+                      {t('Dagdag Tagal sa Brownout', 'Brownout Runtime Gain')}
+                    </span>
+                    <span className="rounded-md bg-[#235347] px-2 py-0.5 font-mono text-[10.5px] font-bold text-[#DAF1DE]">
                       +{analytics.runtimeBonusPct}%
                     </span>
                   </div>
-                  <div className="flex justify-between text-[11px] text-[#8EB69B]">
-                    <span>{t('Walang Auto-Tipid:', 'Without Auto-Saver:')}</span>
-                    <strong className="font-mono text-[#DAF1DE]">{analytics.unoptimizedRuntimeHrs} hrs</strong>
-                  </div>
-                  <div className="flex justify-between text-[11px]">
-                    <span>{t('Gamit ang SinagGrid:', 'With SinagGrid Priority:')}</span>
-                    <strong className="font-mono text-[#DAF1DE]">{analytics.protectedRuntimeHrs} hrs</strong>
-                  </div>
+
+                  {(() => {
+                    const maxHrs = Math.max(analytics.protectedRuntimeHrs, analytics.unoptimizedRuntimeHrs, 1);
+                    const baseW = Math.max(12, Math.round((analytics.unoptimizedRuntimeHrs / maxHrs) * 100));
+                    const protW = Math.max(12, Math.round((analytics.protectedRuntimeHrs / maxHrs) * 100));
+                    return (
+                      <div className="space-y-2">
+                        <div>
+                          <div className="flex justify-between text-[10.5px] text-[#8EB69B] mb-1">
+                            <span>{t('Walang Auto-Tipid', 'Without Auto-Saver')}</span>
+                            <strong className="font-mono text-[#DAF1DE]">{analytics.unoptimizedRuntimeHrs} hrs</strong>
+                          </div>
+                          <div className="h-2 w-full rounded-full bg-[#051F20] overflow-hidden">
+                            <div className="h-full rounded-full bg-[#8EB69B]/55 transition-all" style={{ width: `${baseW}%` }} />
+                          </div>
+                        </div>
+
+                        <div>
+                          <div className="flex justify-between text-[10.5px] text-[#DAF1DE] mb-1">
+                            <span>{t('Gamit ang SinagGrid', 'With SinagGrid Priority')}</span>
+                            <strong className="font-mono text-[#DAF1DE]">{analytics.protectedRuntimeHrs} hrs</strong>
+                          </div>
+                          <div className="h-2 w-full rounded-full bg-[#051F20] overflow-hidden">
+                            <div className="h-full rounded-full bg-[#DAF1DE] transition-all" style={{ width: `${protW}%` }} />
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </div>
 
-                {/* Compact House Bill & Battery Setup */}
-                <form onSubmit={saveMicrogridSettings} className={`${CARD} p-4 flex-1 flex flex-col justify-between gap-2.5 text-xs`}>
-                  <h3 className="text-xs font-bold text-[#051F20]">
-                    {t('Singil sa Kuryente & Battery Size', 'Utility Rate & Battery Setup')}
-                  </h3>
+                {/* Tightly Packed Utility & Battery Setup (No Stretched Gap!) */}
+                <form onSubmit={saveMicrogridSettings} className={`${CARD} p-3.5 text-xs`}>
+                  <div className="flex items-center justify-between mb-2.5">
+                    <h3 className="font-display text-[13px] font-bold text-[#051F20]">
+                      {t('Kuryente & Battery Setup', 'Utility & Battery Setup')}
+                    </h3>
+                    <span className="font-mono text-[9.5px] text-[#235347]/80">CALIBRATE</span>
+                  </div>
                   <div className="grid grid-cols-3 gap-2">
                     <div>
-                      <label className="block text-[10px] text-[#235347] mb-0.5">₱ / kWh</label>
+                      <label className="block font-mono text-[10px] text-[#235347] mb-1">₱ / kWh</label>
                       <input
                         type="number"
                         step="0.10"
@@ -764,11 +896,11 @@ export function App() {
                         required
                         value={settingsForm.utilityRatePhp}
                         onChange={(e) => setSettingsForm((s) => ({ ...s, utilityRatePhp: e.target.value }))}
-                        className="w-full rounded-lg border border-[#8EB69B]/70 px-2 py-1.5 font-mono text-xs text-[#051F20]"
+                        className="w-full rounded-lg border border-[#8EB69B]/75 bg-[#F6FAF7] focus:bg-white focus:border-[#0B2B26] focus:outline-none px-2.5 py-1.5 font-mono text-xs font-semibold text-[#051F20]"
                       />
                     </div>
                     <div>
-                      <label className="block text-[10px] text-[#235347] mb-0.5">Batt (Wh)</label>
+                      <label className="block font-mono text-[10px] text-[#235347] mb-1">Batt (Wh)</label>
                       <input
                         type="number"
                         step="1"
@@ -776,11 +908,11 @@ export function App() {
                         required
                         value={settingsForm.batteryCapacityWh}
                         onChange={(e) => setSettingsForm((s) => ({ ...s, batteryCapacityWh: e.target.value }))}
-                        className="w-full rounded-lg border border-[#8EB69B]/70 px-2 py-1.5 font-mono text-xs text-[#051F20]"
+                        className="w-full rounded-lg border border-[#8EB69B]/75 bg-[#F6FAF7] focus:bg-white focus:border-[#0B2B26] focus:outline-none px-2.5 py-1.5 font-mono text-xs font-semibold text-[#051F20]"
                       />
                     </div>
                     <div>
-                      <label className="block text-[10px] text-[#235347] mb-0.5">Reserve %</label>
+                      <label className="block font-mono text-[10px] text-[#235347] mb-1">Reserve %</label>
                       <input
                         type="number"
                         step="1"
@@ -789,14 +921,14 @@ export function App() {
                         required
                         value={settingsForm.reserveSocPct}
                         onChange={(e) => setSettingsForm((s) => ({ ...s, reserveSocPct: e.target.value }))}
-                        className="w-full rounded-lg border border-[#8EB69B]/70 px-2 py-1.5 font-mono text-xs text-[#051F20]"
+                        className="w-full rounded-lg border border-[#8EB69B]/75 bg-[#F6FAF7] focus:bg-white focus:border-[#0B2B26] focus:outline-none px-2.5 py-1.5 font-mono text-xs font-semibold text-[#051F20]"
                       />
                     </div>
                   </div>
                   <button
                     type="submit"
                     disabled={busy === 'settings'}
-                    className="w-full rounded-lg bg-[#0B2B26] hover:bg-[#163832] py-1.5 text-xs font-semibold text-[#DAF1DE] cursor-pointer"
+                    className="mt-2.5 w-full rounded-xl bg-[#0B2B26] hover:bg-[#163832] py-2 font-display text-xs font-semibold text-[#DAF1DE] cursor-pointer transition-colors"
                   >
                     {busy === 'settings' ? 'Saving...' : t('I-Save ang Settings', 'Save Settings')}
                   </button>

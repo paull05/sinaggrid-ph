@@ -320,7 +320,7 @@ export function WeatherGuardPanel({
           </div>
 
           {/* Proactive Before -> After Threshold Plan */}
-          <div className={`${CARD} p-4 flex-1 min-h-0 flex flex-col justify-between gap-2.5 text-xs`}>
+          <div className={`${CARD} p-4 flex flex-col gap-3 text-xs shrink-0`}>
             <div className="flex items-center justify-between">
               <h3 className="text-xs font-bold text-[#051F20]">
                 {t('Awtomatikong Plano ng SinagGrid', 'Proactive Microgrid Adjustment')}
