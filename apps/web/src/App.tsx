@@ -694,19 +694,45 @@ export function App() {
                   </button>
                 </div>
 
-                {/* Minimal Sparkline SVG matching Image 1 */}
+                {/* Animated Precision Sparkline matching Reference #1 + Live Telemetry Beacon */}
                 <div className="mt-2 flex-1 min-h-[68px] flex items-center">
                   <svg viewBox={`0 0 ${sparkW} ${sparkH}`} className="w-full h-full max-h-[86px]" preserveAspectRatio="none">
+                    <defs>
+                      <linearGradient id="reserveAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor={socPctClamped <= 35 ? '#EF4444' : '#34D399'} stopOpacity="0.22" />
+                        <stop offset="100%" stopColor={socPctClamped <= 35 ? '#EF4444' : '#34D399'} stopOpacity="0" />
+                      </linearGradient>
+                    </defs>
                     <line x1="0" y1={sparkH * 0.25} x2={sparkW} y2={sparkH * 0.25} stroke="rgba(255,255,255,0.06)" strokeDasharray="3 4" />
                     <line x1="0" y1={sparkH * 0.6} x2={sparkW} y2={sparkH * 0.6} stroke="rgba(255,255,255,0.05)" strokeDasharray="3 4" />
-                    {sparkPath && (
-                      <path d={sparkPath} fill="none" stroke="rgba(255,255,255,0.72)" strokeWidth="1.4" strokeLinejoin="round" />
+                    {sparkPath && sparkPts.length > 1 && (
+                      <>
+                        <path
+                          d={`${sparkPath} L ${sparkPts[sparkPts.length - 1].x.toFixed(1)} ${sparkH - 4} L ${sparkPts[0].x.toFixed(1)} ${sparkH - 4} Z`}
+                          fill="url(#reserveAreaGrad)"
+                        />
+                        <path
+                          d={sparkPath}
+                          fill="none"
+                          stroke={socPctClamped <= 35 ? '#FCA5A5' : 'rgba(255,255,255,0.85)'}
+                          strokeWidth="1.5"
+                          strokeLinejoin="round"
+                          className="animate-spark-draw"
+                        />
+                      </>
                     )}
-                    {sparkPts.map((pt, idx) =>
-                      idx === sparkPts.length - 1 || idx === Math.floor(sparkPts.length / 2) ? (
-                        <circle key={idx} cx={pt.x} cy={pt.y} r="2.6" fill="#FFFFFF" />
-                      ) : null
-                    )}
+                    {sparkPts.length > 0 && (() => {
+                      const lastPt = sparkPts[sparkPts.length - 1];
+                      const midPt = sparkPts[Math.floor(sparkPts.length / 2)];
+                      const dotFill = socPctClamped <= 35 ? '#EF4444' : '#34D399';
+                      return (
+                        <g>
+                          {midPt && <circle cx={midPt.x} cy={midPt.y} r="2.2" fill="rgba(255,255,255,0.85)" />}
+                          <circle cx={lastPt.x} cy={lastPt.y} r="5.5" fill="none" stroke={dotFill} strokeWidth="1.2" className="animate-live-beacon" />
+                          <circle cx={lastPt.x} cy={lastPt.y} r="3" fill="#FFFFFF" stroke={dotFill} strokeWidth="1.2" />
+                        </g>
+                      );
+                    })()}
                   </svg>
                 </div>
 

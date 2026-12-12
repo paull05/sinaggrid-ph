@@ -44,17 +44,28 @@ export function TftHudSimulator({ data }: Props) {
         </div>
 
         {/* Exact 320x240 Landscape Display Viewport */}
-        <div className="w-[320px] h-[240px] rounded-lg overflow-hidden bg-[#070B0A] border border-white/[0.14] font-mono text-[#F2F5F4] flex flex-col justify-between select-none">
+        <div className="relative w-[320px] h-[240px] rounded-lg overflow-hidden bg-[#070B0A] border border-white/[0.14] font-mono text-[#F2F5F4] flex flex-col justify-between select-none">
+          {/* Subtle Hardware TFT Micro-Scanline Overlay */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 z-10 opacity-[0.06]"
+            style={{
+              backgroundImage:
+                'repeating-linear-gradient(0deg, #FFFFFF 0px, #FFFFFF 1px, transparent 1px, transparent 3px)',
+            }}
+          />
+
           {/* Top 26px Status Bar */}
-          <div className="h-6.5 px-2.5 bg-[#0E1312] border-b border-white/[0.08] flex items-center justify-between shrink-0">
+          <div className="relative z-20 h-6.5 px-2.5 bg-[#0E1312] border-b border-white/[0.08] flex items-center justify-between shrink-0">
             <div className="flex items-center gap-2">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#34D399] animate-pulse" />
               <span className="text-[10px] font-bold tracking-wider text-white">
                 SINAGGRID<span className="text-[#34D399]">.PH</span>
               </span>
               <span className="text-[8.5px] text-[#7C8883]">{device.deviceCode}</span>
             </div>
             <span
-              className="rounded px-1.5 py-0.5 text-[8px] font-bold"
+              className="rounded px-1.5 py-0.5 text-[8px] font-bold transition-colors duration-300"
               style={{ backgroundColor: modeBg, color: modeText }}
             >
               {modeLabel}
@@ -63,7 +74,7 @@ export function TftHudSimulator({ data }: Props) {
 
           {/* SCREEN 1: MAIN ENERGY HUD (2-COLUMN LANDSCAPE LAYOUT) */}
           {screen === 0 && (
-            <div className="flex-1 p-2.5 flex flex-col justify-between gap-2 min-h-0">
+            <div key="scr-0" className="animate-tft-in flex-1 p-2.5 flex flex-col justify-between gap-2 min-h-0">
               <div className="flex-1 grid grid-cols-12 gap-2 min-h-0">
                 {/* Left 7 Cols: Battery SoC + Bar + 3-Tier Strip */}
                 <div className="col-span-7 rounded-lg bg-[#0E1312] border border-white/[0.08] p-2.5 flex flex-col justify-between">
@@ -92,7 +103,9 @@ export function TftHudSimulator({ data }: Props) {
                   <div>
                     <div className="h-2 w-full bg-[#070B0A] rounded-full overflow-hidden border border-white/[0.08]">
                       <div
-                        className="h-full rounded-full transition-all duration-500"
+                        className={`h-full rounded-full transition-all duration-500 ${
+                          analytics.netPowerW > 0 ? 'sg-tft-charging-bar' : ''
+                        }`}
                         style={{
                           width: `${Math.max(4, latest.batterySocPct)}%`,
                           backgroundColor: socBarColor,
@@ -165,7 +178,7 @@ export function TftHudSimulator({ data }: Props) {
 
           {/* SCREEN 2: 3-TIER PRIORITY RELAYS (WIDE LANDSCAPE TABLE) */}
           {screen === 1 && (
-            <div className="flex-1 p-2.5 flex flex-col justify-between gap-1.5">
+            <div key="scr-1" className="animate-tft-in flex-1 p-2.5 flex flex-col justify-between gap-1.5">
               <div className="flex items-center justify-between text-[8.5px] font-bold text-[#7C8883] tracking-wider">
                 <span>PRIORITY LOAD ZONES</span>
                 <span className="text-[#34D399]">+{analytics.runtimeBonusPct}% LIFE</span>
@@ -200,7 +213,7 @@ export function TftHudSimulator({ data }: Props) {
 
           {/* SCREEN 3: EDGE HEALTH & ALERTS (LANDSCAPE 2-COL) */}
           {screen === 2 && (
-            <div className="flex-1 p-2.5 grid grid-cols-12 gap-2 text-[9px]">
+            <div key="scr-2" className="animate-tft-in flex-1 p-2.5 grid grid-cols-12 gap-2 text-[9px]">
               <div className="col-span-6 rounded-lg bg-[#0E1312] border border-white/[0.08] p-2.5 flex flex-col justify-between">
                 <div className="text-[8px] font-bold text-[#7C8883] tracking-wider">EDGE DIAGNOSTICS</div>
                 <div className="space-y-1.5">

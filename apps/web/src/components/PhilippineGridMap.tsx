@@ -308,6 +308,11 @@ export function PhilippineGridMap({
                     <path key={i} d={d} />
                   ))}
                 </clipPath>
+                <linearGradient id="phScanGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#34D399" stopOpacity="0" />
+                  <stop offset="75%" stopColor="#34D399" stopOpacity="0.16" />
+                  <stop offset="100%" stopColor="#34D399" stopOpacity="0.48" />
+                </linearGradient>
               </defs>
 
               {/* Subtle Geographic Coordinate Grid */}
@@ -349,6 +354,15 @@ export function PhilippineGridMap({
                       opacity={pt.tone > 0.89 ? 0.72 : pt.tone > 0.42 ? 0.72 : 0.46}
                     />
                   ))}
+                  {/* Subtle Sweeping Satellite Telemetry Scanline across Archipelago */}
+                  <rect
+                    x="170"
+                    y="0"
+                    width="305"
+                    height="36"
+                    fill="url(#phScanGrad)"
+                    className="animate-map-scan"
+                  />
                 </g>
 
                 {/* SINGLE ACTIVE LOCATION PIN (Strictly Your Current / Selected Location Only!) */}
@@ -376,6 +390,26 @@ export function PhilippineGridMap({
                     strokeOpacity="0.28"
                     strokeWidth={0.9 / zoom}
                     strokeDasharray="2 3"
+                  />
+
+                  {/* Dual Concentric Expanding Telemetry Radar Ripples */}
+                  <circle
+                    cx={pinPt.x}
+                    cy={pinPt.y}
+                    r={18 / zoom}
+                    fill="none"
+                    stroke={pinColor}
+                    strokeWidth={1.2 / zoom}
+                    className="animate-map-ripple"
+                  />
+                  <circle
+                    cx={pinPt.x}
+                    cy={pinPt.y}
+                    r={18 / zoom}
+                    fill="none"
+                    stroke={pinColor}
+                    strokeWidth={1 / zoom}
+                    className="animate-map-ripple-delay"
                   />
 
                   {/* Outer Coverage Ring */}
