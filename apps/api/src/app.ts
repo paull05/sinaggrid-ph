@@ -16,7 +16,28 @@ export function createApp() {
   const app = express();
   app.disable('x-powered-by');
   if (env.NODE_ENV === 'production') app.set('trust proxy', 1);
-  app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
+  app.use(
+    helmet({
+      crossOriginResourcePolicy: { policy: 'cross-origin' },
+      contentSecurityPolicy: {
+        directives: {
+          defaultSrc: ["'self'"],
+          scriptSrc: ["'self'", "'unsafe-inline'"],
+          styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
+          fontSrc: ["'self'", 'https://fonts.gstatic.com', 'data:'],
+          imgSrc: [
+            "'self'",
+            'data:',
+            'blob:',
+            'https://server.arcgisonline.com',
+            'https://*.basemaps.cartocdn.com',
+            'https://*.tile.openstreetmap.org',
+          ],
+          connectSrc: ["'self'", 'https://api.open-meteo.com', 'https://*.onrender.com'],
+        },
+      },
+    })
+  );
 
   const origins = env.CORS_ORIGIN.split(',').map((s) => s.trim().replace(/\/+$/, ''));
   app.use(
