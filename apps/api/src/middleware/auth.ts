@@ -29,6 +29,8 @@ export interface AuthUser {
   activeWorkspaceName: string;
   activeWorkspacePlan: WorkspacePlanTier;
   workspaces: UserWorkspaceSummary[];
+  authProvider: string;
+  avatarUrl: string | null;
   lastLoginAt: string | null;
 }
 
@@ -88,10 +90,12 @@ export async function loadAuthUserProfile(userId: string): Promise<AuthUser | nu
     role: string;
     organization_name: string;
     active_workspace_id: string | null;
+    auth_provider: string | null;
+    avatar_url: string | null;
     is_active: boolean;
     last_login_at: string | null;
   }>(
-    `SELECT id, email, full_name, role, organization_name, active_workspace_id, is_active, last_login_at
+    `SELECT id, email, full_name, role, organization_name, active_workspace_id, auth_provider, avatar_url, is_active, last_login_at
      FROM users WHERE id = $1`,
     [userId]
   );
@@ -176,6 +180,8 @@ export async function loadAuthUserProfile(userId: string): Promise<AuthUser | nu
     activeWorkspaceName: activeWs.name,
     activeWorkspacePlan: activeWs.planTier,
     workspaces,
+    authProvider: row.auth_provider || 'LOCAL',
+    avatarUrl: row.avatar_url || null,
     lastLoginAt: row.last_login_at,
   };
 }

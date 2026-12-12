@@ -19,6 +19,9 @@ const envSchema = z.object({
     .default('dev_only_sinaggrid_refresh_secret_replace_in_production_64chars_02'),
   CORS_ORIGIN: z.string().default('http://localhost:5174'),
   SERVE_WEB_DIST: z.enum(['true', 'false']).default('true'),
+  PUBLIC_APP_URL: z.string().optional().default(''),
+  GOOGLE_CLIENT_ID: z.string().optional().default(''),
+  GOOGLE_CLIENT_SECRET: z.string().optional().default(''),
 });
 
 export const env = envSchema.parse(process.env);

@@ -29,6 +29,7 @@ export function createApp() {
             "'self'",
             'data:',
             'blob:',
+            'https://lh3.googleusercontent.com',
             'https://server.arcgisonline.com',
             'https://*.basemaps.cartocdn.com',
             'https://*.tile.openstreetmap.org',

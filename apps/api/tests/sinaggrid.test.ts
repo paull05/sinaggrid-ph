@@ -4,6 +4,7 @@ import { createApp } from '../src/app.js';
 import { createDatabaseClient, setDb, type DatabaseClient } from '../src/db/client.js';
 import { runMigrations } from '../src/db/migrate.js';
 import { DEMO_DEVICE_API_KEY, DEMO_DEVICE_CODE, seedDatabase } from '../src/db/seed.js';
+import { loginOrRegisterWithGoogle } from '../src/services/auth.service.js';
 
 describe('SinagGrid PH — ESP32 Telemetry Auth, Priority Load-Shedding & Offline Sync', () => {
   let db: DatabaseClient;
@@ -335,5 +336,34 @@ describe('SinagGrid PH — ESP32 Telemetry Auth, Priority Load-Shedding & Offlin
     const backToProj1 = await founder.get(`/api/v1/dashboard?device=${dev1.deviceCode}`);
     expect(backToProj1.status).toBe(200);
     expect(backToProj1.body.data.device.deviceCode).toBe(dev1.deviceCode);
+  });
+
+  it('exposes Google OAuth provider metadata and provisions isolated workspaces for Google users cleanly', async () => {
+    const prov = await request(app).get('/api/v1/auth/providers');
+    expect(prov.status).toBe(200);
+    expect(typeof prov.body.data.googleEnabled).toBe('boolean');
+    expect(String(prov.body.data.callbackUrl)).toContain('/api/v1/auth/google/callback');
+
+    const first = await loginOrRegisterWithGoogle({
+      googleSub: 'google-sub-leyte-998877',
+      email: 'paul.google@gmail.com',
+      fullName: 'John Paul',
+      avatarUrl: 'https://lh3.googleusercontent.com/demo-avatar',
+    });
+    expect(first.isNewUser).toBe(true);
+    expect(first.user.authProvider).toBe('GOOGLE');
+    expect(first.user.workspaces).toHaveLength(1);
+    expect(first.starterDevice?.oneTimeApiKey.startsWith('sg_live_')).toBe(true);
+
+    const second = await loginOrRegisterWithGoogle({
+      googleSub: 'google-sub-leyte-998877',
+      email: 'paul.google@gmail.com',
+      fullName: 'John Paul',
+      avatarUrl: 'https://lh3.googleusercontent.com/demo-avatar',
+    });
+    expect(second.isNewUser).toBe(false);
+    expect(second.user.id).toBe(first.user.id);
+    expect(second.user.activeWorkspaceId).toBe(first.user.activeWorkspaceId);
+    expect(second.user.workspaces).toHaveLength(1);
   });
 });

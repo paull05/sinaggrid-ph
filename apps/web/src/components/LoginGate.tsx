@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
-import { ArrowRight, Download, Eye, EyeOff } from 'lucide-react';
-import { apiRequest, type AuthUser, type StarterDevicePayload } from '../lib/api';
+import React, { useEffect, useState } from 'react';
+import { ArrowRight, Check, Copy, Download, Eye, EyeOff, X } from 'lucide-react';
+import { API_BASE, apiRequest, type AuthUser, type StarterDevicePayload } from '../lib/api';
 import { latLonToPhSvg, PH_ARCHIPELAGO_PATHS, PH_VIEWBOX_H, PH_VIEWBOX_W } from '../lib/phMapGeo';
 import { usePwaInstall } from '../lib/pwa';
 import { InstallAppModal } from './InstallAppModal';
@@ -31,8 +31,45 @@ export function LoginGate({ onAuthenticated }: Props) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showInstallModal, setShowInstallModal] = useState(false);
+  const [googleEnabled, setGoogleEnabled] = useState(false);
+  const [googleCallbackUrl, setGoogleCallbackUrl] = useState('');
+  const [showGoogleSetupModal, setShowGoogleSetupModal] = useState(false);
+  const [copiedUri, setCopiedUri] = useState(false);
 
   const pwa = usePwaInstall();
+
+  useEffect(() => {
+    apiRequest<{ googleEnabled: boolean; callbackUrl: string }>('/auth/providers')
+      .then((res) => {
+        setGoogleEnabled(res.googleEnabled);
+        setGoogleCallbackUrl(res.callbackUrl);
+      })
+      .catch(() => {
+        // ignore if offline
+      });
+
+    const params = new URLSearchParams(window.location.search);
+    const authErr = params.get('auth_error');
+    if (authErr) {
+      const messages: Record<string, string> = {
+        google_cancelled: 'Google sign-in was cancelled.',
+        google_not_configured: 'Google OAuth keys are not configured yet — click Continue with Google for the 2-minute setup guide.',
+        oauth_state_mismatch: 'Security state expired. Please try Continue with Google again.',
+        google_unverified_email: 'Your Google account email must be verified to sign in.',
+      };
+      setError(messages[authErr] ?? 'Google sign-in could not be completed. Please try again.');
+      window.history.replaceState({}, '', window.location.pathname);
+    }
+  }, []);
+
+  const handleGoogleContinue = () => {
+    setError(null);
+    if (googleEnabled) {
+      window.location.href = `${API_BASE}/api/v1/auth/google`;
+    } else {
+      setShowGoogleSetupModal(true);
+    }
+  };
 
   const handleInstallClick = async () => {
     if (pwa.canNativeInstall) {
@@ -364,7 +401,44 @@ export function LoginGate({ onAuthenticated }: Props) {
               </div>
             )}
 
-            <form onSubmit={handleSubmit} className="mt-4 space-y-3">
+            {/* Official Continue with Google OAuth 2.0 Button */}
+            <div className="mt-3.5 animate-field-2">
+              <button
+                type="button"
+                onClick={handleGoogleContinue}
+                className="w-full rounded-xl border border-white/[0.11] bg-[#090C0B] hover:bg-white/[0.05] hover:border-white/25 py-2 px-4 text-xs sm:text-[13px] font-medium text-white inline-flex items-center justify-center gap-2.5 transition-all cursor-pointer"
+              >
+                <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    fill="#4285F4"
+                    d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47a5.53 5.53 0 0 1-2.4 3.63v3.02h3.88c2.27-2.09 3.54-5.17 3.54-8.89z"
+                  />
+                  <path
+                    fill="#34A853"
+                    d="M12 24c3.24 0 5.95-1.07 7.94-2.91l-3.88-3.02c-1.07.72-2.45 1.15-4.06 1.15-3.12 0-5.77-2.11-6.72-4.96H1.27v3.12A12 12 0 0 0 12 24z"
+                  />
+                  <path
+                    fill="#FBBC05"
+                    d="M5.28 14.26A7.2 7.2 0 0 1 4.9 12c0-.79.14-1.56.38-2.26V6.62H1.27A12 12 0 0 0 0 12c0 1.94.46 3.77 1.27 5.38l4.01-3.12z"
+                  />
+                  <path
+                    fill="#EA4335"
+                    d="M12 4.78c1.76 0 3.34.61 4.59 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.27 6.62l4.01 3.12C6.23 6.89 8.88 4.78 12 4.78z"
+                  />
+                </svg>
+                <span>Continue with Google</span>
+              </button>
+
+              <div className="my-3 flex items-center gap-2.5">
+                <div className="h-px flex-1 bg-white/[0.08]" />
+                <span className="font-mono text-[9.5px] uppercase tracking-wider text-[#5B6661]">
+                  or with email
+                </span>
+                <div className="h-px flex-1 bg-white/[0.08]" />
+              </div>
+            </div>
+
+            <form onSubmit={handleSubmit} className="space-y-2.5">
               {mode === 'register' && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <div>
@@ -550,6 +624,80 @@ export function LoginGate({ onAuthenticated }: Props) {
         }}
         onClose={() => setShowInstallModal(false)}
       />
+
+      {/* Google OAuth 2.0 2-Minute Setup Modal (Only Shown Until GOOGLE_CLIENT_ID + SECRET Are Added) */}
+      {showGoogleSetupModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
+          <div className="w-full max-w-md rounded-2xl sg-card-elevated overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-white/[0.08] flex items-center justify-between">
+              <div>
+                <h2 className="text-sm font-medium text-white">Enable Google Sign-In (Free)</h2>
+                <p className="font-mono text-[10px] text-[#7C8883]">
+                  REAL GOOGLE OAUTH 2.0 · READY TO ACTIVATE
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowGoogleSetupModal(false)}
+                className="text-[#7C8883] hover:text-white cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="p-5 space-y-3.5 text-xs text-[#9AA8A2]">
+              <p className="leading-relaxed">
+                Google OAuth 2.0 is already built into SinagGrid PH! To activate live Google sign-in:
+              </p>
+              <ol className="space-y-2 list-decimal list-inside leading-relaxed">
+                <li>
+                  Open <span className="font-mono text-white">console.cloud.google.com</span> →{' '}
+                  <span className="text-white">APIs &amp; Services → Credentials → Create OAuth Client ID (Web)</span>.
+                </li>
+                <li>
+                  Add these <span className="text-white">Authorized redirect URIs</span>:
+                </li>
+              </ol>
+              <div className="rounded-xl border border-white/[0.09] bg-[#090C0B] p-3 font-mono text-[10.5px] text-[#D4DFDA] space-y-1 break-all">
+                <div>{googleCallbackUrl || 'http://localhost:5174/api/v1/auth/google/callback'}</div>
+                <div>https://sinaggrid-ph.onrender.com/api/v1/auth/google/callback</div>
+              </div>
+              <p className="leading-relaxed">
+                3. Paste <span className="font-mono text-[#34D399]">GOOGLE_CLIENT_ID</span> and{' '}
+                <span className="font-mono text-[#34D399]">GOOGLE_CLIENT_SECRET</span> into your{' '}
+                <span className="font-mono text-white">.env</span> (local) and{' '}
+                <span className="text-white">Render Environment Variables</span>.
+              </p>
+              <div className="flex items-center justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(
+                        `http://localhost:5174/api/v1/auth/google/callback\nhttps://sinaggrid-ph.onrender.com/api/v1/auth/google/callback`
+                      );
+                      setCopiedUri(true);
+                      setTimeout(() => setCopiedUri(false), 2000);
+                    } catch {
+                      // ignore
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.12] bg-[#090C0B] hover:border-white/30 px-3 py-2 text-xs text-white cursor-pointer"
+                >
+                  {copiedUri ? <Check className="h-3.5 w-3.5 text-[#34D399]" /> : <Copy className="h-3.5 w-3.5" />}
+                  {copiedUri ? 'Copied URIs!' : 'Copy Redirect URIs'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowGoogleSetupModal(false)}
+                  className="rounded-xl bg-white hover:bg-[#E6ECE9] px-4 py-2 text-xs font-semibold text-[#090C0B] cursor-pointer"
+                >
+                  Got it
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

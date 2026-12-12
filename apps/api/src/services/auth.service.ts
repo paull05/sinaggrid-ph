@@ -1,3 +1,4 @@
+import { env } from '../config/env.js';
 import { getDb, type DatabaseClient } from '../db/client.js';
 import {
   loadAuthUserProfile,
@@ -194,6 +195,132 @@ export async function registerAccount(input: {
   if (!user) throw new AppError(500, 'REGISTRATION_FAILED', 'Account created but profile failed to load.');
   const token = signSessionToken(user);
   return { user, token, starterDevice };
+}
+
+export function isGoogleOAuthConfigured(): boolean {
+  return Boolean(env.GOOGLE_CLIENT_ID.trim() && env.GOOGLE_CLIENT_SECRET.trim());
+}
+
+export async function loginOrRegisterWithGoogle(profile: {
+  googleSub: string;
+  email: string;
+  fullName: string;
+  avatarUrl?: string | null;
+}): Promise<{
+  user: AuthUser;
+  token: string;
+  isNewUser: boolean;
+  starterDevice?: StarterDevicePayload;
+}> {
+  const db = getDb();
+  const normalizedEmail = profile.email.trim().toLowerCase();
+  const cleanName = (profile.fullName || normalizedEmail.split('@')[0] || 'SinagGrid User').trim().slice(0, 120);
+  const avatarUrl = profile.avatarUrl?.trim() || null;
+
+  const existingRes = await db.query<{
+    id: string;
+    is_active: boolean;
+    google_sub: string | null;
+  }>(
+    `SELECT id, is_active, google_sub
+     FROM users
+     WHERE google_sub = $1 OR LOWER(email) = $2
+     LIMIT 1`,
+    [profile.googleSub, normalizedEmail]
+  );
+
+  if (existingRes.rows.length > 0) {
+    const existing = existingRes.rows[0];
+    if (!existing.is_active) {
+      throw new AppError(403, 'ACCOUNT_SUSPENDED', 'This account has been suspended by an administrator.');
+    }
+
+    await db.query(
+      `UPDATE users
+       SET google_sub = COALESCE(google_sub, $1),
+           avatar_url = COALESCE($2, avatar_url),
+           last_login_at = NOW()
+       WHERE id = $3`,
+      [profile.googleSub, avatarUrl, existing.id]
+    );
+
+    const user = await loadAuthUserProfile(existing.id);
+    if (!user) throw new AppError(401, 'ACCOUNT_INACTIVE', 'Account is not active.');
+
+    await db.query(
+      `INSERT INTO audit_logs (workspace_id, actor_id, actor_email, action, entity_type, entity_id, details)
+       VALUES ($1, $2, $3, 'USER_GOOGLE_LOGIN', 'users', $4, $5)`,
+      [
+        user.activeWorkspaceId,
+        user.id,
+        user.email,
+        user.id,
+        JSON.stringify({ role: user.role, workspace: user.activeWorkspaceName }),
+      ]
+    );
+
+    return { user, token: signSessionToken(user), isNewUser: false };
+  }
+
+  // Brand-new Google user -> create account + isolated Project Workspace + starter ESP32 node!
+  const firstName = cleanName.split(/\s+/)[0] || 'My';
+  const defaultWorkspaceName = `${firstName}'s Solar Microgrid`.slice(0, 120);
+  const slug = slugifyWorkspace(defaultWorkspaceName);
+  const unguessableHash = await hashPassword(generateSecureToken(24));
+
+  const { userId, starterDevice } = await db.transaction(async (tx) => {
+    const userRes = await tx.query<{ id: string }>(
+      `INSERT INTO users (
+         email, password_hash, full_name, role, organization_name,
+         google_sub, auth_provider, avatar_url, is_active, last_login_at
+       ) VALUES ($1, $2, $3, 'ADMIN', $4, $5, 'GOOGLE', $6, TRUE, NOW())
+       RETURNING id`,
+      [normalizedEmail, unguessableHash, cleanName, defaultWorkspaceName, profile.googleSub, avatarUrl]
+    );
+    const uid = userRes.rows[0].id;
+
+    const wsRes = await tx.query<{ id: string }>(
+      `INSERT INTO workspaces (slug, name, description, plan_tier, created_by)
+       VALUES ($1, $2, $3, 'STARTER', $4)
+       RETURNING id`,
+      [slug, defaultWorkspaceName, `Personal Google-linked SinagGrid project workspace`, uid]
+    );
+    const wsId = wsRes.rows[0].id;
+
+    await tx.query(
+      `INSERT INTO workspace_members (workspace_id, user_id, role)
+       VALUES ($1, $2, 'ADMIN')`,
+      [wsId, uid]
+    );
+
+    await tx.query('UPDATE users SET active_workspace_id = $1 WHERE id = $2', [wsId, uid]);
+
+    const starter = await seedStarterDeviceForWorkspace(tx, {
+      ownerId: uid,
+      workspaceId: wsId,
+      workspaceName: defaultWorkspaceName,
+      cityId: 'tacloban',
+      actorEmail: normalizedEmail,
+    });
+
+    await tx.query(
+      `INSERT INTO audit_logs (workspace_id, actor_id, actor_email, action, entity_type, entity_id, details)
+       VALUES ($1, $2, $3, 'USER_GOOGLE_REGISTERED', 'workspaces', $4, $5)`,
+      [
+        wsId,
+        uid,
+        normalizedEmail,
+        slug,
+        JSON.stringify({ workspaceName: defaultWorkspaceName, starterDeviceCode: starter.deviceCode }),
+      ]
+    );
+
+    return { userId: uid, starterDevice: starter };
+  });
+
+  const user = await loadAuthUserProfile(userId);
+  if (!user) throw new AppError(500, 'REGISTRATION_FAILED', 'Google account created but profile failed to load.');
+  return { user, token: signSessionToken(user), isNewUser: true, starterDevice };
 }
 
 export async function loginWithCredentials(email: string, password: string): Promise<{

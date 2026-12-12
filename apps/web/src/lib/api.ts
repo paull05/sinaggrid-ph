@@ -168,6 +168,8 @@ export interface AuthUser {
   activeWorkspaceName: string;
   activeWorkspacePlan: WorkspacePlanTier;
   workspaces: UserWorkspaceSummary[];
+  authProvider?: string;
+  avatarUrl?: string | null;
   lastLoginAt: string | null;
 }
 

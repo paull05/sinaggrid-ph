@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { Router, type Request } from 'express';
 import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 import { env } from '../config/env.js';
@@ -12,13 +12,16 @@ import {
 import {
   createTeamUser,
   createWorkspace,
+  isGoogleOAuthConfigured,
   listTeamUsers,
+  loginOrRegisterWithGoogle,
   loginWithCredentials,
   recordLogoutAudit,
   registerAccount,
   switchActiveWorkspace,
   updateTeamUserStatus,
 } from '../services/auth.service.js';
+import { generateSecureToken } from '../utils/crypto.js';
 import {
   assertAlertInWorkspace,
   assertDeviceInWorkspace,
@@ -120,6 +123,153 @@ v1Router.post('/auth/logout', async (req, res, next) => {
 
 v1Router.get('/auth/me', requireAuth, (req, res) => {
   res.json({ data: { user: req.user } });
+});
+
+// ==================== GOOGLE OAUTH 2.0 ("CONTINUE WITH GOOGLE") ====================
+const OAUTH_STATE_COOKIE = 'sinaggrid_oauth_state';
+
+function resolvePublicAppOrigin(req: Request): string {
+  if (env.PUBLIC_APP_URL.trim()) {
+    return env.PUBLIC_APP_URL.trim().replace(/\/+$/, '');
+  }
+  if (env.NODE_ENV === 'production') {
+    const proto = req.headers['x-forwarded-proto']?.toString().split(',')[0]?.trim() || req.protocol;
+    const host = req.headers['x-forwarded-host']?.toString().split(',')[0]?.trim() || req.get('host');
+    return `${proto}://${host}`;
+  }
+  return env.CORS_ORIGIN.split(',')[0].trim().replace(/\/+$/, '');
+}
+
+v1Router.get('/auth/providers', (req, res) => {
+  const origin = resolvePublicAppOrigin(req);
+  res.json({
+    data: {
+      googleEnabled: isGoogleOAuthConfigured(),
+      callbackUrl: `${origin}/api/v1/auth/google/callback`,
+    },
+  });
+});
+
+v1Router.get('/auth/google', (req, res) => {
+  const origin = resolvePublicAppOrigin(req);
+  if (!isGoogleOAuthConfigured()) {
+    res.redirect(`${origin}/?auth_error=google_not_configured`);
+    return;
+  }
+
+  const state = generateSecureToken(24);
+  res.cookie(OAUTH_STATE_COOKIE, state, {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: env.NODE_ENV === 'production',
+    maxAge: 10 * 60 * 1000,
+    path: '/',
+  });
+
+  const redirectUri = `${origin}/api/v1/auth/google/callback`;
+  const params = new URLSearchParams({
+    client_id: env.GOOGLE_CLIENT_ID.trim(),
+    redirect_uri: redirectUri,
+    response_type: 'code',
+    scope: 'openid email profile',
+    state,
+    prompt: 'select_account',
+  });
+
+  res.redirect(`https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`);
+});
+
+v1Router.get('/auth/google/callback', async (req, res) => {
+  const origin = resolvePublicAppOrigin(req);
+  const clearState = () =>
+    res.clearCookie(OAUTH_STATE_COOKIE, {
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: env.NODE_ENV === 'production',
+      path: '/',
+    });
+
+  try {
+    if (!isGoogleOAuthConfigured()) {
+      clearState();
+      res.redirect(`${origin}/?auth_error=google_not_configured`);
+      return;
+    }
+
+    if (typeof req.query.error === 'string') {
+      clearState();
+      res.redirect(`${origin}/?auth_error=google_cancelled`);
+      return;
+    }
+
+    const code = typeof req.query.code === 'string' ? req.query.code : '';
+    const state = typeof req.query.state === 'string' ? req.query.state : '';
+    const cookieState = req.cookies?.[OAUTH_STATE_COOKIE] as string | undefined;
+    clearState();
+
+    if (!code || !state || !cookieState || state !== cookieState) {
+      res.redirect(`${origin}/?auth_error=oauth_state_mismatch`);
+      return;
+    }
+
+    const redirectUri = `${origin}/api/v1/auth/google/callback`;
+    const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        code,
+        client_id: env.GOOGLE_CLIENT_ID.trim(),
+        client_secret: env.GOOGLE_CLIENT_SECRET.trim(),
+        redirect_uri: redirectUri,
+        grant_type: 'authorization_code',
+      }).toString(),
+    });
+
+    if (!tokenRes.ok) {
+      res.redirect(`${origin}/?auth_error=google_token_exchange_failed`);
+      return;
+    }
+
+    const tokenJson = (await tokenRes.json()) as { access_token?: string };
+    if (!tokenJson.access_token) {
+      res.redirect(`${origin}/?auth_error=google_missing_token`);
+      return;
+    }
+
+    const profileRes = await fetch('https://openidconnect.googleapis.com/v1/userinfo', {
+      headers: { Authorization: `Bearer ${tokenJson.access_token}` },
+    });
+    if (!profileRes.ok) {
+      res.redirect(`${origin}/?auth_error=google_profile_failed`);
+      return;
+    }
+
+    const profile = (await profileRes.json()) as {
+      sub?: string;
+      email?: string;
+      email_verified?: boolean;
+      name?: string;
+      picture?: string;
+    };
+
+    if (!profile.sub || !profile.email || profile.email_verified === false) {
+      res.redirect(`${origin}/?auth_error=google_unverified_email`);
+      return;
+    }
+
+    const { token } = await loginOrRegisterWithGoogle({
+      googleSub: profile.sub,
+      email: profile.email,
+      fullName: profile.name || profile.email.split('@')[0],
+      avatarUrl: profile.picture || null,
+    });
+
+    setSessionCookie(res, token);
+    res.redirect(`${origin}/`);
+  } catch {
+    clearState();
+    res.redirect(`${origin}/?auth_error=google_auth_failed`);
+  }
 });
 
 // ==================== MULTI-PROJECT WORKSPACES (1 ACCOUNT = MANY PROJECTS) ====================
