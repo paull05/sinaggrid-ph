@@ -1,10 +1,12 @@
-import type { IncomingMessage, ServerResponse } from 'node:http';
+import express from 'express';
 import { createApp } from './app.js';
 import { getDb } from './db/client.js';
 import { runMigrations } from './db/migrate.js';
 import { seedDatabase } from './db/seed.js';
 
-const app = createApp();
+const coreApp = createApp();
+const vercelApp = express();
+
 let initPromise: Promise<void> | null = null;
 
 function ensureInitialized(): Promise<void> {
@@ -21,7 +23,15 @@ function ensureInitialized(): Promise<void> {
   return initPromise;
 }
 
-export async function vercelHandler(req: IncomingMessage, res: ServerResponse): Promise<void> {
-  await ensureInitialized();
-  app(req as Parameters<typeof app>[0], res as Parameters<typeof app>[1]);
-}
+vercelApp.use(async (_req, _res, next) => {
+  try {
+    await ensureInitialized();
+    next();
+  } catch (err) {
+    next(err);
+  }
+});
+
+vercelApp.use(coreApp);
+
+export default vercelApp;
