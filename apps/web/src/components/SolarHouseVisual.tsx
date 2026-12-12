@@ -6,9 +6,6 @@ interface Props {
   lang: 'fil' | 'en';
 }
 
-/**
- * Luminous Obsidian-Emerald Architectural Smart Solar House Blueprint.
- */
 export function SolarHouseVisual({ data, lang }: Props) {
   const { latest, zones, analytics } = data;
   const tier1 = zones.find((z) => z.priorityTier === 1);
@@ -20,30 +17,30 @@ export function SolarHouseVisual({ data, lang }: Props) {
   const isThermal = latest.operatingMode === 'THERMAL_PROTECT';
 
   return (
-    <div className="h-full rounded-2xl sg-glass overflow-hidden flex flex-col">
-      <div className="px-5 py-3 border-b border-[#8EB69B]/15 flex flex-wrap items-center justify-between gap-2 shrink-0">
+    <div className="h-full rounded-2xl sg-card overflow-hidden flex flex-col">
+      <div className="px-4 py-2.5 border-b border-white/[0.07] flex flex-wrap items-center justify-between gap-2 shrink-0">
         <div>
-          <h2 className="font-display text-sm font-bold text-[#DAF1DE]">
+          <h2 className="text-xs font-medium text-white">
             {lang === 'fil' ? 'Smart Solar House · Live Power Flow' : 'Smart Solar House · Live Power Flow'}
           </h2>
-          <p className="text-[11px] text-[#8EB69B]">
+          <p className="text-[10.5px] text-[#7C8883]">
             {lang === 'fil'
-              ? 'Real-time daloy ng kuryente mula solar panel hanggang 3 priority zones'
-              : 'Live energy flow from PV array through battery bank to all 3 priority zones'}
+              ? 'Daloy ng kuryente mula solar panel hanggang 3 priority zones'
+              : 'Live energy topology from PV array through battery pack to 3 priority zones'}
           </p>
         </div>
 
         <div className="flex items-center gap-1.5">
           {analytics.runtimeBonusPct > 0 && (
-            <span className="rounded-lg bg-[#DAF1DE]/15 border border-[#DAF1DE]/35 px-2 py-0.5 font-mono text-[10px] font-bold text-[#DAF1DE]">
+            <span className="rounded-md bg-[#34D399]/12 border border-[#34D399]/30 px-2 py-0.5 font-mono text-[10px] text-[#34D399]">
               +{analytics.runtimeBonusPct}% LIFE
             </span>
           )}
           <span
-            className={`rounded-lg px-2.5 py-0.5 font-mono text-[10px] font-bold ${
+            className={`rounded-md px-2 py-0.5 font-mono text-[10px] font-medium ${
               isStorm || isThermal
-                ? 'bg-red-500/20 border border-red-400/50 text-red-200'
-                : 'bg-[#DAF1DE] text-[#051F20]'
+                ? 'bg-red-500/15 border border-red-500/35 text-red-300'
+                : 'bg-white/[0.08] text-white'
             }`}
           >
             {latest.operatingMode.replace(/_/g, ' ')}
@@ -51,176 +48,127 @@ export function SolarHouseVisual({ data, lang }: Props) {
         </div>
       </div>
 
-      {/* Luminous Dark Architectural Blueprint Stage */}
-      <div className="flex-1 min-h-0 p-3.5 bg-[#051F20]/65 flex items-center justify-center relative">
-        <svg viewBox="0 0 560 264" className="w-full h-full max-h-[360px]" preserveAspectRatio="xMidYMid meet">
-          {/* Subtle Blueprint Reference Lines */}
-          <g opacity="0.12" stroke="#8EB69B" strokeWidth="0.6">
+      <div className="flex-1 min-h-0 p-3 bg-[#090C0B] flex items-center justify-center">
+        <svg viewBox="0 0 560 264" className="w-full h-full max-h-[340px]" preserveAspectRatio="xMidYMid meet">
+          <g opacity="0.08" stroke="#FFFFFF" strokeWidth="0.6">
             <line x1="20" y1="100" x2="540" y2="100" strokeDasharray="3 5" />
             <line x1="20" y1="240" x2="540" y2="240" strokeDasharray="3 5" />
           </g>
 
-          {/* Clean Weather / PV Status Indicator */}
           <g>
-            <circle
-              cx="66"
-              cy="46"
-              r={isHarvesting ? 18 : 13}
-              fill={isStorm ? '#EF4444' : '#235347'}
-              opacity="0.35"
-            />
-            <circle
-              cx="66"
-              cy="46"
-              r="8"
-              fill={isStorm ? '#EF4444' : isHarvesting ? '#DAF1DE' : '#8EB69B'}
-            />
-            <text x="66" y="76" textAnchor="middle" fontSize="9.5" fontWeight="700" fill="#DAF1DE" fontFamily="monospace">
+            <circle cx="66" cy="46" r={isHarvesting ? 18 : 13} fill={isStorm ? '#EF4444' : '#34D399'} opacity="0.14" />
+            <circle cx="66" cy="46" r="7.5" fill={isStorm ? '#EF4444' : isHarvesting ? '#34D399' : '#7C8883'} />
+            <text x="66" y="76" textAnchor="middle" fontSize="9.5" fontWeight="500" fill="#F2F5F4" fontFamily="monospace">
               {isStorm ? 'BROWNOUT' : `${latest.solarPowerW.toFixed(1)}W PV`}
             </text>
           </g>
 
-          {/* Roof Architectural Silhouette */}
-          <polygon points="134,100 286,28 438,100" fill="#0B2B26" stroke="#235347" strokeWidth="1.4" />
-
-          {/* Roof-Mounted Solar Array */}
+          <polygon points="134,100 286,28 438,100" fill="#111514" stroke="rgba(255,255,255,0.14)" strokeWidth="1.2" />
           <polygon
             points="182,78 286,32 354,64 250,110"
-            fill={isHarvesting ? '#235347' : '#163832'}
-            stroke="#DAF1DE"
-            strokeWidth="1.5"
+            fill={isHarvesting ? '#13352B' : '#161B19'}
+            stroke={isHarvesting ? '#34D399' : 'rgba(255,255,255,0.28)'}
+            strokeWidth="1.3"
           />
-          <line x1="217" y1="63" x2="286" y2="95" stroke="#DAF1DE" strokeWidth="0.9" opacity="0.5" />
-          <line x1="252" y1="47" x2="320" y2="79" stroke="#DAF1DE" strokeWidth="0.9" opacity="0.5" />
-          <text x="268" y="74" textAnchor="middle" fontSize="8.5" fontWeight="700" fill="#DAF1DE" fontFamily="monospace">
+          <line x1="217" y1="63" x2="286" y2="95" stroke="rgba(255,255,255,0.22)" strokeWidth="0.8" />
+          <line x1="252" y1="47" x2="320" y2="79" stroke="rgba(255,255,255,0.22)" strokeWidth="0.8" />
+          <text x="268" y="74" textAnchor="middle" fontSize="8.5" fontWeight="600" fill="#F2F5F4" fontFamily="monospace">
             SOLAR PV ARRAY
           </text>
 
-          {/* Animated Flow Line: Solar -> Battery */}
-          <path d="M 244 102 L 100 102 L 100 142" fill="none" stroke="#163832" strokeWidth="3.5" />
+          <path d="M 244 102 L 100 102 L 100 142" fill="none" stroke="rgba(255,255,255,0.10)" strokeWidth="3" />
           <path
             d="M 244 102 L 100 102 L 100 142"
             fill="none"
-            stroke={isHarvesting ? '#DAF1DE' : '#8EB69B'}
-            strokeWidth="2"
+            stroke={isHarvesting ? '#34D399' : '#7C8883'}
+            strokeWidth="1.8"
             className={isHarvesting ? 'animate-flow' : ''}
           />
 
-          {/* Battery Bank Chamber */}
           <rect
             x="44"
             y="142"
             width="110"
             height="98"
-            rx="12"
-            fill="#0B2B26"
-            stroke={isThermal ? '#EF4444' : '#8EB69B'}
-            strokeOpacity={isThermal ? '0.9' : '0.45'}
-            strokeWidth="1.4"
+            rx="10"
+            fill="#111514"
+            stroke={isThermal ? '#EF4444' : 'rgba(255,255,255,0.12)'}
+            strokeWidth="1.2"
           />
-          <text x="99" y="160" textAnchor="middle" fontSize="8.5" fontWeight="700" fill="#8EB69B" fontFamily="monospace">
+          <text x="99" y="160" textAnchor="middle" fontSize="8.5" fill="#7C8883" fontFamily="monospace">
             BATTERY PACK
           </text>
-          <rect x="61" y="170" width="76" height="26" rx="6" fill="#051F20" stroke="#235347" />
+          <rect x="61" y="170" width="76" height="24" rx="5" fill="#090C0B" stroke="rgba(255,255,255,0.08)" />
           <rect
             x="63"
             y="172"
             width={Math.max(5, (72 * latest.batterySocPct) / 100)}
-            height="22"
-            rx="5"
-            fill={latest.batterySocPct <= 35 ? '#EF4444' : latest.batterySocPct < 65 ? '#8EB69B' : '#DAF1DE'}
+            height="20"
+            rx="4"
+            fill={latest.batterySocPct <= 35 ? '#EF4444' : latest.batterySocPct < 65 ? '#F59E0B' : '#34D399'}
           />
           <text
             x="99"
-            y="187"
+            y="186"
             textAnchor="middle"
-            fontSize="10.5"
+            fontSize="10"
             fontWeight="700"
-            fill={latest.batterySocPct > 45 ? '#051F20' : '#DAF1DE'}
+            fill={latest.batterySocPct > 45 ? '#090C0B' : '#F2F5F4'}
             fontFamily="monospace"
           >
             {Math.round(latest.batterySocPct)}%
           </text>
-          <text x="99" y="214" textAnchor="middle" fontSize="9" fill={isThermal ? '#FCA5A5' : '#DAF1DE'} fontFamily="monospace">
+          <text x="99" y="213" textAnchor="middle" fontSize="9" fill={isThermal ? '#FCA5A5' : '#F2F5F4'} fontFamily="monospace">
             {latest.batteryVoltageV.toFixed(2)}V · {latest.tempCelsius.toFixed(1)}°C
           </text>
-          <text x="99" y="229" textAnchor="middle" fontSize="8" fill="#8EB69B" fontFamily="monospace">
+          <text x="99" y="228" textAnchor="middle" fontSize="8" fill="#7C8883" fontFamily="monospace">
             {analytics.remainingWh} Wh usable
           </text>
 
-          {/* Animated Flow Conduit: Battery -> House Bus */}
-          <path d="M 154 190 L 178 190" fill="none" stroke="#163832" strokeWidth="4" />
-          <path d="M 154 190 L 178 190" fill="none" stroke="#DAF1DE" strokeWidth="2.2" className="animate-flow" />
+          <path d="M 154 190 L 178 190" fill="none" stroke="rgba(255,255,255,0.10)" strokeWidth="3" />
+          <path d="M 154 190 L 178 190" fill="none" stroke="#F2F5F4" strokeWidth="1.6" className="animate-flow" />
 
-          {/* Main House Frame */}
-          <rect
-            x="178"
-            y="100"
-            width="236"
-            height="140"
-            rx="12"
-            fill="#0B2B26"
-            stroke="#8EB69B"
-            strokeOpacity="0.35"
-            strokeWidth="1.3"
-          />
+          <rect x="178" y="100" width="236" height="140" rx="10" fill="#111514" stroke="rgba(255,255,255,0.10)" strokeWidth="1.2" />
 
-          {/* TIER 1 CRITICAL ROOM */}
+          {/* TIER 1 */}
           <rect
             x="189"
             y="112"
             width="102"
             height="116"
-            rx="9"
-            fill={tier1?.currentState ? '#163832' : '#071D1D'}
-            stroke={tier1?.currentState ? '#DAF1DE' : '#235347'}
-            strokeOpacity={tier1?.currentState ? '0.65' : '0.4'}
-            strokeWidth="1.2"
+            rx="8"
+            fill={tier1?.currentState ? '#151D1A' : '#0D100F'}
+            stroke={tier1?.currentState ? 'rgba(52,211,153,0.45)' : 'rgba(255,255,255,0.08)'}
+            strokeWidth="1"
           />
-          <circle cx="240" cy="140" r="9.5" fill={tier1?.currentState ? '#DAF1DE' : '#163832'} />
-          <text x="240" y="169" textAnchor="middle" fontSize="9" fontWeight="700" fill="#DAF1DE" fontFamily="monospace">
+          <circle cx="240" cy="140" r="8" fill={tier1?.currentState ? '#34D399' : '#2D3532'} />
+          <text x="240" y="168" textAnchor="middle" fontSize="9" fontWeight="600" fill="#F2F5F4" fontFamily="monospace">
             TIER 1 · CRIT
           </text>
-          <text x="240" y="183" textAnchor="middle" fontSize="8" fill="#8EB69B">
+          <text x="240" y="182" textAnchor="middle" fontSize="8" fill="#7C8883">
             Emergency + Wi-Fi
           </text>
-          <rect
-            x="208"
-            y="196"
-            width="64"
-            height="18"
-            rx="5"
-            fill={tier1?.currentState ? '#DAF1DE' : '#EF4444'}
-          />
-          <text
-            x="240"
-            y="208"
-            textAnchor="middle"
-            fontSize="8"
-            fontWeight="700"
-            fill={tier1?.currentState ? '#051F20' : '#FFFFFF'}
-            fontFamily="monospace"
-          >
+          <rect x="208" y="196" width="64" height="18" rx="4" fill={tier1?.currentState ? '#34D399' : '#EF4444'} />
+          <text x="240" y="208" textAnchor="middle" fontSize="8" fontWeight="700" fill="#090C0B" fontFamily="monospace">
             {tier1?.currentState ? 'PROTECTED' : 'CUTOFF'}
           </text>
 
-          {/* TIER 2 ESSENTIAL ROOM (RELAY 1) */}
+          {/* TIER 2 */}
           <rect
             x="301"
             y="112"
             width="102"
             height="116"
-            rx="9"
-            fill={tier2?.currentState ? '#163832' : '#051F20'}
-            stroke={tier2?.currentState ? '#8EB69B' : '#235347'}
-            strokeOpacity={tier2?.currentState ? '0.65' : '0.45'}
-            strokeWidth="1.2"
+            rx="8"
+            fill={tier2?.currentState ? '#151B19' : '#0B0E0D'}
+            stroke={tier2?.currentState ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.06)'}
+            strokeWidth="1"
           />
-          <circle cx="352" cy="140" r="9.5" fill={tier2?.currentState ? '#8EB69B' : '#163832'} />
-          <text x="352" y="169" textAnchor="middle" fontSize="9" fontWeight="700" fill="#DAF1DE" fontFamily="monospace">
+          <circle cx="352" cy="140" r="8" fill={tier2?.currentState ? '#34D399' : '#2D3532'} />
+          <text x="352" y="168" textAnchor="middle" fontSize="9" fontWeight="600" fill="#F2F5F4" fontFamily="monospace">
             TIER 2 · RLY1
           </text>
-          <text x="352" y="183" textAnchor="middle" fontSize="8" fill="#8EB69B">
+          <text x="352" y="182" textAnchor="middle" fontSize="8" fill="#7C8883">
             Living / Fan (G26)
           </text>
           <rect
@@ -228,41 +176,38 @@ export function SolarHouseVisual({ data, lang }: Props) {
             y="196"
             width="64"
             height="18"
-            rx="5"
-            fill={tier2?.currentState ? '#235347' : 'rgba(239,68,68,0.18)'}
-            stroke={tier2?.currentState ? '#8EB69B' : '#EF4444'}
-            strokeOpacity="0.6"
+            rx="4"
+            fill={tier2?.currentState ? 'rgba(52,211,153,0.15)' : 'rgba(239,68,68,0.14)'}
           />
           <text
             x="352"
             y="208"
             textAnchor="middle"
             fontSize="8"
-            fontWeight="700"
-            fill={tier2?.currentState ? '#DAF1DE' : '#FCA5A5'}
+            fontWeight="600"
+            fill={tier2?.currentState ? '#34D399' : '#FCA5A5'}
             fontFamily="monospace"
           >
             {tier2?.currentState ? 'ACTIVE ON' : 'AUTO OFF'}
           </text>
 
-          {/* TIER 3 COMFORT PORCH (RELAY 2) */}
+          {/* TIER 3 */}
           <rect
             x="428"
             y="128"
             width="102"
             height="112"
-            rx="10"
-            fill={tier3?.currentState ? '#0B2B26' : '#051F20'}
-            stroke={tier3?.currentState ? '#8EB69B' : '#235347'}
-            strokeOpacity={tier3?.currentState ? '0.6' : '0.4'}
-            strokeWidth="1.2"
+            rx="8"
+            fill={tier3?.currentState ? '#111514' : '#0B0E0D'}
+            stroke={tier3?.currentState ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.07)'}
+            strokeWidth="1"
             strokeDasharray={tier3?.currentState ? '' : '4 3'}
           />
-          <circle cx="479" cy="156" r="9.5" fill={tier3?.currentState ? '#8EB69B' : '#163832'} />
-          <text x="479" y="183" textAnchor="middle" fontSize="9" fontWeight="700" fill="#DAF1DE" fontFamily="monospace">
+          <circle cx="479" cy="156" r="8" fill={tier3?.currentState ? '#34D399' : '#2D3532'} />
+          <text x="479" y="183" textAnchor="middle" fontSize="9" fontWeight="600" fill="#F2F5F4" fontFamily="monospace">
             TIER 3 · RLY2
           </text>
-          <text x="479" y="197" textAnchor="middle" fontSize="8" fill="#8EB69B">
+          <text x="479" y="197" textAnchor="middle" fontSize="8" fill="#7C8883">
             Porch Light (G27)
           </text>
           <rect
@@ -270,18 +215,16 @@ export function SolarHouseVisual({ data, lang }: Props) {
             y="209"
             width="64"
             height="18"
-            rx="5"
-            fill={tier3?.currentState ? '#235347' : 'rgba(239,68,68,0.18)'}
-            stroke={tier3?.currentState ? '#8EB69B' : '#EF4444'}
-            strokeOpacity="0.6"
+            rx="4"
+            fill={tier3?.currentState ? 'rgba(52,211,153,0.15)' : 'rgba(239,68,68,0.14)'}
           />
           <text
             x="479"
             y="221"
             textAnchor="middle"
             fontSize="8"
-            fontWeight="700"
-            fill={tier3?.currentState ? '#DAF1DE' : '#FCA5A5'}
+            fontWeight="600"
+            fill={tier3?.currentState ? '#34D399' : '#FCA5A5'}
             fontFamily="monospace"
           >
             {tier3?.currentState ? 'ACTIVE ON' : 'AUTO OFF'}

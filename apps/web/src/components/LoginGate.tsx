@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowRight, Eye, EyeOff, Sun } from 'lucide-react';
+import { ArrowRight, Eye, EyeOff } from 'lucide-react';
 import { apiRequest, type AuthUser } from '../lib/api';
 
 interface Props {
@@ -38,87 +38,92 @@ export function LoginGate({ onAuthenticated }: Props) {
   };
 
   return (
-    <div className="min-h-screen lg:h-screen lg:overflow-hidden bg-[#051F20] text-[#DAF1DE] grid grid-cols-1 lg:grid-cols-12">
-      {/* Left: Quiet Swiss-Minimalist Editorial Panel (Zero Gimmicks, Zero Glow) */}
-      <section className="lg:col-span-7 p-8 sm:p-12 lg:p-16 flex flex-col justify-between lg:border-r border-[#163832] animate-stage-in">
-        {/* Top Minimal Brand */}
+    <div className="min-h-screen lg:h-screen lg:overflow-hidden bg-[#090C0B] text-[#F2F5F4] grid grid-cols-1 lg:grid-cols-12">
+      {/* Left: Ultra-Clean Obsidian Editorial Panel (Matches Pinterest Reference #1 & #2) */}
+      <section className="lg:col-span-7 sg-map-atmosphere p-8 sm:p-12 lg:p-16 flex flex-col justify-between lg:border-r border-white/[0.07] animate-stage-in">
+        {/* Top Minimal Brand Lockup with Diagonal Architectural Mark */}
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#0B2B26] border border-[#235347] text-[#DAF1DE]">
-              <Sun className="h-4 w-4" />
-            </div>
-            <div className="flex items-center gap-1.5">
-              <span className="font-display text-base font-bold tracking-[-0.03em] text-[#DAF1DE]">
-                SinagGrid
-              </span>
-              <span className="rounded bg-[#163832] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#8EB69B]">
-                PH
-              </span>
-            </div>
+          <div className="flex items-center gap-3">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M4 15L11 8M7 18L17 8M13 18L20 11" stroke="#F2F5F4" strokeWidth="2.1" strokeLinecap="round" />
+            </svg>
+            <span className="font-display text-base font-medium tracking-[-0.02em] text-white">
+              SinagGrid<span className="text-[#7C8883] ml-1 font-normal">PH</span>
+            </span>
           </div>
 
-          <span className="font-mono text-[10.5px] tracking-wider text-[#8EB69B]">
+          <div className="inline-flex items-center gap-2 rounded-full bg-white/[0.04] border border-white/[0.08] px-3 py-1 font-mono text-[10px] text-[#8C9892]">
+            <span className="h-1.5 w-1.5 rounded-full bg-[#34D399]" />
             LEYTE · REGION VIII
-          </span>
+          </div>
         </div>
 
-        {/* Center Clean Statement */}
+        {/* Center Minimal Typography */}
         <div className="my-12 lg:my-0 max-w-lg">
-          <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-[#8EB69B] mb-4">
-            Solar Microgrid Management
+          <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#7C8883] mb-4">
+            Autonomous Microgrid Control
           </p>
-          <h1 className="font-display text-4xl sm:text-5xl font-bold tracking-[-0.04em] leading-[1.08] text-[#DAF1DE]">
-            Smart solar power built for Philippine brownouts.
+          <h1 className="font-display text-4xl sm:text-5xl font-light tracking-[-0.035em] leading-[1.08] text-white">
+            Precision solar power for Philippine grids.
           </h1>
-          <p className="mt-5 text-sm text-[#8EB69B] leading-relaxed max-w-md">
-            Monitor live ESP32 solar telemetry, automate priority load-shedding, track typhoon
-            forecasts, and manage multi-site backups in one clean workspace.
+          <p className="mt-5 text-[13.5px] text-[#7C8883] leading-relaxed max-w-md">
+            Live ESP32 telemetry, 3-tier brownout load-shedding, 12-hour Philippine typhoon
+            intelligence, and multi-site fleet monitoring.
           </p>
 
-          <div className="mt-10 grid grid-cols-3 gap-6 pt-6 border-t border-[#163832] max-w-md">
+          <div className="mt-10 grid grid-cols-3 gap-6 pt-6 border-t border-white/[0.08] max-w-md">
             <div>
-              <div className="font-mono text-xl font-bold text-[#DAF1DE]">3-Tier</div>
-              <div className="text-[11px] text-[#8EB69B] mt-0.5">Auto Load-Shed</div>
+              <div className="text-2xl font-light tracking-tight text-white">
+                3<span className="text-sm text-[#7C8883] ml-1">tiers</span>
+              </div>
+              <div className="text-[11px] text-[#7C8883] mt-0.5">Priority shedding</div>
             </div>
             <div>
-              <div className="font-mono text-xl font-bold text-[#DAF1DE]">12-Hr</div>
-              <div className="text-[11px] text-[#8EB69B] mt-0.5">Live PH Weather</div>
+              <div className="text-2xl font-light tracking-tight text-white">
+                12<span className="text-sm text-[#7C8883] ml-1">hrs</span>
+              </div>
+              <div className="text-[11px] text-[#7C8883] mt-0.5">Weather forecast</div>
             </div>
             <div>
-              <div className="font-mono text-xl font-bold text-[#DAF1DE]">ESP32</div>
-              <div className="text-[11px] text-[#8EB69B] mt-0.5">Hardware Sync</div>
+              <div className="text-2xl font-light tracking-tight text-white">
+                24<span className="text-sm text-[#7C8883] ml-0.5">/7</span>
+              </div>
+              <div className="text-[11px] text-[#7C8883] mt-0.5">ESP32 edge sync</div>
             </div>
           </div>
         </div>
 
-        {/* Bottom Minimal Footer */}
-        <div className="flex items-center justify-between font-mono text-[10px] text-[#8EB69B]/70">
-          <span>SINAGGRID PH · v2.0</span>
-          <span>POSTGRESQL 16 · RBAC</span>
+        {/* Bottom Subtle Metadata */}
+        <div className="flex items-center justify-between font-mono text-[10px] text-[#5B6661]">
+          <span>SINAGGRID PHILIPPINES · ENTERPRISE v2.0</span>
+          <span>POSTGRESQL 16 · SHA-256 AUTH</span>
         </div>
       </section>
 
-      {/* Right: Clean Matte Architectural Sign-In */}
-      <section className="lg:col-span-5 flex items-center justify-center bg-[#082422] px-6 py-10 sm:px-12 animate-stage-in">
-        <div className="w-full max-w-[380px] rounded-2xl bg-[#0B2B26] border border-[#1C423A] p-7 sm:p-8">
-          <div>
-            <h2 className="font-display text-2xl font-bold tracking-[-0.03em] text-[#DAF1DE]">
+      {/* Right: Crisp Matte Charcoal Sign-In */}
+      <section className="lg:col-span-5 flex items-center justify-center bg-[#0B0E0D] px-6 py-10 sm:px-12 animate-stage-in">
+        <div className="w-full max-w-[376px] rounded-2xl sg-card p-7 sm:p-8">
+          <div className="flex items-center justify-between">
+            <h2 className="font-display text-2xl font-light tracking-[-0.025em] text-white">
               Sign in
             </h2>
-            <p className="text-xs text-[#8EB69B] mt-1">
-              Enter your account credentials to continue.
-            </p>
+            <span className="rounded-full bg-white/[0.05] border border-white/[0.08] px-2.5 py-0.5 font-mono text-[10px] text-[#8C9892]">
+              RBAC
+            </span>
           </div>
+          <p className="text-xs text-[#7C8883] mt-1">
+            Access your SinagGrid monitoring and relay console.
+          </p>
 
           {error && (
-            <div className="mt-4 rounded-xl border border-red-400/40 bg-red-950/50 px-3.5 py-2.5 text-xs text-red-200">
+            <div className="mt-4 rounded-xl border border-red-500/30 bg-red-500/10 px-3.5 py-2.5 text-xs text-red-300">
               {error}
             </div>
           )}
 
           <form onSubmit={handleSubmit} className="mt-6 space-y-4">
             <div>
-              <label className="block text-xs font-medium text-[#8EB69B] mb-1.5">Email</label>
+              <label className="block text-[11px] font-medium text-[#8C9892] mb-1.5">Email</label>
               <input
                 type="email"
                 required
@@ -129,12 +134,12 @@ export function LoginGate({ onAuthenticated }: Props) {
                   setSelectedQuick(null);
                 }}
                 placeholder="name@sinaggrid.ph"
-                className="w-full rounded-xl border border-[#235347] bg-[#051F20] focus:border-[#DAF1DE] focus:outline-none px-3.5 py-2.5 text-sm text-[#DAF1DE] placeholder:text-[#8EB69B]/45 transition-colors"
+                className="w-full rounded-xl border border-white/[0.09] bg-[#090C0B] focus:border-white/30 focus:outline-none px-3.5 py-2.5 text-sm text-white placeholder:text-[#5B6661] transition-colors"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-[#8EB69B] mb-1.5">Password</label>
+              <label className="block text-[11px] font-medium text-[#8C9892] mb-1.5">Password</label>
               <div className="relative">
                 <input
                   type={showPassword ? 'text' : 'password'}
@@ -146,12 +151,12 @@ export function LoginGate({ onAuthenticated }: Props) {
                     setSelectedQuick(null);
                   }}
                   placeholder="Enter password"
-                  className="w-full rounded-xl border border-[#235347] bg-[#051F20] focus:border-[#DAF1DE] focus:outline-none px-3.5 py-2.5 pr-10 text-sm text-[#DAF1DE] placeholder:text-[#8EB69B]/45 transition-colors"
+                  className="w-full rounded-xl border border-white/[0.09] bg-[#090C0B] focus:border-white/30 focus:outline-none px-3.5 py-2.5 pr-10 text-sm text-white placeholder:text-[#5B6661] transition-colors"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((s) => !s)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[#8EB69B] hover:text-[#DAF1DE] cursor-pointer"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[#7C8883] hover:text-white cursor-pointer"
                   aria-label="Toggle password visibility"
                 >
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -162,22 +167,22 @@ export function LoginGate({ onAuthenticated }: Props) {
             <button
               type="submit"
               disabled={submitting}
-              className="w-full rounded-xl bg-[#DAF1DE] hover:bg-white py-2.5 px-4 font-display text-sm font-bold text-[#051F20] inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-60"
+              className="w-full rounded-xl bg-white hover:bg-[#E6ECE9] py-2.5 px-4 text-sm font-medium text-[#090C0B] inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-60"
             >
-              <span>{submitting ? 'Signing in...' : 'Sign in'}</span>
+              <span>{submitting ? 'Signing in...' : 'Continue'}</span>
               <ArrowRight className="h-4 w-4" />
             </button>
           </form>
 
           {/* Clean Flat Demo Role Selector */}
-          <div className="mt-6 pt-5 border-t border-[#163832]">
+          <div className="mt-6 pt-5 border-t border-white/[0.07]">
             <div className="flex items-center justify-between mb-2">
-              <span className="font-mono text-[10px] uppercase tracking-wider text-[#8EB69B]">
-                Demo Accounts
+              <span className="font-mono text-[10px] uppercase tracking-wider text-[#7C8883]">
+                Demo Roles
               </span>
-              <span className="font-mono text-[10px] text-[#8EB69B]/70">Click to fill</span>
+              <span className="font-mono text-[10px] text-[#5B6661]">Click to fill</span>
             </div>
-            <div className="grid grid-cols-3 gap-1.5 rounded-xl bg-[#051F20] p-1 border border-[#163832]">
+            <div className="grid grid-cols-3 gap-1 rounded-xl bg-[#090C0B] p-1 border border-white/[0.07]">
               {QUICK_ACCOUNTS.map((acc) => {
                 const active = selectedQuick === acc.id;
                 return (
@@ -190,10 +195,10 @@ export function LoginGate({ onAuthenticated }: Props) {
                       setSelectedQuick(acc.id);
                       setError(null);
                     }}
-                    className={`rounded-lg py-1.5 font-mono text-[10.5px] font-semibold transition-colors cursor-pointer ${
+                    className={`rounded-lg py-1.5 font-mono text-[10.5px] font-medium transition-colors cursor-pointer ${
                       active
-                        ? 'bg-[#DAF1DE] text-[#051F20]'
-                        : 'text-[#8EB69B] hover:text-[#DAF1DE]'
+                        ? 'bg-white text-[#090C0B] font-semibold'
+                        : 'text-[#8C9892] hover:text-white'
                     }`}
                   >
                     {acc.label}

@@ -53,7 +53,7 @@ export function WeatherGuardPanel({
 
   if (!weather) {
     return (
-      <div className="flex-1 rounded-2xl sg-glass flex items-center justify-center text-xs font-mono text-[#8EB69B]">
+      <div className="flex-1 rounded-2xl sg-card flex items-center justify-center text-xs font-mono text-[#7C8883]">
         FETCHING LIVE PHILIPPINE WEATHER (OPEN-METEO)...
       </div>
     );
@@ -77,30 +77,30 @@ export function WeatherGuardPanel({
 
   return (
     <div className="flex-1 min-h-0 flex flex-col gap-3">
-      {/* Top Floating Weather Command Strip */}
-      <section className="rounded-2xl sg-glass px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5 shrink-0">
+      {/* Top Bar */}
+      <section className="rounded-2xl sg-card px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5 shrink-0">
         <div className="flex flex-wrap items-center gap-2.5">
-          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#8EB69B]">
-            <MapPin className="h-3.5 w-3.5 text-[#DAF1DE]" />
+          <span className="inline-flex items-center gap-1.5 text-xs text-[#7C8883]">
+            <MapPin className="h-3.5 w-3.5 text-white" />
             {t('Lokasyon:', 'PH Location:')}
           </span>
           <select
             value={cityId}
             onChange={(e) => onCityChange(e.target.value)}
-            className="rounded-xl border border-[#8EB69B]/30 bg-[#051F20]/85 px-3 py-1.5 text-xs font-semibold text-[#DAF1DE] focus:border-[#DAF1DE] focus:outline-none cursor-pointer"
+            className="rounded-lg border border-white/[0.10] bg-[#090C0B] px-3 py-1.5 text-xs font-medium text-white focus:border-white/30 focus:outline-none cursor-pointer"
           >
             {CITIES.map(([id, label]) => (
-              <option key={id} value={id} className="bg-[#051F20] text-[#DAF1DE]">
+              <option key={id} value={id} className="bg-[#111514] text-white">
                 {label}
               </option>
             ))}
           </select>
 
-          <span className="rounded-lg bg-[#DAF1DE]/15 border border-[#DAF1DE]/30 px-2.5 py-1 font-mono text-[10px] font-bold text-[#DAF1DE]">
+          <span className="rounded-md bg-[#34D399]/12 border border-[#34D399]/25 px-2.5 py-1 font-mono text-[10px] text-[#34D399]">
             {weather.source === 'open-meteo-live'
-              ? 'LIVE OPEN-METEO API'
+              ? 'LIVE OPEN-METEO'
               : weather.source === 'typhoon-simulation'
-              ? 'SIMULATED TYPHOON DEMO'
+              ? 'SIMULATED TYPHOON'
               : 'OFFLINE FALLBACK'}
           </span>
         </div>
@@ -109,10 +109,10 @@ export function WeatherGuardPanel({
           <button
             type="button"
             onClick={() => onToggleTyphoonSim(!simulateTyphoon)}
-            className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[11px] font-semibold transition-colors cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
               simulateTyphoon
                 ? 'bg-red-500 text-white'
-                : 'border border-[#235347] bg-[#051F20] text-[#DAF1DE] hover:bg-[#163832]'
+                : 'border border-white/[0.10] bg-[#161B19] text-white hover:border-white/25'
             }`}
           >
             <CloudLightning className="h-3.5 w-3.5" />
@@ -125,7 +125,7 @@ export function WeatherGuardPanel({
             type="button"
             disabled={applying}
             onClick={onApplyPolicy}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#DAF1DE] hover:bg-white px-3.5 py-1.5 font-display text-[11.5px] font-bold text-[#051F20] transition-all cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-white hover:bg-[#E6ECE9] px-3.5 py-1.5 text-xs font-semibold text-[#090C0B] transition-colors cursor-pointer disabled:opacity-50"
           >
             {isStorm ? <ShieldAlert className="h-3.5 w-3.5" /> : <ShieldCheck className="h-3.5 w-3.5" />}
             {applying
@@ -138,39 +138,36 @@ export function WeatherGuardPanel({
       </section>
 
       {/* Main Split Stage */}
-      <section className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3.5">
-        {/* Left 7 Cols: Luminous 12-Hour Interactive Bar Chart */}
-        <div className="lg:col-span-7 rounded-2xl sg-glass overflow-hidden flex flex-col min-h-0">
-          <div className="px-5 py-3 border-b border-[#8EB69B]/15 flex flex-wrap items-center justify-between gap-2 shrink-0">
+      <section className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3">
+        {/* Left 7 Cols: 12-Hour Interactive Bar Chart */}
+        <div className="lg:col-span-7 rounded-2xl sg-card overflow-hidden flex flex-col min-h-0">
+          <div className="px-5 py-3 border-b border-white/[0.07] flex flex-wrap items-center justify-between gap-2 shrink-0">
             <div>
-              <h2 className="font-display text-sm font-bold text-[#DAF1DE]">
-                {t('Susunod na 12 Oras · Tsansa ng Ulan & Lakas ng Araw', 'Next 12 Hours · Rain Risk & Solar Strength')}
+              <h2 className="text-sm font-medium text-white">
+                {t('Next 12 Hours · Rain Risk & Solar Irradiance', 'Next 12 Hours · Rain Risk & Solar Irradiance')}
               </h2>
-              <p className="text-[11px] text-[#8EB69B]">
-                {t(
-                  'Mas mataas na bar = mataas ang ulan (hihina ang solar charging)',
-                  'Taller rain bars indicate heavier rain risk and lower solar harvest'
-                )}
+              <p className="text-[11px] text-[#7C8883]">
+                {t('Mas mataas na bar = mataas ang ulan (hihina ang solar charging)', 'Taller rain bars indicate heavier precipitation and lower solar harvest')}
               </p>
             </div>
 
-            <div className="font-mono text-[10.5px] bg-[#051F20]/80 border border-[#8EB69B]/20 rounded-lg px-2.5 py-1 text-[#DAF1DE]">
+            <div className="font-mono text-[10.5px] bg-[#090C0B] border border-white/[0.07] rounded-md px-2.5 py-1 text-white">
               {hovered ? (
                 <span>
                   {hovered.hourLabel} · Rain <strong>{hovered.rainProbPct}%</strong> · Sun{' '}
                   <strong>{hovered.solarRadiationWm2} W/m²</strong>
                 </span>
               ) : (
-                <span className="text-[#8EB69B]">
-                  Peak Rain <strong className="text-[#DAF1DE]">{next12h.peakRainProbPct}%</strong> · Peak Sun{' '}
-                  <strong className="text-[#DAF1DE]">{next12h.peakSolarWm2} W/m²</strong>
+                <span className="text-[#7C8883]">
+                  Peak Rain <strong className="text-white">{next12h.peakRainProbPct}%</strong> · Peak Sun{' '}
+                  <strong className="text-white">{next12h.peakSolarWm2} W/m²</strong>
                 </span>
               )}
             </div>
           </div>
 
           <div className="flex-1 min-h-0 p-5 flex flex-col justify-between gap-3">
-            <div className="flex-1 min-h-0 flex items-end justify-between gap-2 pt-4 pb-1 border-b border-[#8EB69B]/15">
+            <div className="flex-1 min-h-0 flex items-end justify-between gap-2 pt-4 pb-1 border-b border-white/[0.07]">
               {next12h.hourly.map((pt, idx) => {
                 const rainH = Math.max(8, pt.rainProbPct);
                 const sunPct = Math.round((pt.solarRadiationWm2 / maxRad) * 100);
@@ -185,29 +182,23 @@ export function WeatherGuardPanel({
                     className="flex-1 h-full flex flex-col items-center justify-end gap-1.5 cursor-pointer group"
                   >
                     <span
-                      className={`font-mono text-[9.5px] font-semibold transition-opacity ${
-                        isHovered || highRain ? 'opacity-100' : 'opacity-65 group-hover:opacity-100'
-                      } ${highRain ? 'text-red-300' : 'text-[#8EB69B]'}`}
+                      className={`font-mono text-[9.5px] transition-opacity ${
+                        isHovered || highRain ? 'opacity-100' : 'opacity-60 group-hover:opacity-100'
+                      } ${highRain ? 'text-red-400' : 'text-[#7C8883]'}`}
                     >
                       {pt.rainProbPct}%
                     </span>
 
                     <div className="w-full flex-1 flex items-end justify-center gap-1 px-0.5">
                       <div
-                        className={`w-full max-w-[18px] rounded-t-md transition-all duration-300 ${
-                          highRain
-                            ? 'bg-red-500'
-                            : pt.rainProbPct >= 45
-                            ? 'bg-[#8EB69B]'
-                            : 'bg-[#235347]'
-                        } ${isHovered ? 'ring-1 ring-[#DAF1DE]' : ''}`}
+                        className={`w-full max-w-[16px] rounded-t transition-all duration-300 ${
+                          highRain ? 'bg-red-500' : pt.rainProbPct >= 45 ? 'bg-[#F59E0B]' : 'bg-white/25'
+                        } ${isHovered ? 'ring-1 ring-white' : ''}`}
                         style={{ height: `${rainH}%` }}
-                        title={`${pt.hourLabel}: ${pt.rainProbPct}% rain`}
                       />
                       <div
-                        className="w-1.5 rounded-t bg-[#DAF1DE]/80 transition-all duration-300"
+                        className="w-1.5 rounded-t bg-[#34D399]/80 transition-all duration-300"
                         style={{ height: `${Math.max(6, sunPct)}%` }}
-                        title={`${pt.hourLabel}: ${pt.solarRadiationWm2} W/m² solar`}
                       />
                     </div>
                   </div>
@@ -215,7 +206,7 @@ export function WeatherGuardPanel({
               })}
             </div>
 
-            <div className="flex items-center justify-between gap-2 text-center font-mono text-[9.5px] text-[#8EB69B] shrink-0">
+            <div className="flex items-center justify-between gap-2 text-center font-mono text-[9.5px] text-[#7C8883] shrink-0">
               {next12h.hourly.map((pt) => (
                 <span key={pt.timeIso} className="flex-1 truncate">
                   {pt.hourLabel.slice(0, 2)}h
@@ -223,133 +214,117 @@ export function WeatherGuardPanel({
               ))}
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#8EB69B] shrink-0">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#7C8883] shrink-0">
               <div className="flex items-center gap-3.5">
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="h-2.5 w-2.5 rounded-xs bg-[#235347] border border-[#8EB69B]/50" />
-                  {t('Ulan (<45%)', 'Low Rain')}
+                  <span className="h-2 w-2 rounded-xs bg-white/30" />
+                  Low Rain
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="h-2.5 w-2.5 rounded-xs bg-red-500" />
-                  {t('Bagyo / Malakas (≥70%)', 'Storm Risk (≥70%)')}
+                  <span className="h-2 w-2 rounded-xs bg-red-500" />
+                  Storm Risk (≥70%)
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="h-2.5 w-2 rounded-xs bg-[#DAF1DE]" />
-                  {t('Lakas ng Araw (W/m²)', 'Solar (W/m²)')}
+                  <span className="h-2 w-2 rounded-xs bg-[#34D399]" />
+                  Solar (W/m²)
                 </span>
               </div>
-              <span className="font-mono text-[10px]">Timezone: Asia/Manila</span>
+              <span className="font-mono text-[10px]">Asia/Manila</span>
             </div>
           </div>
         </div>
 
-        {/* Right 5 Cols: Weather Verdict + Proactive Microgrid Adjustment */}
+        {/* Right 5 Cols: Verdict + Proactive Adjustment */}
         <div className="lg:col-span-5 flex flex-col gap-3 min-h-0">
-          {/* Weather Verdict Hero Card */}
           <div
-            className={`rounded-2xl p-4 space-y-2.5 shrink-0 ${
+            className={`rounded-2xl p-4 space-y-2.5 shrink-0 border ${
               isStorm
-                ? 'bg-red-950/60 border border-red-400/45 text-red-100'
-                : 'sg-glass-accent text-[#DAF1DE]'
+                ? 'bg-red-950/35 border-red-500/35 text-red-100'
+                : 'sg-card-elevated text-white'
             }`}
           >
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p
-                  className={`font-mono text-[10px] uppercase tracking-wider ${
-                    isStorm ? 'text-red-300 font-bold' : 'text-[#8EB69B]'
-                  }`}
-                >
+                <p className={`font-mono text-[10px] uppercase tracking-wider ${isStorm ? 'text-red-400' : 'text-[#7C8883]'}`}>
                   {weather.city.name} · {current.weatherLabel}
                 </p>
-                <h3 className="font-display text-base font-bold mt-0.5">
+                <h3 className="font-display text-base font-medium mt-0.5">
                   {isStorm
-                    ? t('TYPHOON ALERT · Mag-ipon ng Battery!', 'TYPHOON ALERT · Pre-Charge Battery!')
+                    ? t('TYPHOON ALERT · Pre-Charge Battery', 'TYPHOON ALERT · Pre-Charge Battery')
                     : isCloudy
-                    ? t('CLOUDY WATCH · Bahagyang Tipid', 'CLOUDY WATCH · Light Conservation')
-                    : t('CLEAR HARVEST · Malakas ang Solar', 'CLEAR HARVEST · Strong Solar Window')}
+                    ? t('CLOUDY WATCH · Light Conservation', 'CLOUDY WATCH · Light Conservation')
+                    : t('CLEAR HARVEST · Strong Solar Window', 'CLEAR HARVEST · Strong Solar Window')}
                 </h3>
               </div>
               {isStorm ? (
-                <CloudRain className="h-6 w-6 text-red-300 shrink-0 animate-pulse" />
+                <CloudRain className="h-5 w-5 text-red-400 shrink-0" />
               ) : isCloudy ? (
-                <CloudSun className="h-6 w-6 text-[#8EB69B] shrink-0" />
+                <CloudSun className="h-5 w-5 text-[#F59E0B] shrink-0" />
               ) : (
-                <Sun className="h-6 w-6 text-[#DAF1DE] shrink-0" />
+                <Sun className="h-5 w-5 text-[#34D399] shrink-0" />
               )}
             </div>
 
-            <div className="grid grid-cols-3 gap-2 pt-1 font-mono text-[11px]">
-              <div className="rounded-xl px-2.5 py-1.5 bg-[#051F20]/65 border border-[#8EB69B]/20">
-                <span className="block text-[9px] text-[#8EB69B]">TEMP</span>
-                <strong className="text-[#DAF1DE]">{current.tempC.toFixed(1)}°C</strong>
+            <div className="grid grid-cols-3 gap-2 pt-1 font-mono text-xs">
+              <div className="rounded-lg px-2.5 py-2 bg-[#090C0B] border border-white/[0.06]">
+                <span className="block text-[9px] text-[#7C8883]">TEMP</span>
+                <span className="text-base font-light text-white">{current.tempC.toFixed(1)}°C</span>
               </div>
-              <div className="rounded-xl px-2.5 py-1.5 bg-[#051F20]/65 border border-[#8EB69B]/20">
-                <span className="block text-[9px] text-[#8EB69B]">WIND</span>
-                <strong className="inline-flex items-center gap-1 text-[#DAF1DE]">
-                  <Wind className="h-3 w-3" />
+              <div className="rounded-lg px-2.5 py-2 bg-[#090C0B] border border-white/[0.06]">
+                <span className="block text-[9px] text-[#7C8883]">WIND</span>
+                <span className="inline-flex items-center gap-1 text-base font-light text-white">
+                  <Wind className="h-3 w-3 text-[#7C8883]" />
                   {current.windKmh.toFixed(0)}kph
-                </strong>
+                </span>
               </div>
-              <div className="rounded-xl px-2.5 py-1.5 bg-[#051F20]/65 border border-[#8EB69B]/20">
-                <span className="block text-[9px] text-[#8EB69B]">CLOUDS</span>
-                <strong className="text-[#DAF1DE]">{current.cloudCoverPct}%</strong>
+              <div className="rounded-lg px-2.5 py-2 bg-[#090C0B] border border-white/[0.06]">
+                <span className="block text-[9px] text-[#7C8883]">CLOUDS</span>
+                <span className="text-base font-light text-white">{current.cloudCoverPct}%</span>
               </div>
             </div>
 
-            <p className={`text-[11.5px] leading-relaxed ${isStorm ? 'text-red-100/90' : 'text-[#DAF1DE]/85'}`}>
+            <p className="text-[11.5px] leading-relaxed text-[#9AA8A2]">
               {lang === 'fil' ? assessment.adviceFil : assessment.adviceEn}
             </p>
           </div>
 
-          {/* Proactive Before -> After Threshold Plan (Zero-Gap Dense Layout) */}
-          <div className="rounded-2xl sg-glass p-4 flex-1 min-h-0 flex flex-col gap-3 text-xs">
+          <div className="rounded-2xl sg-card p-4 flex-1 min-h-0 flex flex-col gap-3 text-xs">
             <div className="flex items-center justify-between shrink-0">
               <div>
-                <h3 className="font-display text-[13px] font-bold text-[#DAF1DE]">
-                  {t('Awtomatikong Plano ng SinagGrid', 'Proactive Microgrid Adjustment')}
-                </h3>
-                <p className="text-[10.5px] text-[#8EB69B]">
-                  {t('Automated relay & reserve tuning para sa susunod na 12 oras', 'Automated relay & reserve tuning for the next 12 hours')}
-                </p>
+                <h3 className="text-[13px] font-medium text-white">Proactive Microgrid Adjustment</h3>
+                <p className="text-[10.5px] text-[#7C8883]">Automated relay &amp; reserve tuning for next 12h</p>
               </div>
               <span
-                className={`rounded-lg px-2 py-0.5 font-mono text-[9.5px] font-bold shrink-0 ${
+                className={`rounded-md px-2 py-0.5 font-mono text-[9.5px] font-medium shrink-0 ${
                   alreadySynced
-                    ? 'bg-[#DAF1DE] text-[#051F20]'
-                    : 'bg-[#051F20]/80 border border-[#8EB69B]/30 text-[#8EB69B]'
+                    ? 'bg-[#34D399]/15 text-[#34D399]'
+                    : 'bg-white/[0.06] text-[#9AA8A2]'
                 }`}
               >
                 {alreadySynced ? 'SYNCED' : 'READY'}
               </span>
             </div>
 
-            <div className="divide-y divide-[#8EB69B]/15 rounded-xl border border-[#8EB69B]/20 bg-[#051F20]/65 font-mono text-[11px] shrink-0">
+            <div className="divide-y divide-white/[0.06] rounded-xl border border-white/[0.07] bg-[#090C0B] font-mono text-[11px] shrink-0">
               <div className="px-3.5 py-2 flex items-center justify-between">
-                <span className="font-sans font-medium text-[#8EB69B]">
-                  {t('Porch Light Auto-Off (Tier 3)', 'Porch Auto-Off (Tier 3)')}
-                </span>
+                <span className="font-sans text-[#7C8883]">Porch Auto-Off (Tier 3)</span>
                 <span>
-                  <span className="text-[#8EB69B]/70">{currentT3}%</span> →{' '}
-                  <strong className="text-[#DAF1DE]">{assessment.recommendedTier3ShedPct}%</strong>
+                  <span className="text-[#5B6661]">{currentT3}%</span> →{' '}
+                  <strong className="text-white">{assessment.recommendedTier3ShedPct}%</strong>
                 </span>
               </div>
               <div className="px-3.5 py-2 flex items-center justify-between">
-                <span className="font-sans font-medium text-[#8EB69B]">
-                  {t('Sala / Fan Auto-Off (Tier 2)', 'Living/Fan Auto-Off (Tier 2)')}
-                </span>
+                <span className="font-sans text-[#7C8883]">Living/Fan Auto-Off (Tier 2)</span>
                 <span>
-                  <span className="text-[#8EB69B]/70">{currentT2}%</span> →{' '}
-                  <strong className="text-[#DAF1DE]">{assessment.recommendedTier2ShedPct}%</strong>
+                  <span className="text-[#5B6661]">{currentT2}%</span> →{' '}
+                  <strong className="text-white">{assessment.recommendedTier2ShedPct}%</strong>
                 </span>
               </div>
               <div className="px-3.5 py-2 flex items-center justify-between">
-                <span className="font-sans font-medium text-[#8EB69B]">
-                  {t('Emergency Reserve Floor', 'Emergency Reserve Floor')}
-                </span>
+                <span className="font-sans text-[#7C8883]">Emergency Reserve Floor</span>
                 <span>
-                  <span className="text-[#8EB69B]/70">{currentReserve}%</span> →{' '}
-                  <strong className="text-[#DAF1DE]">{assessment.recommendedReservePct}%</strong>
+                  <span className="text-[#5B6661]">{currentReserve}%</span> →{' '}
+                  <strong className="text-white">{assessment.recommendedReservePct}%</strong>
                 </span>
               </div>
             </div>
@@ -362,46 +337,40 @@ export function WeatherGuardPanel({
               const isReady = currentSoc >= targetSoc;
               return (
                 <div className="grid grid-cols-2 gap-2.5 shrink-0">
-                  <div className="rounded-xl border border-[#8EB69B]/20 bg-[#051F20]/65 p-2.5">
-                    <span className="block font-mono text-[9.5px] uppercase text-[#8EB69B]">
-                      Solar Window (12h)
-                    </span>
-                    <div className="font-mono text-sm font-bold text-[#DAF1DE] mt-0.5">
-                      {strongSunHours} {t('oras malakas', 'peak hrs')}
+                  <div className="rounded-xl border border-white/[0.07] bg-[#090C0B] p-2.5">
+                    <span className="block font-mono text-[9.5px] uppercase text-[#7C8883]">Solar Window (12h)</span>
+                    <div className="text-lg font-light text-white mt-0.5">
+                      {strongSunHours} <span className="text-xs text-[#7C8883]">peak hrs</span>
                     </div>
-                    <span className="block font-mono text-[10px] text-[#8EB69B]/80">
-                      Peak {next12h.peakSolarWm2} W/m²
-                    </span>
+                    <span className="block font-mono text-[10px] text-[#7C8883]">Peak {next12h.peakSolarWm2} W/m²</span>
                   </div>
 
-                  <div className="rounded-xl border border-[#8EB69B]/20 bg-[#051F20]/65 p-2.5">
-                    <div className="flex items-center justify-between font-mono text-[9.5px] uppercase text-[#8EB69B]">
+                  <div className="rounded-xl border border-white/[0.07] bg-[#090C0B] p-2.5">
+                    <div className="flex items-center justify-between font-mono text-[9.5px] uppercase text-[#7C8883]">
                       <span>Storm Readiness</span>
-                      <strong className={isReady ? 'text-[#DAF1DE]' : 'text-red-300'}>
+                      <span className={isReady ? 'text-[#34D399]' : 'text-red-400'}>
                         {currentSoc}%/{targetSoc}%
-                      </strong>
+                      </span>
                     </div>
-                    <div className="h-2 w-full rounded-full bg-[#163832] overflow-hidden mt-2">
+                    <div className="h-1.5 w-full rounded-full bg-white/[0.08] overflow-hidden mt-2.5">
                       <div
                         className={`h-full rounded-full transition-all duration-500 ${
-                          isReady ? 'bg-[#DAF1DE]' : 'bg-red-400'
+                          isReady ? 'bg-[#34D399]' : 'bg-red-500'
                         }`}
                         style={{ width: `${readinessPct}%` }}
                       />
                     </div>
-                    <span className="block font-mono text-[10px] text-[#8EB69B]/80 mt-1">
-                      {isReady ? t('Handa sa brownout', 'Brownout ready') : t('Kailangan mag-ipon', 'Pre-charge needed')}
+                    <span className="block font-mono text-[10px] text-[#7C8883] mt-1.5">
+                      {isReady ? 'Brownout ready' : 'Pre-charge needed'}
                     </span>
                   </div>
                 </div>
               );
             })()}
 
-            <div className="mt-auto rounded-xl bg-[#051F20]/90 border border-[#8EB69B]/15 px-3 py-2 font-mono text-[10px] text-[#8EB69B] flex items-center justify-between gap-2">
-              <span className="truncate">
-                ESP32 Sync: PostgreSQL rules + Weather Alert + Command Queue
-              </span>
-              <span className="text-[#DAF1DE] font-bold shrink-0">{data.device.deviceCode}</span>
+            <div className="mt-auto rounded-lg bg-[#090C0B] border border-white/[0.06] px-3 py-2 font-mono text-[10px] text-[#7C8883] flex items-center justify-between gap-2">
+              <span className="truncate">Syncs PostgreSQL policy + ESP32 Command Queue</span>
+              <span className="text-white shrink-0">{data.device.deviceCode}</span>
             </div>
           </div>
         </div>
