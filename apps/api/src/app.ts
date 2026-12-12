@@ -64,9 +64,19 @@ export function createApp() {
 
   const webDistDir = path.resolve(__dirname, '../../web/dist');
   if (env.NODE_ENV === 'production' && env.SERVE_WEB_DIST === 'true' && fs.existsSync(path.join(webDistDir, 'index.html'))) {
-    app.use(express.static(webDistDir, { maxAge: '1h' }));
+    app.use(
+      express.static(webDistDir, {
+        maxAge: '1h',
+        setHeaders: (res, filePath) => {
+          if (filePath.endsWith('sw.js') || filePath.endsWith('manifest.webmanifest') || filePath.endsWith('index.html')) {
+            res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+          }
+        },
+      })
+    );
     app.get('*', (req, res, next) => {
       if (req.path.startsWith('/api')) return next();
+      res.setHeader('Cache-Control', 'no-cache');
       res.sendFile(path.join(webDistDir, 'index.html'));
     });
   }

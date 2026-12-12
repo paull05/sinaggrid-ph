@@ -129,6 +129,45 @@ async function ensureEnterpriseAccountsAndFleet(db: DatabaseClient): Promise<voi
       [corpId]
     );
   }
+
+  // Ensure default Multi-Project Demo Workspace exists and backfill any legacy rows idempotently
+  let demoWsId: string;
+  const wsRes = await db.query<{ id: string }>(
+    `SELECT id FROM workspaces WHERE slug = 'sinaggrid-demo' LIMIT 1`
+  );
+  if (wsRes.rows.length > 0) {
+    demoWsId = wsRes.rows[0].id;
+  } else {
+    const insWs = await db.query<{ id: string }>(
+      `INSERT INTO workspaces (slug, name, description, plan_tier, created_by)
+       VALUES ('sinaggrid-demo', 'SinagGrid PH · Leyte Prototype', 'Default demonstration & physical ESP32 prototype workspace', 'ENTERPRISE', $1)
+       RETURNING id`,
+      [adminId]
+    );
+    demoWsId = insWs.rows[0].id;
+  }
+
+  // Attach seeded accounts to the demo workspace if not already members
+  const seededUsers = await db.query<{ id: string; email: string; role: string; active_workspace_id: string | null }>(
+    `SELECT id, email, role, active_workspace_id FROM users
+     WHERE LOWER(email) IN ('admin@sinaggrid.ph', 'operator@sinaggrid.ph', 'viewer@sinaggrid.ph', 'homeowner@sinaggrid.ph')`
+  );
+  for (const u of seededUsers.rows) {
+    const memberRole = u.role === 'ADMIN' || u.role === 'HOMEOWNER' ? 'ADMIN' : u.role === 'VIEWER' ? 'VIEWER' : 'OPERATOR';
+    await db.query(
+      `INSERT INTO workspace_members (workspace_id, user_id, role)
+       VALUES ($1, $2, $3)
+       ON CONFLICT (workspace_id, user_id) DO NOTHING`,
+      [demoWsId, u.id, memberRole]
+    );
+    if (!u.active_workspace_id) {
+      await db.query('UPDATE users SET active_workspace_id = $1 WHERE id = $2', [demoWsId, u.id]);
+    }
+  }
+
+  // Backfill any pre-migration devices & audit logs that don't yet have a workspace_id
+  await db.query('UPDATE devices SET workspace_id = $1 WHERE workspace_id IS NULL', [demoWsId]);
+  await db.query('UPDATE audit_logs SET workspace_id = $1 WHERE workspace_id IS NULL', [demoWsId]);
 }
 
 export async function seedDatabase(db: DatabaseClient = getDb()): Promise<boolean> {

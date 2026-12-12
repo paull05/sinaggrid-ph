@@ -8,7 +8,65 @@ import { getPhilippineWeatherIntelligence } from './weather.service.js';
 // Philippine DOE Luzon-Visayas Grid Emission Factor (~0.7122 kg CO2e per kWh)
 export const PH_DOE_GRID_CO2_KG_PER_KWH = 0.7122;
 
-export async function listFleetDevices() {
+export async function assertDeviceInWorkspace(deviceCode: string, workspaceId: string): Promise<void> {
+  const db = getDb();
+  const res = await db.query<{ workspace_id: string | null }>(
+    'SELECT workspace_id FROM devices WHERE device_code = $1',
+    [deviceCode]
+  );
+  if (res.rows.length === 0) {
+    throw new AppError(404, 'DEVICE_NOT_FOUND', 'Microgrid site not found.');
+  }
+  if (res.rows[0].workspace_id !== workspaceId) {
+    throw new AppError(
+      403,
+      'WORKSPACE_ACCESS_DENIED',
+      'This microgrid device belongs to a different project workspace.'
+    );
+  }
+}
+
+export async function resolveWorkspaceDeviceCode(
+  workspaceId: string,
+  requestedCode?: string
+): Promise<string> {
+  if (requestedCode && requestedCode.trim().length > 0) {
+    await assertDeviceInWorkspace(requestedCode.trim(), workspaceId);
+    return requestedCode.trim();
+  }
+  const db = getDb();
+  const first = await db.query<{ device_code: string }>(
+    'SELECT device_code FROM devices WHERE workspace_id = $1 ORDER BY created_at ASC LIMIT 1',
+    [workspaceId]
+  );
+  if (first.rows.length === 0) {
+    throw new AppError(
+      404,
+      'NO_DEVICES_IN_WORKSPACE',
+      'No microgrid sites provisioned in this workspace yet.'
+    );
+  }
+  return first.rows[0].device_code;
+}
+
+export async function assertAlertInWorkspace(alertId: string, workspaceId: string): Promise<void> {
+  const db = getDb();
+  const res = await db.query<{ workspace_id: string | null }>(
+    `SELECT d.workspace_id
+     FROM alerts_events a
+     JOIN devices d ON d.id = a.device_id
+     WHERE a.id = $1`,
+    [alertId]
+  );
+  if (res.rows.length === 0) {
+    throw new AppError(404, 'ALERT_NOT_FOUND', 'Alert not found.');
+  }
+  if (res.rows[0].workspace_id !== workspaceId) {
+    throw new AppError(403, 'WORKSPACE_ACCESS_DENIED', 'Alert belongs to a different project workspace.');
+  }
+}
+
+export async function listFleetDevices(workspaceId: string) {
   const db = getDb();
   const devRes = await db.query<{
     id: string;
@@ -30,7 +88,9 @@ export async function listFleetDevices() {
             battery_capacity_wh, reserve_soc_pct, utility_rate_php, total_solar_kwh,
             firmware_version, is_online, last_seen_at, created_at
      FROM devices
-     ORDER BY created_at ASC`
+     WHERE workspace_id = $1
+     ORDER BY created_at ASC`,
+    [workspaceId]
   );
 
   const enriched = await Promise.all(
@@ -137,13 +197,14 @@ export async function provisionNewDevice(
   return db.transaction(async (tx) => {
     const devRes = await tx.query<{ id: string }>(
       `INSERT INTO devices (
-         owner_id, device_code, api_key_hash, house_name, location_label,
+         owner_id, workspace_id, device_code, api_key_hash, house_name, location_label,
          city_id, site_tier, battery_capacity_wh, reserve_soc_pct, utility_rate_php,
          total_solar_kwh, firmware_version, is_online, last_seen_at
-       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 15.00, $9, 0.0000, '2.0.0-esp32-provisioned', TRUE, NOW())
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 15.00, $10, 0.0000, '2.1.0-esp32-provisioned', TRUE, NOW())
        RETURNING id`,
       [
         actor.id,
+        actor.activeWorkspaceId,
         deviceCode,
         keyHash,
         input.houseName.trim(),
@@ -197,9 +258,10 @@ export async function provisionNewDevice(
     );
 
     await tx.query(
-      `INSERT INTO audit_logs (actor_id, actor_email, action, entity_type, entity_id, details)
-       VALUES ($1, $2, 'DEVICE_PROVISIONED', 'devices', $3, $4)`,
+      `INSERT INTO audit_logs (workspace_id, actor_id, actor_email, action, entity_type, entity_id, details)
+       VALUES ($1, $2, $3, 'DEVICE_PROVISIONED', 'devices', $4, $5)`,
       [
+        actor.activeWorkspaceId,
         actor.id,
         actor.email,
         deviceCode,
@@ -228,12 +290,15 @@ export async function rotateDeviceApiKey(actor: AuthUser, deviceCode: string) {
   const keyHash = sha256Hex(oneTimeApiKey);
 
   return db.transaction(async (tx) => {
-    const res = await tx.query<{ id: string; house_name: string }>(
-      'SELECT id, house_name FROM devices WHERE device_code = $1',
+    const res = await tx.query<{ id: string; house_name: string; workspace_id: string | null }>(
+      'SELECT id, house_name, workspace_id FROM devices WHERE device_code = $1',
       [deviceCode]
     );
     const dev = res.rows[0];
     if (!dev) throw new AppError(404, 'DEVICE_NOT_FOUND', 'Microgrid site not found.');
+    if (dev.workspace_id !== actor.activeWorkspaceId) {
+      throw new AppError(403, 'WORKSPACE_ACCESS_DENIED', 'Device belongs to a different project workspace.');
+    }
 
     await tx.query('UPDATE devices SET api_key_hash = $1 WHERE id = $2', [keyHash, dev.id]);
 
@@ -244,9 +309,9 @@ export async function rotateDeviceApiKey(actor: AuthUser, deviceCode: string) {
     );
 
     await tx.query(
-      `INSERT INTO audit_logs (actor_id, actor_email, action, entity_type, entity_id, details)
-       VALUES ($1, $2, 'DEVICE_API_KEY_ROTATED', 'devices', $3, $4)`,
-      [actor.id, actor.email, deviceCode, JSON.stringify({ houseName: dev.house_name })]
+      `INSERT INTO audit_logs (workspace_id, actor_id, actor_email, action, entity_type, entity_id, details)
+       VALUES ($1, $2, $3, 'DEVICE_API_KEY_ROTATED', 'devices', $4, $5)`,
+      [actor.activeWorkspaceId, actor.id, actor.email, deviceCode, JSON.stringify({ houseName: dev.house_name })]
     );
 
     return {
@@ -257,7 +322,7 @@ export async function rotateDeviceApiKey(actor: AuthUser, deviceCode: string) {
   });
 }
 
-export async function listAuditLogs(limit = 60) {
+export async function listAuditLogs(workspaceId: string, limit = 60) {
   const db = getDb();
   const safeLimit = Math.min(150, Math.max(10, limit));
   const res = await db.query<{
@@ -271,9 +336,10 @@ export async function listAuditLogs(limit = 60) {
   }>(
     `SELECT id, actor_email, action, entity_type, entity_id, details, created_at
      FROM audit_logs
+     WHERE workspace_id = $1
      ORDER BY created_at DESC
-     LIMIT $1`,
-    [safeLimit]
+     LIMIT $2`,
+    [workspaceId, safeLimit]
   );
 
   return res.rows.map((r) => ({
@@ -288,6 +354,7 @@ export async function listAuditLogs(limit = 60) {
 }
 
 export async function buildExecutiveReport(deviceCode: string, actor: AuthUser) {
+  await assertDeviceInWorkspace(deviceCode, actor.activeWorkspaceId);
   const db = getDb();
   const devMeta = await db.query<{ city_id: string; site_tier: string }>(
     'SELECT city_id, site_tier FROM devices WHERE device_code = $1',
@@ -347,9 +414,10 @@ export async function buildExecutiveReport(deviceCode: string, actor: AuthUser) 
   const integritySha256 = sha256Hex(JSON.stringify(corePayload));
 
   await db.query(
-    `INSERT INTO audit_logs (actor_id, actor_email, action, entity_type, entity_id, details)
-     VALUES ($1, $2, 'EXECUTIVE_REPORT_GENERATED', 'devices', $3, $4)`,
+    `INSERT INTO audit_logs (workspace_id, actor_id, actor_email, action, entity_type, entity_id, details)
+     VALUES ($1, $2, $3, 'EXECUTIVE_REPORT_GENERATED', 'devices', $4, $5)`,
     [
+      actor.activeWorkspaceId,
       actor.id,
       actor.email,
       deviceCode,

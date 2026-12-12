@@ -4,16 +4,22 @@ import {
   AlertTriangle,
   ArrowUpRight,
   Building2,
+  Check,
   CheckCircle2,
   ChevronDown,
   CloudLightning,
   CloudRain,
+  Copy,
   Cpu,
+  Download,
   Flame,
   FlaskConical,
+  FolderKanban,
+  KeyRound,
   Lock,
   LogOut,
   Map as MapIcon,
+  Plus,
   RefreshCw,
   ShieldCheck,
   Sliders,
@@ -23,6 +29,7 @@ import {
   X,
 } from 'lucide-react';
 import { EnterpriseConsole } from './components/EnterpriseConsole';
+import { InstallAppModal } from './components/InstallAppModal';
 import { LoginGate } from './components/LoginGate';
 import { PhilippineGridMap } from './components/PhilippineGridMap';
 import { PowerChart } from './components/PowerChart';
@@ -35,8 +42,11 @@ import {
   type FleetResponse,
   type LoadZone,
   type SimulationScenario,
+  type StarterDevicePayload,
   type WeatherIntelligenceReport,
+  type WorkspacePlanTier,
 } from './lib/api';
+import { usePwaInstall } from './lib/pwa';
 
 type ActiveTab = 'overview' | 'controls' | 'weather' | 'telemetry' | 'enterprise';
 type RightPanelMode = 'alerts' | 'esp32';
@@ -54,7 +64,7 @@ const PINOUT_ROWS = [
 export function App() {
   const [authChecked, setAuthChecked] = useState(false);
   const [user, setUser] = useState<AuthUser | null>(null);
-  const [selectedDeviceCode, setSelectedDeviceCode] = useState('SG-HOUSE-01');
+  const [selectedDeviceCode, setSelectedDeviceCode] = useState('');
   const [fleet, setFleet] = useState<FleetResponse | null>(null);
 
   const [lang, setLang] = useState<'fil' | 'en'>('en');
@@ -62,6 +72,19 @@ export function App() {
   const [rightPanel, setRightPanel] = useState<RightPanelMode>('alerts');
   const [showHardwareModal, setShowHardwareModal] = useState(false);
   const [simMenuOpen, setSimMenuOpen] = useState(false);
+  const [workspaceMenuOpen, setWorkspaceMenuOpen] = useState(false);
+  const [showNewWorkspaceModal, setShowNewWorkspaceModal] = useState(false);
+  const [newWorkspaceForm, setNewWorkspaceForm] = useState({
+    name: '',
+    description: '',
+    cityId: 'tacloban',
+    planTier: 'PRO_FLEET' as WorkspacePlanTier,
+  });
+  const [starterDeviceReveal, setStarterDeviceReveal] = useState<StarterDevicePayload | null>(null);
+  const [copiedStarterKey, setCopiedStarterKey] = useState(false);
+  const [showInstallModal, setShowInstallModal] = useState(false);
+
+  const pwa = usePwaInstall();
 
   const [data, setData] = useState<DashboardSnapshot | null>(null);
   const [weather, setWeather] = useState<WeatherIntelligenceReport | null>(null);
@@ -115,10 +138,12 @@ export function App() {
 
   const load = async (syncForm = false, deviceCode = selectedDeviceCode) => {
     try {
-      const snap = await apiRequest<DashboardSnapshot>(
-        `/dashboard?device=${encodeURIComponent(deviceCode)}`
-      );
+      const qs = deviceCode ? `?device=${encodeURIComponent(deviceCode)}` : '';
+      const snap = await apiRequest<DashboardSnapshot>(`/dashboard${qs}`);
       setData(snap);
+      if (!deviceCode || deviceCode !== snap.device.deviceCode) {
+        setSelectedDeviceCode(snap.device.deviceCode);
+      }
       if (syncForm || !settingsLoaded) {
         setSettingsForm({
           utilityRatePhp: String(snap.device.utilityRatePhp),
@@ -131,6 +156,9 @@ export function App() {
       if (err instanceof ApiError && err.status === 401) {
         setUser(null);
         setData(null);
+      } else if (err instanceof ApiError && err.status === 403 && deviceCode) {
+        // Fallback cleanly to active workspace primary node if previous device belonged to another workspace
+        setSelectedDeviceCode('');
       }
     }
   };
@@ -155,12 +183,81 @@ export function App() {
       load(false, selectedDeviceCode);
     }, 5000);
     return () => clearInterval(timer);
-  }, [user, selectedDeviceCode]);
+  }, [user?.id, user?.activeWorkspaceId, selectedDeviceCode]);
 
   const handleSelectSite = (deviceCode: string) => {
     setSelectedDeviceCode(deviceCode);
     setSettingsLoaded(false);
     setToast(`Active node: ${deviceCode}`);
+  };
+
+  const handleSwitchWorkspace = async (workspaceId: string) => {
+    setWorkspaceMenuOpen(false);
+    if (!user || workspaceId === user.activeWorkspaceId) return;
+    setBusy('switch-workspace');
+    try {
+      const res = await apiRequest<{ user: AuthUser }>(
+        `/workspaces/${encodeURIComponent(workspaceId)}/switch`,
+        { method: 'POST' }
+      );
+      setData(null);
+      setFleet(null);
+      setSelectedDeviceCode('');
+      setSettingsLoaded(false);
+      setUser(res.user);
+      setToast(`Switched project: ${res.user.activeWorkspaceName}`);
+    } catch (err) {
+      handleApiError(err);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const handleCreateWorkspace = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy('create-workspace');
+    try {
+      const res = await apiRequest<{
+        user: AuthUser;
+        workspaceId: string;
+        slug: string;
+        starterDevice: StarterDevicePayload;
+      }>('/workspaces', {
+        method: 'POST',
+        body: JSON.stringify(newWorkspaceForm),
+      });
+      setShowNewWorkspaceModal(false);
+      setNewWorkspaceForm({
+        name: '',
+        description: '',
+        cityId: 'tacloban',
+        planTier: 'PRO_FLEET',
+      });
+      setData(null);
+      setFleet(null);
+      setSelectedDeviceCode(res.starterDevice.deviceCode);
+      setSettingsLoaded(false);
+      setUser(res.user);
+      setStarterDeviceReveal(res.starterDevice);
+      setToast(`Project created: ${res.user.activeWorkspaceName}`);
+    } catch (err) {
+      handleApiError(err);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const handleInstallClick = async () => {
+    if (pwa.canNativeInstall) {
+      const outcome = await pwa.triggerNativeInstall();
+      if (outcome === 'installed') {
+        setToast('SinagGrid PH installed as an app!');
+      } else if (outcome === 'manual') {
+        setShowInstallModal(true);
+      }
+    } else {
+      setShowInstallModal(true);
+    }
   };
 
   const handleSignOut = async () => {
@@ -172,6 +269,7 @@ export function App() {
     setUser(null);
     setData(null);
     setFleet(null);
+    setSelectedDeviceCode('');
     setTab('overview');
   };
 
@@ -425,7 +523,18 @@ export function App() {
   }
 
   if (!user) {
-    return <LoginGate onAuthenticated={(authenticatedUser) => setUser(authenticatedUser)} />;
+    return (
+      <LoginGate
+        onAuthenticated={(authenticatedUser, starterDevice) => {
+          setSelectedDeviceCode(starterDevice?.deviceCode ?? '');
+          setSettingsLoaded(false);
+          setUser(authenticatedUser);
+          if (starterDevice) {
+            setStarterDeviceReveal(starterDevice);
+          }
+        }}
+      />
+    );
   }
 
   if (!data) {
@@ -535,6 +644,87 @@ export function App() {
             <span className="hidden xl:inline-block rounded-full bg-white/[0.08] border border-white/[0.12] px-3 py-1 text-[11px] text-white">
               {toast}
             </span>
+          )}
+
+          {/* Workspace / Project Switcher Pill (1 Account = Multiple Isolated Projects!) */}
+          <div className="relative">
+            <button
+              type="button"
+              disabled={busy !== null}
+              onClick={() => setWorkspaceMenuOpen((o) => !o)}
+              className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.10] bg-[#111514] hover:border-white/25 px-2.5 py-1 text-[11px] text-white transition-colors cursor-pointer max-w-[140px] sm:max-w-[185px]"
+              title={`Active Project: ${user.activeWorkspaceName}`}
+            >
+              <FolderKanban className="h-3 w-3 text-[#34D399] shrink-0" />
+              <span className="truncate font-medium">{user.activeWorkspaceName}</span>
+              <ChevronDown className="h-3 w-3 text-[#7C8883] shrink-0" />
+            </button>
+
+            {workspaceMenuOpen && (
+              <>
+                <div className="fixed inset-0 z-30" onClick={() => setWorkspaceMenuOpen(false)} />
+                <div className="absolute right-0 mt-2 w-72 rounded-xl sg-card-elevated p-1.5 shadow-2xl z-40">
+                  <div className="px-2.5 py-1.5 flex items-center justify-between border-b border-white/[0.07] mb-1">
+                    <span className="font-mono text-[9.5px] uppercase tracking-wider text-[#7C8883]">
+                      Your Projects ({user.workspaces.length})
+                    </span>
+                    <span className="font-mono text-[9px] text-[#5B6661] truncate max-w-[120px]">
+                      {user.email}
+                    </span>
+                  </div>
+                  <div className="max-h-56 overflow-y-auto space-y-0.5">
+                    {user.workspaces.map((ws) => {
+                      const active = ws.id === user.activeWorkspaceId;
+                      return (
+                        <button
+                          key={ws.id}
+                          type="button"
+                          onClick={() => handleSwitchWorkspace(ws.id)}
+                          className={`w-full flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left transition-colors cursor-pointer ${
+                            active
+                              ? 'bg-white/[0.10] text-white'
+                              : 'text-[#C8D1CD] hover:bg-white/[0.05]'
+                          }`}
+                        >
+                          <div className="min-w-0">
+                            <div className="text-xs font-medium truncate">{ws.name}</div>
+                            <div className="font-mono text-[9.5px] text-[#7C8883]">
+                              {ws.deviceCount} node{ws.deviceCount === 1 ? '' : 's'} · {ws.role}
+                            </div>
+                          </div>
+                          {active && <Check className="h-3.5 w-3.5 text-[#34D399] shrink-0" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="pt-1 mt-1 border-t border-white/[0.07]">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setWorkspaceMenuOpen(false);
+                        setShowNewWorkspaceModal(true);
+                      }}
+                      className="w-full flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-[#34D399] hover:bg-[#34D399]/10 transition-colors cursor-pointer"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      Create New Project Workspace
+                    </button>
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+
+          {!pwa.isInstalled && (
+            <button
+              type="button"
+              onClick={handleInstallClick}
+              title="Install SinagGrid PH App on Laptop or Phone"
+              className="inline-flex items-center gap-1 rounded-full border border-[#34D399]/35 bg-[#34D399]/[0.08] hover:bg-[#34D399]/[0.16] px-2.5 py-1 font-mono text-[10.5px] text-[#34D399] transition-colors cursor-pointer"
+            >
+              <Download className="h-3 w-3" />
+              <span className="hidden md:inline">Install App</span>
+            </button>
           )}
 
           {canOperate ? (
@@ -1472,6 +1662,211 @@ export function App() {
           })}
         </div>
       </nav>
+
+      {/* Create New Project / Workspace Modal */}
+      {showNewWorkspaceModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
+          <div className="w-full max-w-md rounded-2xl sg-card-elevated overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-white/[0.08] flex items-center justify-between">
+              <div>
+                <h2 className="text-sm font-medium text-white">Create New Project Workspace</h2>
+                <p className="font-mono text-[10px] text-[#7C8883]">
+                  ISOLATED FLEET, ESP32 KEYS, ALERTS &amp; TEAM ACCESS
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowNewWorkspaceModal(false)}
+                className="text-[#7C8883] hover:text-white cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateWorkspace} className="p-5 space-y-3.5 text-xs">
+              <div>
+                <label className="block font-mono text-[10px] uppercase text-[#7C8883] mb-1">
+                  Project / Client Name
+                </label>
+                <input
+                  type="text"
+                  required
+                  minLength={2}
+                  maxLength={120}
+                  value={newWorkspaceForm.name}
+                  onChange={(e) => setNewWorkspaceForm((f) => ({ ...f, name: e.target.value }))}
+                  placeholder="e.g., Ormoc Solar Farm · Phase 1"
+                  className="w-full rounded-xl border border-white/[0.10] bg-[#090C0B] focus:border-[#34D399]/60 focus:outline-none px-3.5 py-2 text-xs text-white placeholder:text-[#5B6661]"
+                />
+              </div>
+
+              <div>
+                <label className="block font-mono text-[10px] uppercase text-[#7C8883] mb-1">
+                  Description (Optional)
+                </label>
+                <input
+                  type="text"
+                  maxLength={240}
+                  value={newWorkspaceForm.description}
+                  onChange={(e) => setNewWorkspaceForm((f) => ({ ...f, description: e.target.value }))}
+                  placeholder="Barangay solar backup or commercial client microgrid"
+                  className="w-full rounded-xl border border-white/[0.10] bg-[#090C0B] focus:border-[#34D399]/60 focus:outline-none px-3.5 py-2 text-xs text-white placeholder:text-[#5B6661]"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-mono text-[10px] uppercase text-[#7C8883] mb-1">
+                    Primary Region
+                  </label>
+                  <select
+                    value={newWorkspaceForm.cityId}
+                    onChange={(e) => setNewWorkspaceForm((f) => ({ ...f, cityId: e.target.value }))}
+                    className="w-full rounded-xl border border-white/[0.10] bg-[#090C0B] px-3 py-2 text-xs text-white"
+                  >
+                    <option value="tacloban">Tacloban, Leyte</option>
+                    <option value="ormoc">Ormoc, Leyte</option>
+                    <option value="maasin">Maasin, Southern Leyte</option>
+                    <option value="manila">Metro Manila</option>
+                    <option value="cebu">Cebu City</option>
+                    <option value="davao">Davao City</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-mono text-[10px] uppercase text-[#7C8883] mb-1">
+                    Workspace Tier
+                  </label>
+                  <select
+                    value={newWorkspaceForm.planTier}
+                    onChange={(e) =>
+                      setNewWorkspaceForm((f) => ({
+                        ...f,
+                        planTier: e.target.value as WorkspacePlanTier,
+                      }))
+                    }
+                    className="w-full rounded-xl border border-white/[0.10] bg-[#090C0B] px-3 py-2 text-xs text-white"
+                  >
+                    <option value="STARTER">Starter (Home)</option>
+                    <option value="PRO_FLEET">Pro Fleet (Multi-Site)</option>
+                    <option value="ENTERPRISE">Enterprise (ESG)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="pt-2 flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowNewWorkspaceModal(false)}
+                  className="rounded-xl border border-white/[0.10] px-3.5 py-2 text-xs text-[#9AA8A2] hover:text-white cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={busy === 'create-workspace'}
+                  className="rounded-xl bg-white hover:bg-[#E6ECE9] px-4 py-2 text-xs font-semibold text-[#090C0B] cursor-pointer disabled:opacity-60"
+                >
+                  {busy === 'create-workspace' ? 'Creating...' : 'Create Project'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* One-Time ESP32 Starter API Key Modal (Shown After Account Registration or New Project Creation!) */}
+      {starterDeviceReveal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
+          <div className="w-full max-w-lg rounded-2xl sg-card-elevated overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-white/[0.08] flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <KeyRound className="h-4 w-4 text-[#34D399]" />
+                <div>
+                  <h2 className="text-sm font-medium text-white">Project Ready · ESP32 Pairing Key</h2>
+                  <p className="font-mono text-[10px] text-[#7C8883]">
+                    {starterDeviceReveal.houseName}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setStarterDeviceReveal(null)}
+                className="text-[#7C8883] hover:text-white cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-3.5 text-xs">
+              <p className="text-[#9AA8A2] leading-relaxed">
+                Save these credentials now — only the SHA-256 hash is stored in PostgreSQL. Paste them into your ESP32 firmware to connect real hardware directly to this isolated project:
+              </p>
+
+              <div className="rounded-xl border border-[#34D399]/30 bg-[#090C0B] p-3.5 font-mono text-[11px] space-y-1.5 text-[#D4DFDA]">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[#7C8883]">DEVICE CODE</span>
+                  <span className="text-white font-semibold">{starterDeviceReveal.deviceCode}</span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[#7C8883]">API KEY</span>
+                  <span className="text-[#34D399] break-all text-right">
+                    {starterDeviceReveal.oneTimeApiKey}
+                  </span>
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-white/[0.08] bg-[#090C0B] p-3 font-mono text-[10.5px] text-[#9AA8A2] overflow-x-auto">
+                <div>const char* DEVICE_CODE = &quot;{starterDeviceReveal.deviceCode}&quot;;</div>
+                <div>const char* DEVICE_API_KEY = &quot;{starterDeviceReveal.oneTimeApiKey}&quot;;</div>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(
+                        `DEVICE_CODE=${starterDeviceReveal.deviceCode}\nDEVICE_API_KEY=${starterDeviceReveal.oneTimeApiKey}`
+                      );
+                      setCopiedStarterKey(true);
+                      setTimeout(() => setCopiedStarterKey(false), 2000);
+                    } catch {
+                      // ignore
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.12] bg-[#090C0B] hover:border-white/30 px-3.5 py-2 text-xs text-white cursor-pointer"
+                >
+                  {copiedStarterKey ? (
+                    <Check className="h-3.5 w-3.5 text-[#34D399]" />
+                  ) : (
+                    <Copy className="h-3.5 w-3.5" />
+                  )}
+                  {copiedStarterKey ? 'Copied!' : 'Copy Credentials'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setStarterDeviceReveal(null)}
+                  className="rounded-xl bg-white hover:bg-[#E6ECE9] px-4 py-2 text-xs font-semibold text-[#090C0B] cursor-pointer"
+                >
+                  Open Dashboard
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <InstallAppModal
+        open={showInstallModal}
+        isIos={pwa.isIos}
+        canNativeInstall={pwa.canNativeInstall}
+        onNativeInstall={async () => {
+          const outcome = await pwa.triggerNativeInstall();
+          if (outcome === 'installed') setToast('SinagGrid PH installed as an app!');
+        }}
+        onClose={() => setShowInstallModal(false)}
+      />
 
       {/* Hardware Pinout & API Modal */}
       {showHardwareModal && (

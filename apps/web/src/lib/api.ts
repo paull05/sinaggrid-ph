@@ -138,6 +138,24 @@ export interface WeatherIntelligenceReport {
 }
 
 export type EnterpriseRole = 'ADMIN' | 'OPERATOR' | 'VIEWER';
+export type WorkspacePlanTier = 'STARTER' | 'PRO_FLEET' | 'ENTERPRISE';
+
+export interface UserWorkspaceSummary {
+  id: string;
+  slug: string;
+  name: string;
+  description: string;
+  planTier: WorkspacePlanTier;
+  role: EnterpriseRole;
+  deviceCount: number;
+  createdAt: string;
+}
+
+export interface StarterDevicePayload {
+  deviceCode: string;
+  houseName: string;
+  oneTimeApiKey: string;
+}
 
 export interface AuthUser {
   id: string;
@@ -145,6 +163,11 @@ export interface AuthUser {
   fullName: string;
   role: EnterpriseRole;
   organizationName: string;
+  activeWorkspaceId: string;
+  activeWorkspaceSlug: string;
+  activeWorkspaceName: string;
+  activeWorkspacePlan: WorkspacePlanTier;
+  workspaces: UserWorkspaceSummary[];
   lastLoginAt: string | null;
 }
 

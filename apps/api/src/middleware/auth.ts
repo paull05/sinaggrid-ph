@@ -5,6 +5,18 @@ import { getDb } from '../db/client.js';
 import { AppError } from './errorHandler.js';
 
 export type EnterpriseRole = 'ADMIN' | 'OPERATOR' | 'VIEWER';
+export type WorkspacePlanTier = 'STARTER' | 'PRO_FLEET' | 'ENTERPRISE';
+
+export interface UserWorkspaceSummary {
+  id: string;
+  slug: string;
+  name: string;
+  description: string;
+  planTier: WorkspacePlanTier;
+  role: EnterpriseRole;
+  deviceCount: number;
+  createdAt: string;
+}
 
 export interface AuthUser {
   id: string;
@@ -12,6 +24,11 @@ export interface AuthUser {
   fullName: string;
   role: EnterpriseRole;
   organizationName: string;
+  activeWorkspaceId: string;
+  activeWorkspaceSlug: string;
+  activeWorkspaceName: string;
+  activeWorkspacePlan: WorkspacePlanTier;
+  workspaces: UserWorkspaceSummary[];
   lastLoginAt: string | null;
 }
 
@@ -29,6 +46,12 @@ export function normalizeRole(raw: string): EnterpriseRole {
   if (raw === 'ADMIN') return 'ADMIN';
   if (raw === 'VIEWER') return 'VIEWER';
   return 'OPERATOR';
+}
+
+export function normalizePlanTier(raw: string): WorkspacePlanTier {
+  if (raw === 'ENTERPRISE') return 'ENTERPRISE';
+  if (raw === 'PRO_FLEET') return 'PRO_FLEET';
+  return 'STARTER';
 }
 
 export function signSessionToken(user: { id: string; email: string; role: EnterpriseRole }): string {
@@ -56,6 +79,107 @@ export function clearSessionCookie(res: Response): void {
   });
 }
 
+export async function loadAuthUserProfile(userId: string): Promise<AuthUser | null> {
+  const db = getDb();
+  const userRes = await db.query<{
+    id: string;
+    email: string;
+    full_name: string;
+    role: string;
+    organization_name: string;
+    active_workspace_id: string | null;
+    is_active: boolean;
+    last_login_at: string | null;
+  }>(
+    `SELECT id, email, full_name, role, organization_name, active_workspace_id, is_active, last_login_at
+     FROM users WHERE id = $1`,
+    [userId]
+  );
+
+  const row = userRes.rows[0];
+  if (!row || !row.is_active) return null;
+
+  const wsRes = await db.query<{
+    id: string;
+    slug: string;
+    name: string;
+    description: string;
+    plan_tier: string;
+    role: string;
+    created_at: string;
+    device_count: string;
+  }>(
+    `SELECT w.id, w.slug, w.name, w.description, w.plan_tier, wm.role, w.created_at,
+            COUNT(d.id)::text AS device_count
+     FROM workspace_members wm
+     JOIN workspaces w ON w.id = wm.workspace_id
+     LEFT JOIN devices d ON d.workspace_id = w.id
+     WHERE wm.user_id = $1
+     GROUP BY w.id, w.slug, w.name, w.description, w.plan_tier, wm.role, w.created_at
+     ORDER BY w.created_at ASC`,
+    [row.id]
+  );
+
+  const workspaces: UserWorkspaceSummary[] = wsRes.rows.map((w) => ({
+    id: w.id,
+    slug: w.slug,
+    name: w.name,
+    description: w.description || '',
+    planTier: normalizePlanTier(w.plan_tier),
+    role: normalizeRole(w.role),
+    deviceCount: Number(w.device_count || 0),
+    createdAt: w.created_at,
+  }));
+
+  let activeWs = workspaces.find((w) => w.id === row.active_workspace_id) ?? workspaces[0];
+
+  // Safety net: if a legacy user somehow has no workspace yet, create a personal workspace automatically
+  if (!activeWs) {
+    const slug = `proj-${row.id.slice(0, 8)}`;
+    const ins = await db.query<{ id: string; created_at: string }>(
+      `INSERT INTO workspaces (slug, name, description, plan_tier, created_by)
+       VALUES ($1, $2, 'Personal SinagGrid microgrid workspace', 'STARTER', $3)
+       RETURNING id, created_at`,
+      [slug, row.organization_name || `${row.full_name}'s Microgrid`, row.id]
+    );
+    const wsId = ins.rows[0].id;
+    const role = normalizeRole(row.role);
+    await db.query(
+      `INSERT INTO workspace_members (workspace_id, user_id, role)
+       VALUES ($1, $2, $3) ON CONFLICT (workspace_id, user_id) DO NOTHING`,
+      [wsId, row.id, role]
+    );
+    await db.query('UPDATE users SET active_workspace_id = $1 WHERE id = $2', [wsId, row.id]);
+    activeWs = {
+      id: wsId,
+      slug,
+      name: row.organization_name || `${row.full_name}'s Microgrid`,
+      description: 'Personal SinagGrid microgrid workspace',
+      planTier: 'STARTER',
+      role,
+      deviceCount: 0,
+      createdAt: ins.rows[0].created_at,
+    };
+    workspaces.push(activeWs);
+  } else if (row.active_workspace_id !== activeWs.id) {
+    await db.query('UPDATE users SET active_workspace_id = $1 WHERE id = $2', [activeWs.id, row.id]);
+  }
+
+  return {
+    id: row.id,
+    email: row.email,
+    fullName: row.full_name,
+    role: activeWs.role,
+    organizationName: activeWs.name,
+    activeWorkspaceId: activeWs.id,
+    activeWorkspaceSlug: activeWs.slug,
+    activeWorkspaceName: activeWs.name,
+    activeWorkspacePlan: activeWs.planTier,
+    workspaces,
+    lastLoginAt: row.last_login_at,
+  };
+}
+
 export async function requireAuth(req: Request, _res: Response, next: NextFunction) {
   try {
     const cookieToken = req.cookies?.[SESSION_COOKIE_NAME] as string | undefined;
@@ -81,35 +205,12 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
       return next(new AppError(401, 'INVALID_SESSION', 'Invalid session token.'));
     }
 
-    const db = getDb();
-    const res = await db.query<{
-      id: string;
-      email: string;
-      full_name: string;
-      role: string;
-      organization_name: string;
-      is_active: boolean;
-      last_login_at: string | null;
-    }>(
-      `SELECT id, email, full_name, role, organization_name, is_active, last_login_at
-       FROM users WHERE id = $1`,
-      [decoded.sub]
-    );
-
-    const row = res.rows[0];
-    if (!row || !row.is_active) {
+    const user = await loadAuthUserProfile(decoded.sub);
+    if (!user) {
       return next(new AppError(401, 'ACCOUNT_INACTIVE', 'Account is suspended or no longer active.'));
     }
 
-    req.user = {
-      id: row.id,
-      email: row.email,
-      fullName: row.full_name,
-      role: normalizeRole(row.role),
-      organizationName: row.organization_name,
-      lastLoginAt: row.last_login_at,
-    };
-
+    req.user = user;
     return next();
   } catch (err) {
     return next(err);
@@ -126,7 +227,7 @@ export function requireRole(...allowed: EnterpriseRole[]) {
         new AppError(
           403,
           'FORBIDDEN_ROLE',
-          `Access denied: requires ${allowed.join(' or ')} privileges (current role: ${req.user.role}).`
+          `Access denied: requires ${allowed.join(' or ')} privileges in "${req.user.activeWorkspaceName}" (current role: ${req.user.role}).`
         )
       );
     }

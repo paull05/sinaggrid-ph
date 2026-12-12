@@ -11,16 +11,22 @@ import {
 } from '../middleware/auth.js';
 import {
   createTeamUser,
+  createWorkspace,
   listTeamUsers,
   loginWithCredentials,
   recordLogoutAudit,
+  registerAccount,
+  switchActiveWorkspace,
   updateTeamUserStatus,
 } from '../services/auth.service.js';
 import {
+  assertAlertInWorkspace,
+  assertDeviceInWorkspace,
   buildExecutiveReport,
   listAuditLogs,
   listFleetDevices,
   provisionNewDevice,
+  resolveWorkspaceDeviceCode,
   rotateDeviceApiKey,
 } from '../services/enterprise.service.js';
 import {
@@ -72,6 +78,25 @@ const loginSchema = z.object({
   password: z.string().min(6).max(128),
 });
 
+const registerSchema = z.object({
+  fullName: z.string().min(2).max(120),
+  email: z.string().email(),
+  password: z.string().min(8).max(128),
+  workspaceName: z.string().min(2).max(120),
+  cityId: z.string().min(2).max(32).default('tacloban'),
+});
+
+v1Router.post('/auth/register', loginLimiter, async (req, res, next) => {
+  try {
+    const b = registerSchema.parse(req.body);
+    const { user, token, starterDevice } = await registerAccount(b);
+    setSessionCookie(res, token);
+    res.status(201).json({ data: { user, starterDevice } });
+  } catch (err) {
+    next(err);
+  }
+});
+
 v1Router.post('/auth/login', loginLimiter, async (req, res, next) => {
   try {
     const b = loginSchema.parse(req.body);
@@ -97,10 +122,47 @@ v1Router.get('/auth/me', requireAuth, (req, res) => {
   res.json({ data: { user: req.user } });
 });
 
-// ==================== DASHBOARD & TELEMETRY (AUTHENTICATED) ====================
+// ==================== MULTI-PROJECT WORKSPACES (1 ACCOUNT = MANY PROJECTS) ====================
+v1Router.get('/workspaces', requireAuth, (req, res) => {
+  res.json({
+    data: {
+      activeWorkspaceId: req.user!.activeWorkspaceId,
+      workspaces: req.user!.workspaces,
+    },
+  });
+});
+
+const createWorkspaceSchema = z.object({
+  name: z.string().min(2).max(120),
+  description: z.string().max(240).optional(),
+  cityId: z.string().min(2).max(32).default('tacloban'),
+  planTier: z.enum(['STARTER', 'PRO_FLEET', 'ENTERPRISE']).default('PRO_FLEET'),
+});
+
+v1Router.post('/workspaces', requireAuth, async (req, res, next) => {
+  try {
+    const b = createWorkspaceSchema.parse(req.body);
+    const result = await createWorkspace(req.user!, b);
+    res.status(201).json({ data: result });
+  } catch (err) {
+    next(err);
+  }
+});
+
+v1Router.post('/workspaces/:id/switch', requireAuth, async (req, res, next) => {
+  try {
+    const user = await switchActiveWorkspace(req.user!, req.params.id);
+    res.json({ data: { user } });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ==================== DASHBOARD & TELEMETRY (WORKSPACE-SCOPED) ====================
 v1Router.get('/dashboard', requireAuth, async (req, res, next) => {
   try {
-    const code = typeof req.query.device === 'string' ? req.query.device : 'SG-HOUSE-01';
+    const requested = typeof req.query.device === 'string' ? req.query.device : undefined;
+    const code = await resolveWorkspaceDeviceCode(req.user!.activeWorkspaceId, requested);
     res.json({ data: await getDashboardSnapshot(code) });
   } catch (err) {
     next(err);
@@ -121,6 +183,7 @@ v1Router.patch(
   requireRole('ADMIN', 'OPERATOR'),
   async (req, res, next) => {
     try {
+      await assertDeviceInWorkspace(req.params.code, req.user!.activeWorkspaceId);
       const b = zoneUpdateSchema.parse(req.body);
       const channel = Number.parseInt(req.params.channel, 10);
       res.json({ data: await updateZoneControl(req.params.code, channel, b) });
@@ -143,6 +206,7 @@ v1Router.patch(
   requireRole('ADMIN', 'OPERATOR'),
   async (req, res, next) => {
     try {
+      await assertDeviceInWorkspace(req.params.code, req.user!.activeWorkspaceId);
       const b = settingsSchema.parse(req.body);
       res.json({ data: await updateDeviceSettings(req.params.code, b) });
     } catch (err) {
@@ -167,6 +231,7 @@ v1Router.post(
   requireRole('ADMIN', 'OPERATOR'),
   async (req, res, next) => {
     try {
+      await assertDeviceInWorkspace(req.params.code, req.user!.activeWorkspaceId);
       const b = simSchema.parse(req.body);
       res.json({ data: await runHardwareSimulation(req.params.code, b.scenario) });
     } catch (err) {
@@ -181,6 +246,7 @@ v1Router.post(
   requireRole('ADMIN', 'OPERATOR'),
   async (req, res, next) => {
     try {
+      await assertAlertInWorkspace(req.params.id, req.user!.activeWorkspaceId);
       res.json({ data: await resolveAlert(req.params.id) });
     } catch (err) {
       next(err);
@@ -214,6 +280,7 @@ v1Router.post(
   requireRole('ADMIN', 'OPERATOR'),
   async (req, res, next) => {
     try {
+      await assertDeviceInWorkspace(req.params.code, req.user!.activeWorkspaceId);
       const b = applyWeatherSchema.parse(req.body ?? {});
       res.json({ data: await applyWeatherPolicyToDevice(req.params.code, b.city, b.simulateTyphoon) });
     } catch (err) {
@@ -222,10 +289,10 @@ v1Router.post(
   }
 );
 
-// ==================== MULTI-SITE FLEET, EXECUTIVE REPORT & ADMIN RBAC ====================
-v1Router.get('/fleet', requireAuth, async (_req, res, next) => {
+// ==================== MULTI-SITE FLEET, EXECUTIVE REPORT & ADMIN RBAC (WORKSPACE-SCOPED) ====================
+v1Router.get('/fleet', requireAuth, async (req, res, next) => {
   try {
-    res.json({ data: await listFleetDevices() });
+    res.json({ data: await listFleetDevices(req.user!.activeWorkspaceId) });
   } catch (err) {
     next(err);
   }
@@ -275,9 +342,9 @@ v1Router.post(
   }
 );
 
-v1Router.get('/admin/users', requireAuth, requireRole('ADMIN'), async (_req, res, next) => {
+v1Router.get('/admin/users', requireAuth, requireRole('ADMIN'), async (req, res, next) => {
   try {
-    res.json({ data: await listTeamUsers() });
+    res.json({ data: await listTeamUsers(req.user!) });
   } catch (err) {
     next(err);
   }
@@ -317,7 +384,7 @@ v1Router.patch('/admin/users/:id', requireAuth, requireRole('ADMIN'), async (req
 v1Router.get('/admin/audit-logs', requireAuth, requireRole('ADMIN'), async (req, res, next) => {
   try {
     const limit = Number.parseInt(String(req.query.limit ?? '60'), 10) || 60;
-    res.json({ data: await listAuditLogs(limit) });
+    res.json({ data: await listAuditLogs(req.user!.activeWorkspaceId, limit) });
   } catch (err) {
     next(err);
   }

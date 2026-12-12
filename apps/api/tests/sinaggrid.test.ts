@@ -272,4 +272,68 @@ describe('SinagGrid PH — ESP32 Telemetry Auth, Priority Load-Shedding & Offlin
     expect(actions).toContain('DEVICE_API_KEY_ROTATED');
     expect(actions).toContain('EXECUTIVE_REPORT_GENERATED');
   });
+
+  it('supports real account Sign Up, 1-account multi-project workspaces, and strict cross-workspace isolation', async () => {
+    const founder = request.agent(app);
+
+    // 1. Register a brand-new user + isolated Project #1
+    const regRes = await founder.post('/api/v1/auth/register').send({
+      fullName: 'Paul Founder',
+      email: 'paul.founder@leytegrid.ph',
+      password: 'StrongPassword@2026!',
+      workspaceName: 'Leyte Home Solar Project',
+      cityId: 'tacloban',
+    });
+    expect(regRes.status).toBe(201);
+    const { user: u1, starterDevice: dev1 } = regRes.body.data as {
+      user: { activeWorkspaceId: string; role: string; workspaces: Array<{ id: string; name: string }> };
+      starterDevice: { deviceCode: string; oneTimeApiKey: string };
+    };
+    expect(u1.role).toBe('ADMIN');
+    expect(u1.workspaces).toHaveLength(1);
+    expect(dev1.oneTimeApiKey.startsWith('sg_live_')).toBe(true);
+
+    // 2. Strict isolation: founder CANNOT read or mutate Demo workspace's SG-HOUSE-01!
+    const crossRead = await founder.get(`/api/v1/dashboard?device=${DEMO_DEVICE_CODE}`);
+    expect(crossRead.status).toBe(403);
+
+    const crossWrite = await founder
+      .patch(`/api/v1/devices/${DEMO_DEVICE_CODE}/zones/1`)
+      .send({ currentState: false, manualOverride: true });
+    expect(crossWrite.status).toBe(403);
+
+    // Founder's own fleet only contains Project #1's device
+    const fleet1 = await founder.get('/api/v1/fleet');
+    expect(fleet1.status).toBe(200);
+    expect(fleet1.body.data.sites).toHaveLength(1);
+    expect(fleet1.body.data.sites[0].deviceCode).toBe(dev1.deviceCode);
+
+    // 3. Same account creates isolated Project #2 under the same login
+    const ws2Res = await founder.post('/api/v1/workspaces').send({
+      name: 'Ormoc Farm Microgrid',
+      description: 'Client commercial farm backup',
+      cityId: 'ormoc',
+      planTier: 'PRO_FLEET',
+    });
+    expect(ws2Res.status).toBe(201);
+    const { user: u2, starterDevice: dev2 } = ws2Res.body.data as {
+      user: { activeWorkspaceId: string; workspaces: Array<{ id: string; name: string }> };
+      starterDevice: { deviceCode: string; oneTimeApiKey: string };
+    };
+    expect(u2.workspaces).toHaveLength(2);
+    expect(dev2.deviceCode).not.toBe(dev1.deviceCode);
+
+    // While active in Project #2, Project #1's device is strictly isolated (403)
+    const crossBetweenOwnProjects = await founder.get(`/api/v1/dashboard?device=${dev1.deviceCode}`);
+    expect(crossBetweenOwnProjects.status).toBe(403);
+
+    // Switch back to Project #1 -> Project #1 dashboard loads cleanly again!
+    const switchRes = await founder.post(`/api/v1/workspaces/${u1.activeWorkspaceId}/switch`);
+    expect(switchRes.status).toBe(200);
+    expect(switchRes.body.data.user.activeWorkspaceId).toBe(u1.activeWorkspaceId);
+
+    const backToProj1 = await founder.get(`/api/v1/dashboard?device=${dev1.deviceCode}`);
+    expect(backToProj1.status).toBe(200);
+    expect(backToProj1.body.data.device.deviceCode).toBe(dev1.deviceCode);
+  });
 });
