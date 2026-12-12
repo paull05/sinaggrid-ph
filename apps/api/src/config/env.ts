@@ -25,3 +25,13 @@ const envSchema = z.object({
 });
 
 export const env = envSchema.parse(process.env);
+
+// Fail-closed production guard: never allow dev fallback JWT secrets in production
+if (
+  env.NODE_ENV === 'production' &&
+  (env.JWT_ACCESS_SECRET.startsWith('dev_only_') || env.JWT_REFRESH_SECRET.startsWith('dev_only_'))
+) {
+  throw new Error(
+    '[SinagGrid Security] Refusing to start in production with dev fallback JWT secrets. Set strong JWT_ACCESS_SECRET and JWT_REFRESH_SECRET.'
+  );
+}

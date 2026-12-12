@@ -59,6 +59,18 @@ const loginLimiter = rateLimit({
   },
 });
 
+const apiLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: env.NODE_ENV === 'test' ? 2000 : 240,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    error: { code: 'RATE_LIMITED', message: 'Too many API requests. Please slow down briefly.' },
+  },
+});
+
+v1Router.use(apiLimiter);
+
 v1Router.get('/health', async (_req, res) => {
   try {
     const db = getDb();
