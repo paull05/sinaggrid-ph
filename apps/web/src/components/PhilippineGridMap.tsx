@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   ArrowUpRight,
   Cpu,
@@ -81,13 +81,12 @@ export function PhilippineGridMap({
   const isCritical =
     latest.operatingMode === 'BROWNOUT_CRITICAL' || latest.operatingMode === 'THERMAL_PROTECT';
 
-  const detectCurrentLocation = (userTriggered = false) => {
+  const detectCurrentLocation = () => {
     if (typeof navigator === 'undefined' || !('geolocation' in navigator)) return;
-    if (userTriggered) setLocating(true);
+    setLocating(true);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         const { latitude, longitude } = pos.coords;
-        // Verify coordinates fall inside the Philippines archipelago bounding box
         if (latitude >= 4.4 && latitude <= 19.7 && longitude >= 116.6 && longitude <= 126.9) {
           setGpsCoords({ lat: latitude, lon: longitude });
           const nearest = findNearestPhCityId(latitude, longitude);
@@ -98,16 +97,11 @@ export function PhilippineGridMap({
       () => {
         setLocating(false);
       },
-      { enableHighAccuracy: false, timeout: 6000, maximumAge: 300000 }
+      { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 }
     );
   };
 
-  // Automatically attempt browser geolocation once on mount so the user's real PH spot appears automatically!
-  useEffect(() => {
-    detectCurrentLocation(false);
-  }, []);
-
-  // When user manually switches PH location dropdown, clear raw GPS override so the pin moves cleanly to their chosen city
+  // Manual dropdown selection clears any GPS override and persists permanently via localStorage
   const handleManualCitySelect = (nextCity: string) => {
     setGpsCoords(null);
     onCityChange(nextCity);
@@ -174,11 +168,11 @@ export function PhilippineGridMap({
 
               <button
                 type="button"
-                onClick={() => detectCurrentLocation(true)}
+                onClick={() => detectCurrentLocation()}
                 className={`inline-flex items-center gap-1 rounded-lg sg-float hover:border-white/30 px-2.5 py-1.5 sm:py-1 font-mono text-[10.5px] transition-colors cursor-pointer ${
                   gpsCoords ? 'text-[#34D399]' : 'text-[#9AA8A2] hover:text-white'
                 }`}
-                title="Automatically locate your current GPS coordinates"
+                title="Use device GPS (best on mobile phones with hardware GPS)"
               >
                 <LocateFixed className="h-3 w-3" />
                 {locating ? 'Locating...' : gpsCoords ? 'GPS Active' : 'Auto GPS'}

@@ -65,7 +65,13 @@ export function App() {
 
   const [data, setData] = useState<DashboardSnapshot | null>(null);
   const [weather, setWeather] = useState<WeatherIntelligenceReport | null>(null);
-  const [cityId, setCityId] = useState('tacloban');
+  const [cityId, setCityId] = useState<string>(() => {
+    try {
+      return localStorage.getItem('sinaggrid_city_id') || 'tacloban';
+    } catch {
+      return 'tacloban';
+    }
+  });
   const [simulateTyphoon, setSimulateTyphoon] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [activeSim, setActiveSim] = useState<SimulationScenario | null>('SUNNY_NOON');
@@ -154,10 +160,6 @@ export function App() {
   const handleSelectSite = (deviceCode: string) => {
     setSelectedDeviceCode(deviceCode);
     setSettingsLoaded(false);
-    const site = fleet?.sites.find((s) => s.deviceCode === deviceCode);
-    const nextCity = deviceCode === 'SG-HOUSE-01' ? 'tacloban' : site?.cityId || 'manila';
-    setCityId(nextCity);
-    loadWeather(nextCity, simulateTyphoon);
     setToast(`Active node: ${deviceCode}`);
   };
 
@@ -175,6 +177,11 @@ export function App() {
 
   const handleCityChange = (nextCity: string) => {
     setCityId(nextCity);
+    try {
+      localStorage.setItem('sinaggrid_city_id', nextCity);
+    } catch {
+      // ignore storage errors
+    }
     loadWeather(nextCity, simulateTyphoon);
   };
 
