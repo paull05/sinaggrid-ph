@@ -1,4 +1,5 @@
 import { getDb, type DbExecutor } from '../db/client.js';
+import type { AuthUser } from '../middleware/auth.js';
 import { AppError } from '../middleware/errorHandler.js';
 import { sha256Hex } from '../utils/crypto.js';
 
@@ -360,6 +361,14 @@ export async function ingestOfflineBatch(
   });
 }
 
+export async function getIoTDashboard(deviceCode: string, apiKey: string) {
+  const db = getDb();
+  await db.transaction(async (tx) => {
+    await authenticateDevice(tx, deviceCode, apiKey);
+  });
+  return getDashboardSnapshot(deviceCode.trim());
+}
+
 export async function getDashboardSnapshot(deviceCode = 'SG-HOUSE-01') {
   const db = getDb();
   const devRes = await db.query<{
@@ -367,6 +376,7 @@ export async function getDashboardSnapshot(deviceCode = 'SG-HOUSE-01') {
     device_code: string;
     house_name: string;
     location_label: string;
+    city_id: string | null;
     battery_capacity_wh: string;
     reserve_soc_pct: string;
     utility_rate_php: string;
@@ -498,6 +508,7 @@ export async function getDashboardSnapshot(deviceCode = 'SG-HOUSE-01') {
       deviceCode: dev.device_code,
       houseName: dev.house_name,
       locationLabel: dev.location_label,
+      cityId: dev.city_id || 'tacloban',
       batteryCapacityWh: Number(dev.battery_capacity_wh),
       reserveSocPct: Number(dev.reserve_soc_pct),
       utilityRatePhp: Number(dev.utility_rate_php),
@@ -544,12 +555,13 @@ export async function updateZoneControl(
     manualOverride?: boolean;
     shedBelowSocPct?: number;
     restoreAboveSocPct?: number;
-  }
+  },
+  actor?: AuthUser
 ) {
   const db = getDb();
   return db.transaction(async (tx) => {
-    const devRes = await tx.query<{ id: string }>(
-      'SELECT id FROM devices WHERE device_code = $1',
+    const devRes = await tx.query<{ id: string; workspace_id: string | null }>(
+      'SELECT id, workspace_id FROM devices WHERE device_code = $1',
       [deviceCode]
     );
     const dev = devRes.rows[0];
@@ -599,9 +611,15 @@ export async function updateZoneControl(
     );
 
     await tx.query(
-      `INSERT INTO audit_logs (actor_email, action, entity_type, entity_id, details)
-       VALUES ('homeowner@sinaggrid.ph', 'ZONE_CONTROL_UPDATED', 'load_zones', $1, $2)`,
-      [zone.id, JSON.stringify({ channelNum, nextState, nextManual, nextShed, nextRestore })]
+      `INSERT INTO audit_logs (workspace_id, actor_id, actor_email, action, entity_type, entity_id, details)
+       VALUES ($1, $2, $3, 'ZONE_CONTROL_UPDATED', 'load_zones', $4, $5)`,
+      [
+        actor?.activeWorkspaceId ?? dev.workspace_id,
+        actor?.id ?? null,
+        actor?.email ?? 'operator@sinaggrid.ph',
+        zone.id,
+        JSON.stringify({ deviceCode, channelNum, nextState, nextManual, nextShed, nextRestore }),
+      ]
     );
 
     return { updated: true };
@@ -735,5 +753,107 @@ export async function runHardwareSimulation(deviceCode: string, scenario: Simula
     }
     const res = await recordTelemetryTx(tx, dev, p);
     return { scenario, operatingMode: res.operatingMode };
+  });
+}
+
+export async function runCustomSimulation(
+  deviceCode: string,
+  input: {
+    batterySocPct: number;
+    solarPowerW: number;
+    tempCelsius: number;
+    ldrLightPct: number;
+    resetOverrides?: boolean;
+  },
+  actor?: AuthUser
+) {
+  const db = getDb();
+  return db.transaction(async (tx) => {
+    const devRes = await tx.query<{
+      id: string;
+      workspace_id: string | null;
+      reserve_soc_pct: string;
+      total_solar_kwh: string;
+      battery_capacity_wh: string;
+    }>(
+      'SELECT id, workspace_id, reserve_soc_pct, total_solar_kwh, battery_capacity_wh FROM devices WHERE device_code = $1',
+      [deviceCode]
+    );
+    const dev = devRes.rows[0];
+    if (!dev) throw new AppError(404, 'DEVICE_NOT_FOUND', 'Device not found.');
+
+    if (input.resetOverrides !== false) {
+      await tx.query('UPDATE load_zones SET manual_override = FALSE WHERE device_id = $1', [dev.id]);
+    }
+
+    const isLarge = Number(dev.battery_capacity_wh) >= 500;
+    const nominalSolarV = isLarge ? 48.0 : 5.6;
+    const solarVoltageV = input.solarPowerW <= 0.1 ? 0.5 : nominalSolarV;
+    const solarCurrentA = Number((input.solarPowerW / solarVoltageV).toFixed(2));
+
+    // Estimate active load power from zones that will remain ON after shedding
+    const zonesAfterShed = await applyPriorityLoadShedding(
+      tx,
+      dev.id,
+      input.batterySocPct,
+      input.tempCelsius,
+      Number(dev.reserve_soc_pct)
+    );
+    const activeWatts = Math.max(
+      0.8,
+      zonesAfterShed.filter((z) => z.current_state).reduce((s, z) => s + Number(z.estimated_watts), 0)
+    );
+    const loadVoltageV = isLarge ? 48.0 : 5.0;
+    const loadCurrentA = Number((activeWatts / loadVoltageV).toFixed(2));
+    const batteryVoltageV = isLarge
+      ? Number((46.0 + (input.batterySocPct / 100) * 8.0).toFixed(2))
+      : Number((3.3 + (input.batterySocPct / 100) * 0.9).toFixed(2));
+
+    if (input.batterySocPct >= 75 && input.tempCelsius < 45) {
+      await tx.query(
+        'UPDATE alerts_events SET resolved = TRUE, resolved_at = NOW() WHERE device_id = $1 AND resolved = FALSE',
+        [dev.id]
+      );
+    }
+
+    const res = await recordTelemetryTx(tx, dev, {
+      solarVoltageV,
+      solarCurrentA,
+      loadVoltageV,
+      loadCurrentA,
+      batteryVoltageV,
+      batterySocPct: input.batterySocPct,
+      tempCelsius: input.tempCelsius,
+      ldrLightPct: input.ldrLightPct,
+    });
+
+    if (actor) {
+      await tx.query(
+        `INSERT INTO audit_logs (workspace_id, actor_id, actor_email, action, entity_type, entity_id, details)
+         VALUES ($1, $2, $3, 'CUSTOM_SIMULATION_APPLIED', 'devices', $4, $5)`,
+        [
+          actor.activeWorkspaceId ?? dev.workspace_id,
+          actor.id,
+          actor.email,
+          deviceCode,
+          JSON.stringify({
+            batterySocPct: input.batterySocPct,
+            solarPowerW: input.solarPowerW,
+            tempCelsius: input.tempCelsius,
+            operatingMode: res.operatingMode,
+          }),
+        ]
+      );
+    }
+
+    return {
+      operatingMode: res.operatingMode,
+      zones: res.zones.map((z) => ({
+        channelNum: z.channel_num,
+        priorityTier: z.priority_tier,
+        currentState: z.current_state,
+        shedByAutomation: z.shed_by_automation,
+      })),
+    };
   });
 }

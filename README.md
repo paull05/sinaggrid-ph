@@ -5,6 +5,7 @@
 Built for Philippine off-grid & brownout-prone communities (Eastern Visayas / Region VIII & nationwide), combining physical **ESP32 + 2.4" ILI9341 TFT + 2-Channel Relay** hardware with a production-grade **Installable Desktop & Mobile App (PWA)** backed by **Node.js, Express, TypeScript, React 19, and PostgreSQL 16**.
 
 - **Live Production App:** `https://sinaggrid-ph.onrender.com`
+- **Free Vercel + Neon App:** `https://sinaggrid-ph-free.vercel.app`
 - **Documentation Kit:**
   - [System Architecture, Folder Map & Database ERD](docs/ARCHITECTURE_AND_ERD.md)
   - [Software Security, Privacy & Electrical Safety Dossier](docs/SECURITY_AND_SAFETY.md)
@@ -34,7 +35,7 @@ Built for Philippine off-grid & brownout-prone communities (Eastern Visayas / Re
 - **Backend (`apps/api`):** Node.js 22+, Express 4, TypeScript, Zod Validation, Helmet CSP, Express Rate Limit, `scrypt` + `jsonwebtoken`
 - **Database:** PostgreSQL 16 — zero-install **PGlite** for local offline development/defense fallback; **Neon Singapore PostgreSQL 16** for cloud production
 - **Firmware (`firmware/`):** Arduino C++ / PlatformIO for ESP32 DevKit v1 (Wi-Fi telemetry, LittleFS offline buffering, GPIO 26/27 relays, 2.4" TFT SPI)
-- **Testing & CI Verification:** Vitest + Supertest (7 end-to-end automated API & security integration tests)
+- **Testing & CI Verification:** Vitest + Supertest (8 end-to-end automated API & security integration tests)
 
 ---
 
@@ -55,19 +56,40 @@ npm run dev
 
 ```bash
 npm run typecheck   # Strict TypeScript check across API + Web
-npm run test        # Run all 7 automated Vitest + Supertest integration tests
+npm run test        # Run all 8 automated Vitest + Supertest integration tests
 npm run build       # Compile API dist/ + Web production PWA bundle
 npm run verify      # Run typecheck + test + build in one command
 ```
 
+### Free Production Deployment
+
+The free production setup uses:
+
+- **Vercel Hobby** for the React PWA and serverless Express API
+- **Neon Free PostgreSQL** for persistent multi-project data
+- **Google OAuth** for verified-email sign-in
+
+The app is deployed at `https://sinaggrid-ph-free.vercel.app`.
+
+For local account registration, the app requires Google to verify the same email address
+before password sign-in is allowed. Google accounts can sign in directly.
+
 ---
 
-## Pre-Seeded Demo Sandbox Accounts (Isolated Demo Workspace)
+## Account Access
 
-| Role | Email | Password | Permissions |
-| --- | --- | --- | --- |
-| **Admin** | `admin@sinaggrid.ph` | `Admin@2026!` | Full fleet provisioning, key rotation, team management, audit logs, relay control |
-| **Operator** | `operator@sinaggrid.ph` | `Operator@2026!` | Live relay control, weather policy sync, simulations, alert resolution (no admin routes) |
-| **Viewer** | `viewer@sinaggrid.ph` | `Viewer@2026!` | Read-only monitoring & Executive ESG PDF reports (`403` on all write actions) |
+- Use **Continue with Google** for Google-verified sign-in.
+- Use **Create account** for a password account, then verify the same email through Google.
+- A newly created account receives an isolated workspace and starter ESP32 device.
 
-> You can also click **Create account** or **Continue with Google** to create a completely separate personal project workspace with its own starter ESP32 device code and one-time API key.
+### Browser Test Sandbox
+
+The login page includes one-click test accounts for browser testing:
+
+| Role | Email | Password |
+| --- | --- | --- |
+| **Admin** | `admin@sinaggrid.ph` | `Admin@2026!` |
+| **Operator** | `operator@sinaggrid.ph` | `Operator@2026!` |
+| **Viewer** | `viewer@sinaggrid.ph` | `Viewer@2026!` |
+
+These accounts are dedicated to the public demo sandbox and should not be used for production customer data.

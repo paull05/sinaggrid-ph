@@ -48,7 +48,9 @@
 Adafruit_ILI9341 tft = Adafruit_ILI9341(TFT_CS, TFT_DC, TFT_RST);
 Preferences prefs;
 
-const char* CLOUD_DASHBOARD_URL = "https://sinaggrid-ph.onrender.com/api/v1/dashboard?device=SG-HOUSE-01";
+const char* CLOUD_DASHBOARD_URL = "https://sinaggrid-ph.onrender.com/api/v1/iot/dashboard";
+const char* DEVICE_CODE = "SG-HOUSE-01";
+const char* DEVICE_KEY = "sinaggrid_dev_esp32_key_2026";
 
 String savedSsid = "";
 String savedPass = "";
@@ -141,6 +143,8 @@ void fetchCloudDashboard() {
   if (!http.begin(client, CLOUD_DASHBOARD_URL)) return;
 
   http.setTimeout(5000);
+  http.addHeader("x-device-code", DEVICE_CODE);
+  http.addHeader("x-device-key", DEVICE_KEY);
   int code = http.GET();
   if (code == 200) {
     String body = http.getString();

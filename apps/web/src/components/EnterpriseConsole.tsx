@@ -395,7 +395,7 @@ export function EnterpriseConsole({
                       </div>
                     </div>
 
-                    <div className="mt-3 grid grid-cols-4 gap-2 rounded-xl bg-[#090C0B] border border-white/[0.06] p-2.5 font-mono text-[11px]">
+                    <div className="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-2 rounded-xl bg-[#090C0B] border border-white/[0.06] p-2.5 font-mono text-[11px]">
                       <div>
                         <span className="block text-[9px] text-[#7C8883]">SOLAR</span>
                         <span className="text-white">{site.latest ? `${site.latest.solarPowerW.toFixed(1)}W` : '0W'}</span>
@@ -618,8 +618,8 @@ export function EnterpriseConsole({
                 />
               </div>
 
-              <div className="flex-1 min-h-0 overflow-y-auto">
-                <table className="w-full text-left text-xs">
+              <div className="flex-1 min-h-0 overflow-auto">
+                <table className="w-full min-w-[540px] text-left text-xs">
                   <thead className="sticky top-0 bg-[#090C0B] border-b border-white/[0.08] font-mono text-[10px] uppercase text-[#7C8883]">
                     <tr>
                       <th className="px-4 py-2">Timestamp</th>
@@ -629,7 +629,13 @@ export function EnterpriseConsole({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-white/[0.05] font-mono text-[11px]">
-                    {filteredLogs.map((log) => (
+                    {filteredLogs.length === 0 ? (
+                      <tr>
+                        <td colSpan={4} className="px-4 py-8 text-center text-[#7C8883]">
+                          No matching audit events yet.
+                        </td>
+                      </tr>
+                    ) : filteredLogs.map((log) => (
                       <tr key={log.id} className="hover:bg-white/[0.03]">
                         <td className="px-4 py-2 text-[#7C8883] whitespace-nowrap">
                           {new Date(log.createdAt).toLocaleString('en-PH', {

@@ -40417,9 +40417,18 @@ function normalizePlanTier(raw) {
   return "STARTER";
 }
 function signSessionToken(user) {
-  return import_jsonwebtoken.default.sign({ sub: user.id, email: user.email, role: user.role }, env.JWT_ACCESS_SECRET, {
-    expiresIn: "7d"
-  });
+  return import_jsonwebtoken.default.sign(
+    {
+      sub: user.id,
+      email: user.email,
+      role: user.role,
+      sessionVersion: user.sessionVersion
+    },
+    env.JWT_ACCESS_SECRET,
+    {
+      expiresIn: "7d"
+    }
+  );
 }
 function setSessionCookie(res, token) {
   res.cookie(SESSION_COOKIE_NAME, token, {
@@ -40441,7 +40450,7 @@ function clearSessionCookie(res) {
 async function loadAuthUserProfile(userId) {
   const db = getDb();
   const userRes = await db.query(
-    `SELECT id, email, full_name, role, organization_name, active_workspace_id, auth_provider, avatar_url, is_active, last_login_at
+    `SELECT id, email, full_name, role, organization_name, active_workspace_id, auth_provider, avatar_url, is_active, last_login_at, session_version, email_verified
      FROM users WHERE id = $1`,
     [userId]
   );
@@ -40512,7 +40521,9 @@ async function loadAuthUserProfile(userId) {
     workspaces,
     authProvider: row.auth_provider || "LOCAL",
     avatarUrl: row.avatar_url || null,
-    lastLoginAt: row.last_login_at
+    lastLoginAt: row.last_login_at,
+    sessionVersion: Number(row.session_version || 0),
+    emailVerified: Boolean(row.email_verified)
   };
 }
 async function requireAuth(req, _res, next) {
@@ -40536,6 +40547,9 @@ async function requireAuth(req, _res, next) {
     const user = await loadAuthUserProfile(decoded.sub);
     if (!user) {
       return next(new AppError(401, "ACCOUNT_INACTIVE", "Account is suspended or no longer active."));
+    }
+    if ((decoded.sessionVersion ?? 0) !== user.sessionVersion) {
+      return next(new AppError(401, "SESSION_REVOKED", "Session revoked. Please sign in again."));
     }
     req.user = user;
     return next();
@@ -40692,10 +40706,10 @@ async function registerAccount(input) {
   const slug = slugifyWorkspace(cleanWsName);
   const { userId, starterDevice } = await db.transaction(async (tx) => {
     const userRes = await tx.query(
-      `INSERT INTO users (email, password_hash, full_name, role, organization_name, is_active, last_login_at)
-       VALUES ($1, $2, $3, 'ADMIN', $4, TRUE, NOW())
+      `INSERT INTO users (email, password_hash, full_name, role, organization_name, is_active, email_verified, last_login_at)
+       VALUES ($1, $2, $3, 'ADMIN', $4, TRUE, $5, NOW())
        RETURNING id`,
-      [normalizedEmail, pwHash, cleanName, cleanWsName]
+      [normalizedEmail, pwHash, cleanName, cleanWsName, input.emailVerified ?? false]
     );
     const uid = userRes.rows[0].id;
     const wsRes = await tx.query(
@@ -40760,6 +40774,8 @@ async function loginOrRegisterWithGoogle(profile) {
       `UPDATE users
        SET google_sub = COALESCE(google_sub, $1),
            avatar_url = COALESCE($2, avatar_url),
+           email_verified = TRUE,
+           auth_provider = CASE WHEN auth_provider = 'LOCAL' THEN 'GOOGLE' ELSE auth_provider END,
            last_login_at = NOW()
        WHERE id = $3`,
       [profile.googleSub, avatarUrl, existing.id]
@@ -40787,8 +40803,8 @@ async function loginOrRegisterWithGoogle(profile) {
     const userRes = await tx.query(
       `INSERT INTO users (
          email, password_hash, full_name, role, organization_name,
-         google_sub, auth_provider, avatar_url, is_active, last_login_at
-       ) VALUES ($1, $2, $3, 'ADMIN', $4, $5, 'GOOGLE', $6, TRUE, NOW())
+         google_sub, auth_provider, avatar_url, is_active, email_verified, last_login_at
+       ) VALUES ($1, $2, $3, 'ADMIN', $4, $5, 'GOOGLE', $6, TRUE, TRUE, NOW())
        RETURNING id`,
       [normalizedEmail, unguessableHash, cleanName, defaultWorkspaceName, profile.googleSub, avatarUrl]
     );
@@ -40834,7 +40850,7 @@ async function loginWithCredentials(email, password) {
   const db = getDb();
   const normalizedEmail = email.trim().toLowerCase();
   const res = await db.query(
-    `SELECT id, email, password_hash, is_active
+    `SELECT id, email, password_hash, is_active, email_verified
      FROM users WHERE LOWER(email) = $1`,
     [normalizedEmail]
   );
@@ -40844,6 +40860,13 @@ async function loginWithCredentials(email, password) {
   }
   if (!row.is_active) {
     throw new AppError(403, "ACCOUNT_SUSPENDED", "This account has been suspended by an administrator.");
+  }
+  if (!row.email_verified) {
+    throw new AppError(
+      403,
+      "EMAIL_NOT_VERIFIED",
+      "Verify your email with Google before signing in."
+    );
   }
   const valid = await verifyPassword(password, row.password_hash);
   if (!valid) {
@@ -40940,11 +40963,14 @@ async function switchActiveWorkspace(actor, workspaceId) {
 async function recordLogoutAudit(user) {
   if (!user) return;
   const db = getDb();
-  await db.query(
-    `INSERT INTO audit_logs (workspace_id, actor_id, actor_email, action, entity_type, entity_id, details)
-     VALUES ($1, $2, $3, 'USER_LOGOUT', 'users', $4, $5)`,
-    [user.activeWorkspaceId, user.id, user.email, user.id, JSON.stringify({ role: user.role })]
-  );
+  await db.transaction(async (tx) => {
+    await tx.query("UPDATE users SET session_version = session_version + 1 WHERE id = $1", [user.id]);
+    await tx.query(
+      `INSERT INTO audit_logs (workspace_id, actor_id, actor_email, action, entity_type, entity_id, details)
+       VALUES ($1, $2, $3, 'USER_LOGOUT', 'users', $4, $5)`,
+      [user.activeWorkspaceId, user.id, user.email, user.id, JSON.stringify({ role: user.role })]
+    );
+  });
 }
 async function listTeamUsers(actor) {
   const db = getDb();
@@ -41097,6 +41123,34 @@ function toBase64Url(buf) {
 function fromBase64Url(input) {
   return Buffer.from(input, "base64url");
 }
+function challengeHash(challenge) {
+  return import_node_crypto4.default.createHash("sha256").update(challenge).digest("hex");
+}
+async function storePasskeyChallenge(params) {
+  await getDb().query(
+    `INSERT INTO passkey_challenges
+       (challenge_id, purpose, rp_id, challenge_hash, expires_at)
+     VALUES ($1, $2, $3, $4, NOW() + INTERVAL '5 minutes')`,
+    [params.challengeId, params.purpose, params.rpId, challengeHash(params.challenge)]
+  );
+}
+async function consumePasskeyChallenge(params) {
+  const res = await getDb().query(
+    `UPDATE passkey_challenges
+     SET consumed_at = NOW()
+     WHERE challenge_id = $1
+       AND purpose = $2
+       AND rp_id = $3
+       AND challenge_hash = $4
+       AND consumed_at IS NULL
+       AND expires_at > NOW()
+     RETURNING challenge_id`,
+    [params.challengeId, params.purpose, params.rpId, challengeHash(params.challenge)]
+  );
+  if (res.rows.length === 0) {
+    throw new AppError(401, "CHALLENGE_REUSED", "Passkey challenge expired or already used.");
+  }
+}
 function extractRpIdFromHost(rawHost) {
   const cleaned = (rawHost || "localhost").split(",")[0].trim().split(":")[0].toLowerCase();
   return cleaned || "localhost";
@@ -41104,6 +41158,7 @@ function extractRpIdFromHost(rawHost) {
 async function buildPasskeyRegisterOptions(params) {
   const db = getDb();
   const challenge = toBase64Url(import_node_crypto4.default.randomBytes(32));
+  const challengeId = toBase64Url(import_node_crypto4.default.randomBytes(32));
   let userHandle;
   let userEmail;
   let userDisplayName;
@@ -41136,6 +41191,7 @@ async function buildPasskeyRegisterOptions(params) {
   const claims = {
     typ: "webauthn_challenge",
     purpose: "register",
+    challengeId,
     challenge,
     rpId: params.rpId,
     existingUserId: params.existingUser?.id,
@@ -41146,6 +41202,12 @@ async function buildPasskeyRegisterOptions(params) {
       cityId: params.newAccount.cityId || "tacloban"
     } : void 0
   };
+  await storePasskeyChallenge({
+    challengeId,
+    purpose: "register",
+    rpId: params.rpId,
+    challenge
+  });
   const challengeToken = import_jsonwebtoken2.default.sign(claims, env.JWT_ACCESS_SECRET, { expiresIn: "5m" });
   return {
     challengeToken,
@@ -41230,6 +41292,12 @@ async function verifyPasskeyRegistration(input) {
   if (claims.typ !== "webauthn_challenge" || claims.purpose !== "register") {
     throw new AppError(401, "INVALID_CHALLENGE", "Invalid Passkey registration token.");
   }
+  await consumePasskeyChallenge({
+    challengeId: claims.challengeId,
+    purpose: "register",
+    rpId: claims.rpId,
+    challenge: claims.challenge
+  });
   const { signCount } = verifyClientDataAndAuthData({
     clientDataJSON: input.clientDataJSON,
     authenticatorData: input.authenticatorData,
@@ -41264,7 +41332,8 @@ async function verifyPasskeyRegistration(input) {
       email: claims.newAccount.email,
       password: `Pk_${generateSecureToken(20)}!`,
       workspaceName: claims.newAccount.workspaceName,
-      cityId: claims.newAccount.cityId
+      cityId: claims.newAccount.cityId,
+      emailVerified: true
     });
     user = reg.user;
     token = reg.token;
@@ -41300,6 +41369,7 @@ async function verifyPasskeyRegistration(input) {
 async function buildPasskeyLoginOptions(params) {
   const db = getDb();
   const challenge = toBase64Url(import_node_crypto4.default.randomBytes(32));
+  const challengeId = toBase64Url(import_node_crypto4.default.randomBytes(32));
   const credIds = new Set(params.knownCredentialIds?.filter(Boolean) ?? []);
   if (params.email && params.email.trim()) {
     const res = await db.query(
@@ -41314,9 +41384,16 @@ async function buildPasskeyLoginOptions(params) {
   const claims = {
     typ: "webauthn_challenge",
     purpose: "authenticate",
+    challengeId,
     challenge,
     rpId: params.rpId
   };
+  await storePasskeyChallenge({
+    challengeId,
+    purpose: "authenticate",
+    rpId: params.rpId,
+    challenge
+  });
   const challengeToken = import_jsonwebtoken2.default.sign(claims, env.JWT_ACCESS_SECRET, { expiresIn: "5m" });
   return {
     challengeToken,
@@ -41342,6 +41419,12 @@ async function verifyPasskeyAuthentication(input) {
   if (claims.typ !== "webauthn_challenge" || claims.purpose !== "authenticate") {
     throw new AppError(401, "INVALID_CHALLENGE", "Invalid Passkey sign-in token.");
   }
+  await consumePasskeyChallenge({
+    challengeId: claims.challengeId,
+    purpose: "authenticate",
+    rpId: claims.rpId,
+    challenge: claims.challenge
+  });
   const db = getDb();
   const keyRes = await db.query(
     `SELECT pk.id, pk.user_id, pk.public_key_spki, pk.sign_count::text AS sign_count, u.is_active
@@ -41638,6 +41721,13 @@ async function ingestOfflineBatch(deviceCode, apiKey, readings) {
     return { syncedCount };
   });
 }
+async function getIoTDashboard(deviceCode, apiKey) {
+  const db = getDb();
+  await db.transaction(async (tx) => {
+    await authenticateDevice(tx, deviceCode, apiKey);
+  });
+  return getDashboardSnapshot(deviceCode.trim());
+}
 async function getDashboardSnapshot(deviceCode = "SG-HOUSE-01") {
   const db = getDb();
   const devRes = await db.query("SELECT * FROM devices WHERE device_code = $1", [deviceCode]);
@@ -41724,6 +41814,7 @@ async function getDashboardSnapshot(deviceCode = "SG-HOUSE-01") {
       deviceCode: dev.device_code,
       houseName: dev.house_name,
       locationLabel: dev.location_label,
+      cityId: dev.city_id || "tacloban",
       batteryCapacityWh: Number(dev.battery_capacity_wh),
       reserveSocPct: Number(dev.reserve_soc_pct),
       utilityRatePhp: Number(dev.utility_rate_php),
@@ -41758,11 +41849,11 @@ async function getDashboardSnapshot(deviceCode = "SG-HOUSE-01") {
     recentCommands: cmdsRes.rows
   };
 }
-async function updateZoneControl(deviceCode, channelNum, updates) {
+async function updateZoneControl(deviceCode, channelNum, updates, actor) {
   const db = getDb();
   return db.transaction(async (tx) => {
     const devRes = await tx.query(
-      "SELECT id FROM devices WHERE device_code = $1",
+      "SELECT id, workspace_id FROM devices WHERE device_code = $1",
       [deviceCode]
     );
     const dev = devRes.rows[0];
@@ -41807,9 +41898,15 @@ async function updateZoneControl(deviceCode, channelNum, updates) {
       ]
     );
     await tx.query(
-      `INSERT INTO audit_logs (actor_email, action, entity_type, entity_id, details)
-       VALUES ('homeowner@sinaggrid.ph', 'ZONE_CONTROL_UPDATED', 'load_zones', $1, $2)`,
-      [zone.id, JSON.stringify({ channelNum, nextState, nextManual, nextShed, nextRestore })]
+      `INSERT INTO audit_logs (workspace_id, actor_id, actor_email, action, entity_type, entity_id, details)
+       VALUES ($1, $2, $3, 'ZONE_CONTROL_UPDATED', 'load_zones', $4, $5)`,
+      [
+        actor?.activeWorkspaceId ?? dev.workspace_id,
+        actor?.id ?? null,
+        actor?.email ?? "operator@sinaggrid.ph",
+        zone.id,
+        JSON.stringify({ deviceCode, channelNum, nextState, nextManual, nextShed, nextRestore })
+      ]
     );
     return { updated: true };
   });
@@ -41921,6 +42018,81 @@ async function runHardwareSimulation(deviceCode, scenario) {
     }
     const res = await recordTelemetryTx(tx, dev, p);
     return { scenario, operatingMode: res.operatingMode };
+  });
+}
+async function runCustomSimulation(deviceCode, input, actor) {
+  const db = getDb();
+  return db.transaction(async (tx) => {
+    const devRes = await tx.query(
+      "SELECT id, workspace_id, reserve_soc_pct, total_solar_kwh, battery_capacity_wh FROM devices WHERE device_code = $1",
+      [deviceCode]
+    );
+    const dev = devRes.rows[0];
+    if (!dev) throw new AppError(404, "DEVICE_NOT_FOUND", "Device not found.");
+    if (input.resetOverrides !== false) {
+      await tx.query("UPDATE load_zones SET manual_override = FALSE WHERE device_id = $1", [dev.id]);
+    }
+    const isLarge = Number(dev.battery_capacity_wh) >= 500;
+    const nominalSolarV = isLarge ? 48 : 5.6;
+    const solarVoltageV = input.solarPowerW <= 0.1 ? 0.5 : nominalSolarV;
+    const solarCurrentA = Number((input.solarPowerW / solarVoltageV).toFixed(2));
+    const zonesAfterShed = await applyPriorityLoadShedding(
+      tx,
+      dev.id,
+      input.batterySocPct,
+      input.tempCelsius,
+      Number(dev.reserve_soc_pct)
+    );
+    const activeWatts = Math.max(
+      0.8,
+      zonesAfterShed.filter((z) => z.current_state).reduce((s, z) => s + Number(z.estimated_watts), 0)
+    );
+    const loadVoltageV = isLarge ? 48 : 5;
+    const loadCurrentA = Number((activeWatts / loadVoltageV).toFixed(2));
+    const batteryVoltageV = isLarge ? Number((46 + input.batterySocPct / 100 * 8).toFixed(2)) : Number((3.3 + input.batterySocPct / 100 * 0.9).toFixed(2));
+    if (input.batterySocPct >= 75 && input.tempCelsius < 45) {
+      await tx.query(
+        "UPDATE alerts_events SET resolved = TRUE, resolved_at = NOW() WHERE device_id = $1 AND resolved = FALSE",
+        [dev.id]
+      );
+    }
+    const res = await recordTelemetryTx(tx, dev, {
+      solarVoltageV,
+      solarCurrentA,
+      loadVoltageV,
+      loadCurrentA,
+      batteryVoltageV,
+      batterySocPct: input.batterySocPct,
+      tempCelsius: input.tempCelsius,
+      ldrLightPct: input.ldrLightPct
+    });
+    if (actor) {
+      await tx.query(
+        `INSERT INTO audit_logs (workspace_id, actor_id, actor_email, action, entity_type, entity_id, details)
+         VALUES ($1, $2, $3, 'CUSTOM_SIMULATION_APPLIED', 'devices', $4, $5)`,
+        [
+          actor.activeWorkspaceId ?? dev.workspace_id,
+          actor.id,
+          actor.email,
+          deviceCode,
+          JSON.stringify({
+            batterySocPct: input.batterySocPct,
+            solarPowerW: input.solarPowerW,
+            tempCelsius: input.tempCelsius,
+            operatingMode: res.operatingMode
+          })
+        ]
+      );
+    }
+    return {
+      operatingMode: res.operatingMode,
+      zones: res.zones.map((z) => ({
+        channelNum: z.channel_num,
+        priorityTier: z.priority_tier,
+        currentState: z.current_state,
+        shedByAutomation: z.shed_by_automation
+      }))
+    };
   });
 }
 
@@ -42528,6 +42700,106 @@ async function buildExecutiveReport(deviceCode, actor) {
   return { ...corePayload, integritySha256 };
 }
 
+// src/services/kinetiq.service.ts
+var import_node_crypto5 = require("node:crypto");
+function hashApiKey(apiKey) {
+  return (0, import_node_crypto5.createHash)("sha256").update(apiKey).digest("hex");
+}
+async function authenticateEdgeDevice(deviceCode, apiKey) {
+  const db = getDb();
+  const result = await db.query(
+    `SELECT id FROM kinetiq_edge_devices
+     WHERE device_code = $1 AND api_key_hash = $2`,
+    [deviceCode.trim(), hashApiKey(apiKey)]
+  );
+  if (!result.rows[0]) {
+    throw new AppError(401, "INVALID_EDGE_CREDENTIALS", "Invalid Kinetiq Edge credentials.");
+  }
+  return result.rows[0].id;
+}
+async function ingestKinetiqTelemetry(deviceCode, apiKey, input) {
+  const db = getDb();
+  const deviceId = await authenticateEdgeDevice(deviceCode, apiKey);
+  const recordedAt = input.recordedAt ? new Date(input.recordedAt) : /* @__PURE__ */ new Date();
+  if (Number.isNaN(recordedAt.getTime())) {
+    throw new AppError(400, "INVALID_RECORDED_AT", "The hardware timestamp is invalid.");
+  }
+  const result = await db.query(
+    `INSERT INTO kinetiq_edge_readings (
+       device_id, session_id, athlete_id, rep_count, acceleration_peak_g,
+       room_temp_c, humidity_pct, battery_pct, signal_strength,
+       synced_from_offline, recorded_at
+     )
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+     RETURNING id::text, session_id, athlete_id, rep_count,
+       acceleration_peak_g, room_temp_c, humidity_pct, battery_pct,
+       signal_strength, synced_from_offline, recorded_at`,
+    [
+      deviceId,
+      input.sessionId,
+      input.athleteId,
+      input.repCount,
+      input.accelerationPeakG,
+      input.roomTempC,
+      input.humidityPct,
+      input.batteryPct,
+      input.signalStrength,
+      input.syncedFromOffline ?? false,
+      recordedAt
+    ]
+  );
+  await db.query(
+    `UPDATE kinetiq_edge_devices
+     SET is_online = TRUE, last_seen_at = NOW(), firmware_version = COALESCE($2, firmware_version)
+     WHERE id = $1`,
+    [deviceId, null]
+  );
+  const row = result.rows[0];
+  return {
+    id: row.id,
+    sessionId: row.session_id,
+    athleteId: row.athlete_id,
+    repCount: row.rep_count,
+    accelerationPeakG: Number(row.acceleration_peak_g),
+    roomTempC: Number(row.room_temp_c),
+    humidityPct: Number(row.humidity_pct),
+    batteryPct: Number(row.battery_pct),
+    signalStrength: row.signal_strength,
+    syncedFromOffline: row.synced_from_offline,
+    recordedAt: row.recorded_at
+  };
+}
+async function getLatestKinetiqTelemetry(deviceCode, apiKey) {
+  const db = getDb();
+  const deviceId = await authenticateEdgeDevice(deviceCode, apiKey);
+  const result = await db.query(
+    `SELECT session_id, athlete_id, rep_count, acceleration_peak_g,
+       room_temp_c, humidity_pct, battery_pct, signal_strength,
+       synced_from_offline, recorded_at
+     FROM kinetiq_edge_readings
+     WHERE device_id = $1
+     ORDER BY recorded_at DESC
+     LIMIT 1`,
+    [deviceId]
+  );
+  if (!result.rows[0]) {
+    return null;
+  }
+  const row = result.rows[0];
+  return {
+    sessionId: row.session_id,
+    athleteId: row.athlete_id,
+    repCount: row.rep_count,
+    accelerationPeakG: Number(row.acceleration_peak_g),
+    roomTempC: Number(row.room_temp_c),
+    humidityPct: Number(row.humidity_pct),
+    batteryPct: Number(row.battery_pct),
+    signalStrength: row.signal_strength,
+    syncedFromOffline: row.synced_from_offline,
+    recordedAt: row.recorded_at
+  };
+}
+
 // src/routes/index.ts
 var v1Router = (0, import_express.Router)();
 var loginLimiter = lib_default({
@@ -42580,9 +42852,14 @@ var registerSchema = external_exports.object({
 v1Router.post("/auth/register", loginLimiter, async (req, res, next) => {
   try {
     const b = registerSchema.parse(req.body);
-    const { user, token, starterDevice } = await registerAccount(b);
-    setSessionCookie(res, token);
-    res.status(201).json({ data: { user, starterDevice } });
+    const { user, starterDevice } = await registerAccount(b);
+    res.status(201).json({
+      data: {
+        verificationRequired: true,
+        email: user.email,
+        starterDevice
+      }
+    });
   } catch (err) {
     next(err);
   }
@@ -42597,7 +42874,7 @@ v1Router.post("/auth/login", loginLimiter, async (req, res, next) => {
     next(err);
   }
 });
-v1Router.post("/auth/logout", async (req, res, next) => {
+v1Router.post("/auth/logout", requireAuth, async (req, res, next) => {
   try {
     await recordLogoutAudit(req.user);
     clearSessionCookie(res);
@@ -42709,19 +42986,14 @@ v1Router.post("/auth/passkey/login-verify", loginLimiter, async (req, res, next)
   }
 });
 var OAUTH_STATE_COOKIE = "sinaggrid_oauth_state";
-function resolvePublicAppOrigin(req) {
+function resolvePublicAppOrigin() {
   if (env.PUBLIC_APP_URL.trim()) {
     return env.PUBLIC_APP_URL.trim().replace(/\/+$/, "");
   }
-  if (env.NODE_ENV === "production") {
-    const proto = req.headers["x-forwarded-proto"]?.toString().split(",")[0]?.trim() || req.protocol;
-    const host = req.headers["x-forwarded-host"]?.toString().split(",")[0]?.trim() || req.get("host");
-    return `${proto}://${host}`;
-  }
   return env.CORS_ORIGIN.split(",")[0].trim().replace(/\/+$/, "");
 }
-v1Router.get("/auth/providers", (req, res) => {
-  const origin = resolvePublicAppOrigin(req);
+v1Router.get("/auth/providers", (_req, res) => {
+  const origin = resolvePublicAppOrigin();
   res.json({
     data: {
       googleEnabled: isGoogleOAuthConfigured(),
@@ -42729,8 +43001,8 @@ v1Router.get("/auth/providers", (req, res) => {
     }
   });
 });
-v1Router.get("/auth/google", (req, res) => {
-  const origin = resolvePublicAppOrigin(req);
+v1Router.get("/auth/google", (_req, res) => {
+  const origin = resolvePublicAppOrigin();
   if (!isGoogleOAuthConfigured()) {
     res.redirect(`${origin}/?auth_error=google_not_configured`);
     return;
@@ -42755,7 +43027,7 @@ v1Router.get("/auth/google", (req, res) => {
   res.redirect(`https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`);
 });
 v1Router.get("/auth/google/callback", async (req, res) => {
-  const origin = resolvePublicAppOrigin(req);
+  const origin = resolvePublicAppOrigin();
   const clearState = () => res.clearCookie(OAUTH_STATE_COOKIE, {
     httpOnly: true,
     sameSite: "lax",
@@ -42882,7 +43154,7 @@ v1Router.patch(
       await assertDeviceInWorkspace(req.params.code, req.user.activeWorkspaceId);
       const b = zoneUpdateSchema.parse(req.body);
       const channel = Number.parseInt(req.params.channel, 10);
-      res.json({ data: await updateZoneControl(req.params.code, channel, b) });
+      res.json({ data: await updateZoneControl(req.params.code, channel, b, req.user) });
     } catch (err) {
       next(err);
     }
@@ -42927,6 +43199,27 @@ v1Router.post(
       await assertDeviceInWorkspace(req.params.code, req.user.activeWorkspaceId);
       const b = simSchema.parse(req.body);
       res.json({ data: await runHardwareSimulation(req.params.code, b.scenario) });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+var customSimSchema = external_exports.object({
+  batterySocPct: external_exports.coerce.number().min(0).max(100),
+  solarPowerW: external_exports.coerce.number().min(0).max(5e3),
+  tempCelsius: external_exports.coerce.number().min(10).max(75),
+  ldrLightPct: external_exports.coerce.number().min(0).max(100).default(50),
+  resetOverrides: external_exports.boolean().optional()
+});
+v1Router.post(
+  "/devices/:code/simulate-custom",
+  requireAuth,
+  requireRole("ADMIN", "OPERATOR"),
+  async (req, res, next) => {
+    try {
+      await assertDeviceInWorkspace(req.params.code, req.user.activeWorkspaceId);
+      const b = customSimSchema.parse(req.body);
+      res.json({ data: await runCustomSimulation(req.params.code, b, req.user) });
     } catch (err) {
       next(err);
     }
@@ -43099,6 +43392,48 @@ v1Router.post("/iot/sync-batch", async (req, res, next) => {
     next(err);
   }
 });
+v1Router.get("/iot/dashboard", async (req, res, next) => {
+  try {
+    const code = String(req.headers["x-device-code"] ?? "");
+    const apiKey = String(req.headers["x-device-key"] ?? "");
+    res.json({ data: await getIoTDashboard(code, apiKey) });
+  } catch (err) {
+    next(err);
+  }
+});
+var kinetiqTelemetrySchema = external_exports.object({
+  sessionId: external_exports.string().min(1).max(64),
+  athleteId: external_exports.string().min(1).max(64),
+  repCount: external_exports.coerce.number().int().min(0).max(1e3),
+  accelerationPeakG: external_exports.coerce.number().min(0).max(20),
+  roomTempC: external_exports.coerce.number().min(-20).max(120),
+  humidityPct: external_exports.coerce.number().min(0).max(100),
+  batteryPct: external_exports.coerce.number().min(0).max(100),
+  signalStrength: external_exports.coerce.number().int().min(-100).max(0),
+  syncedFromOffline: external_exports.boolean().optional(),
+  recordedAt: external_exports.string().optional()
+});
+v1Router.post("/kinetiq/telemetry", async (req, res, next) => {
+  try {
+    const code = String(req.headers["x-device-code"] ?? "");
+    const apiKey = String(req.headers["x-device-key"] ?? "");
+    const parsed = kinetiqTelemetrySchema.parse(req.body);
+    res.status(201).json({
+      data: await ingestKinetiqTelemetry(code, apiKey, parsed)
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+v1Router.get("/kinetiq/edge/latest", async (req, res, next) => {
+  try {
+    const code = String(req.headers["x-device-code"] ?? "");
+    const apiKey = String(req.headers["x-device-key"] ?? "");
+    res.json({ data: await getLatestKinetiqTelemetry(code, apiKey) });
+  } catch (err) {
+    next(err);
+  }
+});
 
 // src/app.ts
 var import_meta2 = {};
@@ -43136,7 +43471,7 @@ function createApp() {
   app.use(
     (0, import_cors.default)({
       origin: (origin, cb) => {
-        if (!origin || origins.includes(origin) || origin.endsWith(".onrender.com") || origin.endsWith(".vercel.app") || env.NODE_ENV !== "production") {
+        if (!origin || origins.includes(origin) || env.NODE_ENV !== "production") {
           cb(null, true);
         } else {
           cb(new Error("CORS blocked"));
@@ -43354,6 +43689,115 @@ CREATE TABLE IF NOT EXISTS user_passkeys (
 );
 CREATE INDEX IF NOT EXISTS idx_user_passkeys_user ON user_passkeys(user_id);
     `
+  ],
+  [
+    "006_security_hardening.sql",
+    `
+ALTER TABLE users
+  ADD COLUMN IF NOT EXISTS session_version BIGINT NOT NULL DEFAULT 0;
+
+CREATE TABLE IF NOT EXISTS passkey_challenges (
+  challenge_id VARCHAR(64) PRIMARY KEY,
+  purpose VARCHAR(24) NOT NULL CHECK (purpose IN ('register', 'authenticate')),
+  rp_id VARCHAR(255) NOT NULL,
+  challenge_hash CHAR(64) NOT NULL,
+  expires_at TIMESTAMPTZ NOT NULL,
+  consumed_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_passkey_challenges_expiry
+  ON passkey_challenges(expires_at);
+    `
+  ],
+  [
+    "007_email_verification.sql",
+    `
+ALTER TABLE users
+  ADD COLUMN IF NOT EXISTS email_verified BOOLEAN NOT NULL DEFAULT FALSE;
+
+UPDATE users
+SET email_verified = TRUE
+WHERE auth_provider = 'GOOGLE'
+   OR google_sub IS NOT NULL;
+    `
+  ],
+  [
+    "008_kinetiq_edge.sql",
+    `
+CREATE TABLE IF NOT EXISTS kinetiq_edge_devices (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  device_code VARCHAR(40) NOT NULL UNIQUE,
+  api_key_hash CHAR(64) NOT NULL,
+  label VARCHAR(120) NOT NULL DEFAULT 'Kinetiq Edge',
+  firmware_version VARCHAR(32) NOT NULL DEFAULT '1.0.0-edge',
+  is_online BOOLEAN NOT NULL DEFAULT FALSE,
+  last_seen_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS kinetiq_edge_readings (
+  id BIGSERIAL PRIMARY KEY,
+  device_id UUID NOT NULL REFERENCES kinetiq_edge_devices(id) ON DELETE CASCADE,
+  session_id VARCHAR(64) NOT NULL,
+  athlete_id VARCHAR(64) NOT NULL,
+  rep_count INT NOT NULL CHECK (rep_count >= 0),
+  acceleration_peak_g NUMERIC(6, 3) NOT NULL CHECK (acceleration_peak_g >= 0),
+  room_temp_c NUMERIC(5, 2) NOT NULL,
+  humidity_pct NUMERIC(5, 2) NOT NULL CHECK (humidity_pct BETWEEN 0 AND 100),
+  battery_pct NUMERIC(5, 2) NOT NULL CHECK (battery_pct BETWEEN 0 AND 100),
+  signal_strength INT NOT NULL,
+  synced_from_offline BOOLEAN NOT NULL DEFAULT FALSE,
+  recorded_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_kinetiq_edge_device_time
+  ON kinetiq_edge_readings(device_id, recorded_at DESC);
+
+INSERT INTO kinetiq_edge_devices (device_code, api_key_hash, label)
+VALUES (
+  'KINETIQ-EDGE-01',
+  '92076490a20e3daafac9ce95ab154f7b9af9b85ae8d145d71b79210c202730e1',
+  'Kinetiq Edge \xB7 Capstone Demo'
+)
+ON CONFLICT (device_code) DO NOTHING;
+    `
+  ],
+  [
+    "008_disable_seed_accounts.sql",
+    `
+UPDATE users
+SET is_active = FALSE,
+    password_hash = 'disabled$' || gen_random_uuid()::text
+WHERE LOWER(email) IN (
+  'admin@sinaggrid.ph',
+  'operator@sinaggrid.ph',
+  'viewer@sinaggrid.ph',
+  'homeowner@sinaggrid.ph'
+);
+    `
+  ],
+  [
+    "009_restore_demo_accounts.sql",
+    `
+UPDATE users
+SET is_active = TRUE,
+    email_verified = TRUE,
+    password_hash = CASE LOWER(email)
+      WHEN 'admin@sinaggrid.ph'
+        THEN 'scrypt$c87af7d0455fe494beeed60342298a34$2eae4b8bcabb2c93e2a962707a2035fae3b29cf25ec3c47ab229100d1a924eba983d3d9c4bff602acedfcf71305da33c3e36d9a9d08e7b0e4e07c75c0aa9bab6'
+      WHEN 'operator@sinaggrid.ph'
+        THEN 'scrypt$71893ba31567d50c87671182482f800f$b88efcb4570c190f11636a732af8df72b42a8a5872669cd4131f0798a81318a1b3bfa15846ed93e70cbdf9a07f447fc5bf0ca11138a7df07400e56437470bfca'
+      WHEN 'viewer@sinaggrid.ph'
+        THEN 'scrypt$8893a38269e9d7aa638197cf92f573eb$f2faa7a10ffb87ce745be35a7b1a75b20d359a27af506499153c98454faf4d59c45b8439bf7a7d85b087278d96873e554b0f2a245066d29aa8febeb7705a7aa2'
+      ELSE password_hash
+    END
+WHERE LOWER(email) IN (
+  'admin@sinaggrid.ph',
+  'operator@sinaggrid.ph',
+  'viewer@sinaggrid.ph'
+);
+    `
   ]
 ];
 function loadMigrationEntries() {
@@ -43456,6 +43900,15 @@ async function ensureEnterpriseAccountsAndFleet(db) {
     );
     if (a.role === "ADMIN") adminId = ins.rows[0].id;
   }
+  await db.query(
+    `UPDATE users SET email_verified = TRUE
+     WHERE LOWER(email) IN (
+       'admin@sinaggrid.ph',
+       'operator@sinaggrid.ph',
+       'viewer@sinaggrid.ph',
+       'homeowner@sinaggrid.ph'
+     )`
+  );
   const corpExists = await db.query(
     "SELECT id FROM devices WHERE device_code = $1",
     ["SG-CORP-02"]
@@ -43569,13 +44022,16 @@ async function seedDatabase(db = getDb()) {
   await runMigrations(db);
   const existing = await db.query("SELECT COUNT(*)::text AS c FROM devices");
   if (Number(existing.rows[0].c) > 0) {
-    await ensureEnterpriseAccountsAndFleet(db);
+    if (env.NODE_ENV !== "production") {
+      await ensureEnterpriseAccountsAndFleet(db);
+    }
     return false;
   }
+  if (env.NODE_ENV === "production") return false;
   const pwHash = await hashPassword("SinagGrid@2026!");
   const userRes = await db.query(
-    `INSERT INTO users (email, password_hash, full_name, role)
-     VALUES ('homeowner@sinaggrid.ph', $1, 'John Paul (Prototype Owner)', 'HOMEOWNER')
+    `INSERT INTO users (email, password_hash, full_name, role, email_verified)
+     VALUES ('homeowner@sinaggrid.ph', $1, 'John Paul (Prototype Owner)', 'HOMEOWNER', TRUE)
      RETURNING id`,
     [pwHash]
   );

@@ -193,7 +193,7 @@ erDiagram
 sinaggrid-ph/
 ├── apps/
 │   ├── api/                           # Backend REST & IoT Server (Express + TypeScript)
-│   │   ├── migrations/                # Ordered SQL schema migrations (001–004)
+│   │   ├── migrations/                # Ordered SQL schema migrations (001–009)
 │   │   ├── src/
 │   │   │   ├── config/env.ts          # Zod-validated env + production secret guard
 │   │   │   ├── db/                    # Dual Postgres/PGlite client, migrator, idempotent seeder
@@ -203,7 +203,7 @@ sinaggrid-ph/
 │   │   │   ├── utils/crypto.ts        # scrypt password hashing + SHA-256 helpers
 │   │   │   ├── app.ts                 # Express app, Helmet CSP, CORS, PWA static serving
 │   │   │   └── server.ts              # Boot, migrations, seed, graceful shutdown
-│   │   └── tests/sinaggrid.test.ts    # 7 Vitest + Supertest integration tests
+│   │   └── tests/sinaggrid.test.ts    # 8 Vitest + Supertest integration tests
 │   └── web/                           # Frontend Installable PWA (React 19 + Vite + Tailwind v4)
 │       ├── public/
 │       │   ├── icons/                 # Custom PNG (180/192/512/maskable) & SVG app icons
@@ -255,3 +255,4 @@ sinaggrid-ph/
 | **Team & Audit** | `GET /admin/audit-logs` | `ADMIN` | Query workspace-scoped immutable security & operations audit trail |
 | **IoT Edge** | `POST /iot/telemetry` | `X-Device-Code` + `X-Device-Key` | Ingest live ESP32 readings, run load-shedding, return desired relay states |
 | **IoT Edge** | `POST /iot/sync-batch` | `X-Device-Code` + `X-Device-Key` | Ingest buffered LittleFS offline readings (up to 100 per burst) |
+| **IoT Edge** | `GET /iot/dashboard` | `X-Device-Code` + `X-Device-Key` | Return device-authenticated dashboard state for ESP32 displays |

@@ -55,6 +55,13 @@ describe('SinagGrid PH — ESP32 Telemetry Auth, Priority Load-Shedding & Offlin
       });
     expect(ok.status).toBe(201);
     expect(ok.body.data.operatingMode).toBe('SOLAR_SURPLUS');
+
+    const dashboard = await request(app)
+      .get('/api/v1/iot/dashboard')
+      .set('x-device-code', DEMO_DEVICE_CODE)
+      .set('x-device-key', DEMO_DEVICE_API_KEY);
+    expect(dashboard.status).toBe(200);
+    expect(dashboard.body.data.device.deviceCode).toBe(DEMO_DEVICE_CODE);
   });
 
   it('automatically sheds Tier 3 (<65%) and Tier 2 (<40%) during brownout while keeping Tier 1 Critical ON', async () => {
@@ -287,13 +294,44 @@ describe('SinagGrid PH — ESP32 Telemetry Auth, Priority Load-Shedding & Offlin
       cityId: 'tacloban',
     });
     expect(regRes.status).toBe(201);
-    const { user: u1, starterDevice: dev1 } = regRes.body.data as {
-      user: { activeWorkspaceId: string; role: string; workspaces: Array<{ id: string; name: string }> };
+    const { verificationRequired, email: registeredEmail, starterDevice: dev1 } =
+      regRes.body.data as {
+      verificationRequired: boolean;
+      email: string;
       starterDevice: { deviceCode: string; oneTimeApiKey: string };
+    };
+    expect(verificationRequired).toBe(true);
+    expect(registeredEmail).toBe('paul.founder@leytegrid.ph');
+    expect(dev1.oneTimeApiKey.startsWith('sg_live_')).toBe(true);
+
+    const unverifiedLogin = await founder.post('/api/v1/auth/login').send({
+      email: registeredEmail,
+      password: 'StrongPassword@2026!',
+    });
+    expect(unverifiedLogin.status).toBe(403);
+    expect(unverifiedLogin.body.error.code).toBe('EMAIL_NOT_VERIFIED');
+
+    const googleVerified = await loginOrRegisterWithGoogle({
+      googleSub: 'google-sub-founder-leyte',
+      email: registeredEmail,
+      fullName: 'Paul Founder',
+      avatarUrl: null,
+    });
+    expect(googleVerified.isNewUser).toBe(false);
+    expect(googleVerified.user.emailVerified).toBe(true);
+
+    const verifiedLogin = await founder.post('/api/v1/auth/login').send({
+      email: registeredEmail,
+      password: 'StrongPassword@2026!',
+    });
+    expect(verifiedLogin.status).toBe(200);
+    const u1 = verifiedLogin.body.data.user as {
+      activeWorkspaceId: string;
+      role: string;
+      workspaces: Array<{ id: string; name: string }>;
     };
     expect(u1.role).toBe('ADMIN');
     expect(u1.workspaces).toHaveLength(1);
-    expect(dev1.oneTimeApiKey.startsWith('sg_live_')).toBe(true);
 
     // 2. Strict isolation: founder CANNOT read or mutate Demo workspace's SG-HOUSE-01!
     const crossRead = await founder.get(`/api/v1/dashboard?device=${DEMO_DEVICE_CODE}`);
@@ -353,6 +391,7 @@ describe('SinagGrid PH — ESP32 Telemetry Auth, Priority Load-Shedding & Offlin
     });
     expect(first.isNewUser).toBe(true);
     expect(first.user.authProvider).toBe('GOOGLE');
+    expect(first.user.emailVerified).toBe(true);
     expect(first.user.workspaces).toHaveLength(1);
     expect(first.starterDevice?.oneTimeApiKey.startsWith('sg_live_')).toBe(true);
 
@@ -365,6 +404,7 @@ describe('SinagGrid PH — ESP32 Telemetry Auth, Priority Load-Shedding & Offlin
     expect(second.isNewUser).toBe(false);
     expect(second.user.id).toBe(first.user.id);
     expect(second.user.activeWorkspaceId).toBe(first.user.activeWorkspaceId);
+    expect(second.user.emailVerified).toBe(true);
     expect(second.user.workspaces).toHaveLength(1);
   });
 
@@ -460,13 +500,39 @@ describe('SinagGrid PH — ESP32 Telemetry Auth, Priority Load-Shedding & Offlin
     });
     expect(forgedRes.status).toBe(401);
 
+    // A fresh challenge is required after the failed attempt because challenges are single-use.
+    const freshLoginOptRes = await loginAgent
+      .post('/api/v1/auth/passkey/login-options')
+      .set('Origin', 'http://localhost:5174')
+      .send({ knownCredentialIds: [credentialId] });
+    expect(freshLoginOptRes.status).toBe(200);
+    const { challengeToken: freshAuthToken, options: freshAuthOpts } =
+      freshLoginOptRes.body.data as {
+        challengeToken: string;
+        options: { challenge: string };
+      };
+
+    const freshClientData = Buffer.from(
+      JSON.stringify({
+        type: 'webauthn.get',
+        challenge: freshAuthOpts.challenge,
+        origin: 'http://localhost:5174',
+      })
+    );
+    const freshClientDataHash = crypto.createHash('sha256').update(freshClientData).digest();
+    const freshSignature = crypto.sign(
+      'sha256',
+      Buffer.concat([getAuthData, freshClientDataHash]),
+      privateKey
+    );
+
     // Real cryptographic signature succeeds with 200 + active session cookie!
     const okLoginRes = await loginAgent.post('/api/v1/auth/passkey/login-verify').send({
-      challengeToken: authToken,
+      challengeToken: freshAuthToken,
       credentialId,
-      clientDataJSON: getClientData.toString('base64url'),
+      clientDataJSON: freshClientData.toString('base64url'),
       authenticatorData: getAuthData.toString('base64url'),
-      signature: signature.toString('base64url'),
+      signature: freshSignature.toString('base64url'),
     });
     expect(okLoginRes.status).toBe(200);
     expect(okLoginRes.body.data.user.email).toBe('paul.passkey@leyte.ph');
@@ -474,5 +540,46 @@ describe('SinagGrid PH — ESP32 Telemetry Auth, Priority Load-Shedding & Offlin
     const meRes = await loginAgent.get('/api/v1/auth/me');
     expect(meRes.status).toBe(200);
     expect(meRes.body.data.user.email).toBe('paul.passkey@leyte.ph');
+
+    const replayRes = await loginAgent.post('/api/v1/auth/passkey/login-verify').send({
+      challengeToken: freshAuthToken,
+      credentialId,
+      clientDataJSON: freshClientData.toString('base64url'),
+      authenticatorData: getAuthData.toString('base64url'),
+      signature: freshSignature.toString('base64url'),
+    });
+    expect(replayRes.status).toBe(401);
+    expect(replayRes.body.error.code).toBe('CHALLENGE_REUSED');
+
+    const logoutRes = await loginAgent.post('/api/v1/auth/logout');
+    expect(logoutRes.status).toBe(200);
+    const revokedMeRes = await loginAgent.get('/api/v1/auth/me');
+    expect(revokedMeRes.status).toBe(401);
+  });
+
+  it('supports interactive custom telemetry simulation with RBAC enforcement and returns device cityId', async () => {
+    const viewer = request.agent(app);
+    await viewer
+      .post('/api/v1/auth/login')
+      .send({ email: 'viewer@sinaggrid.ph', password: 'Viewer@2026!' });
+    const viewerSim = await viewer
+      .post(`/api/v1/devices/${DEMO_DEVICE_CODE}/simulate-custom`)
+      .send({ batterySocPct: 30, solarPowerW: 0.5, tempCelsius: 31, ldrLightPct: 15 });
+    expect(viewerSim.status).toBe(403);
+
+    const operator = request.agent(app);
+    await operator
+      .post('/api/v1/auth/login')
+      .send({ email: 'operator@sinaggrid.ph', password: 'Operator@2026!' });
+
+    const customRes = await operator
+      .post(`/api/v1/devices/${DEMO_DEVICE_CODE}/simulate-custom`)
+      .send({ batterySocPct: 30, solarPowerW: 0.4, tempCelsius: 30, ldrLightPct: 12 });
+    expect(customRes.status).toBe(200);
+    expect(customRes.body.data.operatingMode).toBe('BROWNOUT_CRITICAL');
+
+    const dash = await operator.get(`/api/v1/dashboard?device=${DEMO_DEVICE_CODE}`);
+    expect(dash.status).toBe(200);
+    expect(typeof dash.body.data.device.cityId).toBe('string');
   });
 });

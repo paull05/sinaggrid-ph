@@ -83,6 +83,7 @@ export function buildOptimisticSnapshot(user: AuthUser, deviceCode = 'SG-HOUSE-0
       deviceCode: code,
       houseName: `${user.activeWorkspaceName}`,
       locationLabel: 'Syncing live telemetry...',
+      cityId: 'tacloban',
       batteryCapacityWh: 1280,
       reserveSocPct: 15,
       utilityRatePhp: 12.5,

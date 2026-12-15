@@ -1,8 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ArrowRight, Download, Eye, EyeOff, Fingerprint } from 'lucide-react';
-import { apiRequest, type AuthUser, type StarterDevicePayload } from '../lib/api';
+import { ApiError, apiRequest, type AuthUser, type StarterDevicePayload } from '../lib/api';
 import {
-  getRememberedPasskeyIds,
   isPasskeySupported,
   registerPasskeyCredential,
   signInWithPasskey,
@@ -23,11 +22,34 @@ const QUICK_ACCOUNTS = [
 
 const LEYTE_PT = latLonToPhSvg(11.2447, 125.0038);
 
+function GoogleLogo() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4 shrink-0">
+      <path
+        fill="#4285F4"
+        d="M21.6 12.23c0-.72-.06-1.42-.18-2.09H12v3.95h5.38a4.6 4.6 0 0 1-1.99 3.02v2.57h3.22c1.88-1.73 2.99-4.28 2.99-7.45Z"
+      />
+      <path
+        fill="#34A853"
+        d="M12 22c2.7 0 4.96-.89 6.61-2.42l-3.22-2.57c-.89.6-2.04.96-3.39.96-2.61 0-4.82-1.76-5.61-4.13H3.07v2.65A10 10 0 0 0 12 22Z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M6.39 13.84A6 6 0 0 1 6.08 12c0-.64.11-1.27.31-1.84V7.51H3.07A10 10 0 0 0 2 12c0 1.61.39 3.14 1.07 4.49l3.32-2.65Z"
+      />
+      <path
+        fill="#EA4335"
+        d="M12 5.99c1.47 0 2.79.51 3.83 1.5l2.87-2.87A9.64 9.64 0 0 0 12 2a10 10 0 0 0-8.93 5.51l3.32 2.65C7.18 7.75 9.39 5.99 12 5.99Z"
+      />
+    </svg>
+  );
+}
+
 export function LoginGate({ onAuthenticated }: Props) {
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [fullName, setFullName] = useState('');
   const [workspaceName, setWorkspaceName] = useState('');
-  const [email, setEmail] = useState('admin@sinaggrid.ph');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [selectedQuick, setSelectedQuick] = useState<string | null>(null);
   const [focusedField, setFocusedField] = useState<
@@ -39,10 +61,30 @@ export function LoginGate({ onAuthenticated }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [infoTip, setInfoTip] = useState<string | null>(null);
   const [showInstallModal, setShowInstallModal] = useState(false);
+  const [pendingVerificationEmail, setPendingVerificationEmail] = useState<string | null>(null);
+  const [googleEnabled, setGoogleEnabled] = useState(false);
 
   const pwa = usePwaInstall();
   const passkeyAvailable = isPasskeySupported();
-  const hasSavedPasskey = getRememberedPasskeyIds().length > 0;
+
+  useEffect(() => {
+    apiRequest<{ googleEnabled: boolean }>('/auth/providers')
+      .then((providers) => setGoogleEnabled(providers.googleEnabled))
+      .catch(() => setGoogleEnabled(false));
+
+    const authError = new URLSearchParams(window.location.search).get('auth_error');
+    if (authError) {
+      const messages: Record<string, string> = {
+        google_not_configured: 'Google sign-in is not configured yet.',
+        google_cancelled: 'Google sign-in was cancelled.',
+        oauth_state_mismatch: 'Google sign-in expired. Please try again.',
+        google_unverified_email: 'Google did not confirm this email address.',
+        google_auth_failed: 'Google sign-in failed. Please try again.',
+      };
+      setError(messages[authError] || 'Google sign-in failed. Please try again.');
+      window.history.replaceState({}, '', window.location.pathname);
+    }
+  }, []);
 
   const handleInstallClick = async () => {
     if (pwa.canNativeInstall) {
@@ -57,11 +99,8 @@ export function LoginGate({ onAuthenticated }: Props) {
     setMode(next);
     setError(null);
     setInfoTip(null);
-    if (next === 'register' && email === 'admin@sinaggrid.ph') {
-      setEmail('');
-      setPassword('');
-      setSelectedQuick(null);
-    }
+    setPendingVerificationEmail(null);
+    if (next === 'register') setPassword('');
   };
 
   const handleQuickDemoLogin = async (acc: (typeof QUICK_ACCOUNTS)[number]) => {
@@ -110,20 +149,12 @@ export function LoginGate({ onAuthenticated }: Props) {
       return;
     }
 
-    // Sign-in mode
     setPasskeyBusy(true);
     try {
-      const lookupEmail = email !== 'admin@sinaggrid.ph' ? email : undefined;
-      const user = await signInWithPasskey(lookupEmail);
+      const user = await signInWithPasskey(email.trim() || undefined);
       onAuthenticated(user);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : '';
-      if (!hasSavedPasskey || msg.includes('No SinagGrid Passkey') || msg.includes('NotAllowedError')) {
-        switchMode('register');
-        setInfoTip('No Passkey saved on this device yet — fill Name, Project & Email, then tap Create with Passkey!');
-      } else {
-        setError(msg || 'Passkey sign-in cancelled.');
-      }
+      setError(err instanceof Error ? err.message : 'Passkey sign-in cancelled or failed.');
     } finally {
       setPasskeyBusy(false);
     }
@@ -142,30 +173,43 @@ export function LoginGate({ onAuthenticated }: Props) {
         });
         onAuthenticated(res.user);
       } else {
-        const res = await apiRequest<{ user: AuthUser; starterDevice: StarterDevicePayload }>(
-          '/auth/register',
-          {
-            method: 'POST',
-            body: JSON.stringify({
-              fullName,
-              workspaceName,
-              email,
-              password,
-              cityId: 'tacloban',
-            }),
-          }
-        );
-        onAuthenticated(res.user, res.starterDevice);
+        const res = await apiRequest<{
+          verificationRequired: boolean;
+          email: string;
+          starterDevice: StarterDevicePayload;
+        }>('/auth/register', {
+          method: 'POST',
+          body: JSON.stringify({
+            fullName,
+            workspaceName,
+            email,
+            password,
+            cityId: 'tacloban',
+          }),
+        });
+        if (res.verificationRequired) {
+          setPendingVerificationEmail(res.email);
+          setInfoTip('Use Google with this same email to verify your account.');
+        }
       }
     } catch (err) {
+      if (err instanceof ApiError && err.code === 'EMAIL_NOT_VERIFIED') {
+        setPendingVerificationEmail(email.trim());
+        setInfoTip('Verify this email with Google before signing in.');
+        return;
+      }
       setError(err instanceof Error ? err.message : 'Authentication failed.');
     } finally {
       setSubmitting(false);
     }
   };
 
+  const handleGoogleAuth = () => {
+    window.location.assign('/api/v1/auth/google');
+  };
+
   return (
-    <div className="h-[100dvh] overflow-hidden bg-[#090C0B] text-[#F2F5F4] grid grid-cols-1 lg:grid-cols-12">
+    <div className="min-h-[100dvh] lg:h-[100dvh] overflow-y-auto lg:overflow-hidden bg-[#090C0B] text-[#F2F5F4] grid grid-cols-1 lg:grid-cols-12">
       {/* Left: Desktop-Only Editorial Panel (Hidden on Phones so Sign-In Appears Instantly!) */}
       <section className="hidden lg:flex lg:col-span-7 relative sg-map-atmosphere p-12 xl:p-16 flex-col justify-between lg:border-r border-white/[0.07] overflow-hidden">
         <svg
@@ -266,8 +310,8 @@ export function LoginGate({ onAuthenticated }: Props) {
               Precision solar power for Philippine grids.
             </h1>
             <p className="mt-5 text-[13.5px] text-[#7C8883] leading-relaxed max-w-md">
-              Instant-boot control console with hardware Passkey biometrics, isolated multi-project
-              workspaces, live ESP32 telemetry, and 12-hour Philippine typhoon intelligence.
+              Secure Google-verified access, isolated project workspaces, live ESP32 telemetry,
+              and 12-hour Philippine weather intelligence.
             </p>
           </div>
 
@@ -295,30 +339,17 @@ export function LoginGate({ onAuthenticated }: Props) {
 
         <div className="relative z-10 flex items-center justify-between font-mono text-[10px] text-[#5B6661]">
           <span>SINAGGRID PHILIPPINES · PLATFORM v2.2</span>
-          <span>WEBAUTHN PASSKEY · POSTGRESQL 16</span>
+          <span>GOOGLE OAUTH · POSTGRESQL 16</span>
         </div>
       </section>
 
-      {/* Right: Instant-Render Matte Charcoal Auth Gate (Zero Waiting, Zero Scroll on Phone!) */}
-      <section className="lg:col-span-5 relative h-full flex flex-col items-center justify-center lg:justify-between bg-[#090C0B] lg:bg-[#0B0E0D] px-4 py-3 lg:py-10 sm:px-12 overflow-hidden">
-        <div
-          aria-hidden="true"
-          className="hidden lg:block pointer-events-none absolute inset-0"
-          style={{
-            backgroundImage: 'radial-gradient(rgba(255, 255, 255, 0.055) 1px, transparent 1px)',
-            backgroundSize: '24px 24px',
-          }}
-        />
-        <div aria-hidden="true" className="hidden lg:block pointer-events-none absolute inset-0">
-          <div className="absolute left-1/2 top-0 bottom-0 w-px bg-white/[0.04]" />
-          <div className="absolute top-1/2 left-0 right-0 h-px bg-white/[0.04]" />
-        </div>
-
+      {/* Right: Instant-Render Matte Charcoal Auth Gate (Responsive across phones & laptops!) */}
+      <section className="lg:col-span-5 relative min-h-[100dvh] lg:min-h-0 lg:h-full flex flex-col items-center justify-center lg:justify-between bg-[#090C0B] lg:bg-[#0B0E0D] px-4 py-6 lg:py-10 sm:px-12 overflow-y-auto lg:overflow-hidden">
         {/* Desktop Top Symmetrical Status Bar */}
         <div className="hidden lg:flex relative z-10 w-full max-w-[396px] items-center justify-between font-mono text-[10px] tracking-wider text-[#6E7A75]">
           <span className="inline-flex items-center gap-1.5">
             <span className="h-1.5 w-1.5 rounded-full bg-[#34D399]" />
-            INSTANT EDGE · TLS 1.3
+            SECURE WORKSPACE ACCESS
           </span>
           {!pwa.isInstalled ? (
             <button
@@ -363,25 +394,8 @@ export function LoginGate({ onAuthenticated }: Props) {
           )}
         </div>
 
-        {/* Precision Outer Corner Brackets Wrapper */}
-        <div className="relative w-full max-w-[372px] sm:max-w-[396px] p-1 sm:p-2 shrink-0">
-          <span aria-hidden="true" className="hidden sm:block pointer-events-none absolute top-0 left-0 h-3 w-3 border-t border-l border-white/25 rounded-tl-sm" />
-          <span aria-hidden="true" className="hidden sm:block pointer-events-none absolute top-0 right-0 h-3 w-3 border-t border-r border-white/25 rounded-tr-sm" />
-          <span aria-hidden="true" className="hidden sm:block pointer-events-none absolute bottom-0 left-0 h-3 w-3 border-b border-l border-white/25 rounded-bl-sm" />
-          <span aria-hidden="true" className="hidden sm:block pointer-events-none absolute bottom-0 right-0 h-3 w-3 border-b border-r border-white/25 rounded-br-sm" />
-
+        <div className="relative w-full max-w-[372px] sm:max-w-[396px] shrink-0">
           <div className="relative w-full rounded-2xl sg-card p-5 sm:p-6 overflow-hidden">
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute top-0 left-0 right-0 h-[1.5px] overflow-hidden"
-            >
-              <div
-                className="h-full w-full opacity-0 animate-hairline-trace"
-                style={{
-                  background: 'linear-gradient(90deg, transparent, rgba(52, 211, 153, 0.85), transparent)',
-                }}
-              />
-            </div>
 
             <div>
               <div className="grid grid-cols-2 gap-1 rounded-xl bg-[#090C0B] p-1 border border-white/[0.08] mb-3.5">
@@ -409,15 +423,9 @@ export function LoginGate({ onAuthenticated }: Props) {
                 </button>
               </div>
 
-              <div className="flex items-center justify-between">
-                <h2 className="font-display text-xl sm:text-2xl font-light tracking-[-0.025em] text-white">
-                  {mode === 'login' ? 'Welcome back' : 'Register workspace'}
-                </h2>
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.05] border border-white/[0.08] px-2.5 py-0.5 font-mono text-[9.5px] text-[#8C9892]">
-                  <span className="h-1.5 w-1.5 rounded-full bg-[#34D399]" />
-                  {mode === 'login' ? 'PASSKEY / RBAC' : 'ISOLATED'}
-                </span>
-              </div>
+              <h2 className="font-display text-xl sm:text-2xl font-light tracking-[-0.025em] text-white">
+                {mode === 'login' ? 'Sign in to your workspace' : 'Create your workspace'}
+              </h2>
             </div>
 
             {error && (
@@ -432,30 +440,65 @@ export function LoginGate({ onAuthenticated }: Props) {
               </div>
             )}
 
-            {/* Native Biometric / Passkey Button (Zero External API Keys, Zero Console Setup!) */}
-            {passkeyAvailable && mode === 'login' && (
-              <div className="mt-3.5">
+            {pendingVerificationEmail ? (
+              <div className="mt-4 rounded-xl border border-[#34D399]/30 bg-[#34D399]/[0.08] p-4 space-y-2.5">
+                <p className="text-sm font-medium text-white">Verify your email</p>
+                {googleEnabled ? (
+                  <>
+                    <p className="text-[12px] leading-relaxed text-[#A7B0AC]">
+                      Continue with Google using <strong className="text-white">{pendingVerificationEmail}</strong>.
+                      Google confirms that this email belongs to you.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={handleGoogleAuth}
+                      className="w-full rounded-xl bg-white hover:bg-[#E6ECE9] py-2.5 text-sm font-medium text-[#090C0B] inline-flex items-center justify-center gap-2 cursor-pointer"
+                    >
+                      <GoogleLogo />
+                      Continue with Google
+                    </button>
+                  </>
+                ) : (
+                  <p className="text-[12px] leading-relaxed text-[#A7B0AC]">
+                    Account created for <strong className="text-white">{pendingVerificationEmail}</strong>.
+                    Google OAuth verification is not configured on this local instance — for offline or defense testing, use the{' '}
+                    <strong className="text-white">Instant Demo Sandbox</strong> or register directly with{' '}
+                    <strong className="text-white">Biometric Passkey</strong>.
+                  </p>
+                )}
                 <button
                   type="button"
-                  disabled={passkeyBusy || submitting}
-                  onClick={handlePasskeyAction}
-                  className="w-full rounded-xl border border-[#34D399]/30 bg-[#34D399]/[0.07] hover:bg-[#34D399]/[0.14] py-2 px-4 text-xs sm:text-[13px] font-medium text-white inline-flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-60"
+                  onClick={() => {
+                    setPendingVerificationEmail(null);
+                    setMode('login');
+                    setInfoTip(null);
+                    setError(null);
+                  }}
+                  className="w-full rounded-lg border border-white/[0.10] py-2 text-xs text-[#C8D1CD] hover:text-white cursor-pointer"
                 >
-                  <Fingerprint className="h-4 w-4 text-[#34D399] shrink-0" />
-                  <span>
-                    {passkeyBusy
-                      ? 'Verifying Biometrics...'
-                      : 'Continue with Passkey (PIN / Biometrics)'}
-                  </span>
+                  Back to Sign in / Demo Sandbox
                 </button>
+              </div>
+            ) : (
+              <>
+            {googleEnabled && (
+              <button
+                type="button"
+                onClick={handleGoogleAuth}
+                className="mt-3.5 w-full rounded-xl border border-white/[0.14] bg-white/[0.04] hover:bg-white/[0.08] py-2.5 px-4 text-xs sm:text-[13px] font-medium text-white inline-flex items-center justify-center gap-2 transition-all cursor-pointer"
+              >
+                <GoogleLogo />
+                Continue with Google
+              </button>
+            )}
 
-                <div className="my-3 flex items-center gap-2.5">
-                  <div className="h-px flex-1 bg-white/[0.08]" />
-                  <span className="font-mono text-[9.5px] uppercase tracking-wider text-[#5B6661]">
-                    or email
-                  </span>
-                  <div className="h-px flex-1 bg-white/[0.08]" />
-                </div>
+            {googleEnabled && (
+              <div className="my-3 flex items-center gap-2.5">
+                <div className="h-px flex-1 bg-white/[0.08]" />
+                <span className="font-mono text-[9.5px] uppercase tracking-wider text-[#5B6661]">
+                  or email
+                </span>
+                <div className="h-px flex-1 bg-white/[0.08]" />
               </div>
             )}
 
@@ -525,7 +568,6 @@ export function LoginGate({ onAuthenticated }: Props) {
                   onBlur={() => setFocusedField(null)}
                   onChange={(e) => {
                     setEmail(e.target.value);
-                    setSelectedQuick(null);
                   }}
                   placeholder="you@domain.ph"
                   className="w-full rounded-xl border border-white/[0.09] bg-[#090C0B] focus:border-[#34D399]/60 focus:outline-none px-3.5 py-2 text-sm text-white placeholder:text-[#5B6661] transition-colors"
@@ -535,7 +577,7 @@ export function LoginGate({ onAuthenticated }: Props) {
               <div>
                 <label className="flex items-center justify-between text-[11px] font-medium text-[#8C9892] mb-1">
                   <span>
-                    {mode === 'login' ? 'Password' : 'Password (min 8 chars · or use Passkey below)'}
+                    {mode === 'login' ? 'Password' : 'Password (minimum 8 characters)'}
                   </span>
                   <span
                     className={`h-1.5 w-1.5 rounded-full transition-opacity duration-200 ${
@@ -554,7 +596,6 @@ export function LoginGate({ onAuthenticated }: Props) {
                     onBlur={() => setFocusedField(null)}
                     onChange={(e) => {
                       setPassword(e.target.value);
-                      setSelectedQuick(null);
                     }}
                     placeholder={mode === 'login' ? 'Enter password' : 'Create a strong password'}
                     className="w-full rounded-xl border border-white/[0.09] bg-[#090C0B] focus:border-[#34D399]/60 focus:outline-none px-3.5 py-2 pr-10 text-sm text-white placeholder:text-[#5B6661] transition-colors"
@@ -583,12 +624,12 @@ export function LoginGate({ onAuthenticated }: Props) {
                         : 'Creating project...'
                       : mode === 'login'
                       ? 'Continue'
-                      : 'Create Account & Project'}
+                      : 'Create workspace'}
                   </span>
                   <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
                 </button>
 
-                {passkeyAvailable && mode === 'register' && (
+                {passkeyAvailable && (
                   <button
                     type="button"
                     disabled={passkeyBusy || submitting}
@@ -597,7 +638,13 @@ export function LoginGate({ onAuthenticated }: Props) {
                   >
                     <Fingerprint className="h-3.5 w-3.5 text-[#34D399]" />
                     <span>
-                      {passkeyBusy ? 'Setting up Passkey...' : 'Or Create Passwordless with Passkey'}
+                      {passkeyBusy
+                        ? mode === 'register'
+                          ? 'Setting up Passkey...'
+                          : 'Verifying Passkey...'
+                        : mode === 'register'
+                        ? 'Create account with Passkey'
+                        : 'Sign in with Biometric Passkey'}
                     </span>
                   </button>
                 )}
@@ -634,12 +681,15 @@ export function LoginGate({ onAuthenticated }: Props) {
                 </div>
               </div>
             )}
+
+              </>
+            )}
           </div>
         </div>
 
         {/* Desktop Bottom Symmetrical Security Strip */}
         <div className="hidden lg:flex relative z-10 w-full max-w-[396px] items-center justify-between font-mono text-[10px] text-[#5B6661]">
-          <span>WEBAUTHN · HTTPONLY JWT</span>
+          <span>GOOGLE OAUTH · HTTPONLY JWT</span>
           <span>AUDIT LOG ACTIVE</span>
         </div>
       </section>

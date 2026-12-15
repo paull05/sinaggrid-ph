@@ -1,17 +1,27 @@
 import React, { useState } from 'react';
 import { Download } from 'lucide-react';
-import type { TelemetryPoint } from '../lib/api';
+import type { LoadZone, TelemetryPoint } from '../lib/api';
 
 interface Props {
   history: TelemetryPoint[];
+  zones?: LoadZone[];
   lang: 'fil' | 'en';
 }
 
-export function PowerChart({ history, lang }: Props) {
+export function PowerChart({ history, zones = [], lang }: Props) {
   const [view, setView] = useState<'power' | 'soc' | 'table'>('power');
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
 
-  if (history.length < 2) return null;
+  if (history.length === 0) {
+    return (
+      <div className="h-full min-h-[240px] rounded-2xl sg-card flex items-center justify-center p-6 text-xs font-mono text-[#7C8883]">
+        Waiting for first telemetry snapshot...
+      </div>
+    );
+  }
+
+  const tier2Cut = zones.find((z) => z.priorityTier === 2)?.shedBelowSocPct ?? 40;
+  const tier3Cut = zones.find((z) => z.priorityTier === 3)?.shedBelowSocPct ?? 65;
 
   const w = 680;
   const h = 225;
@@ -26,7 +36,8 @@ export function PowerChart({ history, lang }: Props) {
     7,
     Math.ceil(Math.max(...history.map((p) => Math.max(p.solarPowerW, p.loadPowerW))) + 1)
   );
-  const xAt = (i: number) => padL + (i / Math.max(1, history.length - 1)) * plotW;
+  const xAt = (i: number) =>
+    history.length <= 1 ? padL + plotW / 2 : padL + (i / (history.length - 1)) * plotW;
   const yAtW = (watts: number) => padT + plotH - (watts / maxW) * plotH;
   const yAtSoc = (soc: number) => padT + plotH - (Math.max(0, Math.min(100, soc)) / 100) * plotH;
 
@@ -103,7 +114,7 @@ export function PowerChart({ history, lang }: Props) {
             {view === 'power'
               ? 'Solid white curve above dashed gray line indicates net battery charging'
               : view === 'soc'
-              ? 'Shows automatic cutoff limits for Porch (65%) and Living/Fan (40%)'
+              ? `Shows automatic cutoff limits for Porch (${tier3Cut}%) and Living/Fan (${tier2Cut}%)`
               : 'Direct time-series snapshots stored in cloud PostgreSQL'}
           </p>
         </div>
@@ -216,13 +227,13 @@ export function PowerChart({ history, lang }: Props) {
                 </>
               ) : (
                 <>
-                  <line x1={padL} y1={yAtSoc(65)} x2={w - padR} y2={yAtSoc(65)} stroke="#F59E0B" strokeOpacity="0.5" strokeDasharray="3 4" />
-                  <text x={w - padR} y={yAtSoc(65) - 4} textAnchor="end" fontSize="8.5" fill="#F59E0B" fontFamily="monospace">
-                    Porch Auto-Off (65%)
+                  <line x1={padL} y1={yAtSoc(tier3Cut)} x2={w - padR} y2={yAtSoc(tier3Cut)} stroke="#F59E0B" strokeOpacity="0.5" strokeDasharray="3 4" />
+                  <text x={w - padR} y={yAtSoc(tier3Cut) - 4} textAnchor="end" fontSize="8.5" fill="#F59E0B" fontFamily="monospace">
+                    Porch Auto-Off ({tier3Cut}%)
                   </text>
-                  <line x1={padL} y1={yAtSoc(40)} x2={w - padR} y2={yAtSoc(40)} stroke="#EF4444" strokeOpacity="0.55" strokeDasharray="3 4" />
-                  <text x={w - padR} y={yAtSoc(40) - 4} textAnchor="end" fontSize="8.5" fill="#FCA5A5" fontFamily="monospace">
-                    Living/Fan Auto-Off (40%)
+                  <line x1={padL} y1={yAtSoc(tier2Cut)} x2={w - padR} y2={yAtSoc(tier2Cut)} stroke="#EF4444" strokeOpacity="0.55" strokeDasharray="3 4" />
+                  <text x={w - padR} y={yAtSoc(tier2Cut) - 4} textAnchor="end" fontSize="8.5" fill="#FCA5A5" fontFamily="monospace">
+                    Living/Fan Auto-Off ({tier2Cut}%)
                   </text>
 
                   <path d={socFill} fill="url(#obsArea)" />
@@ -269,21 +280,22 @@ export function PowerChart({ history, lang }: Props) {
                 );
               })}
 
-              {[0, Math.floor((history.length - 1) / 3), Math.floor(((history.length - 1) * 2) / 3), history.length - 1].map(
-                (idx, n) => (
-                  <text
-                    key={`${idx}-${n}`}
-                    x={xAt(idx)}
-                    y={h - 6}
-                    textAnchor={n === 0 ? 'start' : n === 3 ? 'end' : 'middle'}
-                    fontSize="9"
-                    fill="#7C8883"
-                    fontFamily="monospace"
-                  >
-                    {formatTime(history[idx].recordedAt)}
-                  </text>
-                )
-              )}
+              {(history.length === 1
+                ? [0]
+                : [0, Math.floor((history.length - 1) / 3), Math.floor(((history.length - 1) * 2) / 3), history.length - 1]
+              ).map((idx, n, arr) => (
+                <text
+                  key={`${idx}-${n}`}
+                  x={xAt(idx)}
+                  y={h - 6}
+                  textAnchor={arr.length === 1 ? 'middle' : n === 0 ? 'start' : n === arr.length - 1 ? 'end' : 'middle'}
+                  fontSize="9"
+                  fill="#7C8883"
+                  fontFamily="monospace"
+                >
+                  {formatTime(history[idx].recordedAt)}
+                </text>
+              ))}
             </svg>
           </div>
         </div>

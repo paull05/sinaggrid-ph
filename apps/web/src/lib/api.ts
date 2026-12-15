@@ -61,6 +61,7 @@ export interface DashboardSnapshot {
     deviceCode: string;
     houseName: string;
     locationLabel: string;
+    cityId?: string;
     batteryCapacityWh: number;
     reserveSocPct: number;
     utilityRatePhp: number;

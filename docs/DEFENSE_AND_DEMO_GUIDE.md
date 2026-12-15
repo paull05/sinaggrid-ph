@@ -9,7 +9,7 @@ Everything you need to run a **calm, impressive, bug-free Capstone Defense** in 
 - [ ] **Verify Live Cloud URL:** Open `https://sinaggrid-ph.onrender.com` 10 minutes before your slot (Render free tier wakes up in ~45 seconds after sleep — wake it up BEFORE the panel watches!).
 - [ ] **Prepare Local Offline Fallback (CRITICAL):** Run `npm run dev` on your laptop (`http://localhost:5174`) before walking in. Because SinagGrid PH uses local **PGlite**, your entire system works **100% offline** even if school Wi-Fi dies!
 - [ ] **Install the App on Both Laptop & Phone:** Click **Install App** so you can show it running as a real fullscreen standalone Desktop App AND Mobile App during your demo.
-- [ ] **Run Automated Proof:** Run `npm run verify` once so you can show `0 TypeScript errors`, `7/7 Vitest tests passed`, and a clean production build live in VS Code if a panelist asks to inspect code quality.
+- [ ] **Run Automated Proof:** Run `npm run verify` once so you can show `0 TypeScript errors`, `8/8 Vitest tests passed`, and a clean production build live in VS Code if a panelist asks to inspect code quality.
 - [ ] **Backup Screen Recording:** Record a 2-minute clean walkthrough video on your laptop as a last-resort safety net.
 - [ ] **Assign a Note-Taker:** If presenting as a team, one member writes down every panelist comment for the official **Panel Revision Sheet**.
 

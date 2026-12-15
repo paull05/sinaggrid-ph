@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { env } from '../config/env.js';
 import { getDb, type DatabaseClient } from './client.js';
 import { runMigrations } from './migrate.js';
 import { hashPassword, sha256Hex } from '../utils/crypto.js';
@@ -52,6 +53,16 @@ async function ensureEnterpriseAccountsAndFleet(db: DatabaseClient): Promise<voi
     );
     if (a.role === 'ADMIN') adminId = ins.rows[0].id;
   }
+
+  await db.query(
+    `UPDATE users SET email_verified = TRUE
+     WHERE LOWER(email) IN (
+       'admin@sinaggrid.ph',
+       'operator@sinaggrid.ph',
+       'viewer@sinaggrid.ph',
+       'homeowner@sinaggrid.ph'
+     )`
+  );
 
   // Ensure a 2nd commercial showcase site exists alongside Paul's physical SG-HOUSE-01 ESP32!
   const corpExists = await db.query<{ id: string }>(
@@ -177,14 +188,18 @@ export async function seedDatabase(db: DatabaseClient = getDb()): Promise<boolea
   await runMigrations(db);
   const existing = await db.query<{ c: string }>('SELECT COUNT(*)::text AS c FROM devices');
   if (Number(existing.rows[0].c) > 0) {
-    await ensureEnterpriseAccountsAndFleet(db);
+    if (env.NODE_ENV !== 'production') {
+      await ensureEnterpriseAccountsAndFleet(db);
+    }
     return false;
   }
 
+  if (env.NODE_ENV === 'production') return false;
+
   const pwHash = await hashPassword('SinagGrid@2026!');
   const userRes = await db.query<{ id: string }>(
-    `INSERT INTO users (email, password_hash, full_name, role)
-     VALUES ('homeowner@sinaggrid.ph', $1, 'John Paul (Prototype Owner)', 'HOMEOWNER')
+    `INSERT INTO users (email, password_hash, full_name, role, email_verified)
+     VALUES ('homeowner@sinaggrid.ph', $1, 'John Paul (Prototype Owner)', 'HOMEOWNER', TRUE)
      RETURNING id`,
     [pwHash]
   );

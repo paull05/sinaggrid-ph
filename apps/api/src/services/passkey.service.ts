@@ -14,6 +14,7 @@ import { registerAccount, type StarterDevicePayload } from './auth.service.js';
 interface PasskeyChallengeClaims {
   typ: 'webauthn_challenge';
   purpose: 'register' | 'authenticate';
+  challengeId: string;
   challenge: string;
   rpId: string;
   existingUserId?: string;
@@ -33,6 +34,47 @@ function fromBase64Url(input: string): Buffer {
   return Buffer.from(input, 'base64url');
 }
 
+function challengeHash(challenge: string): string {
+  return crypto.createHash('sha256').update(challenge).digest('hex');
+}
+
+async function storePasskeyChallenge(params: {
+  challengeId: string;
+  purpose: 'register' | 'authenticate';
+  rpId: string;
+  challenge: string;
+}) {
+  await getDb().query(
+    `INSERT INTO passkey_challenges
+       (challenge_id, purpose, rp_id, challenge_hash, expires_at)
+     VALUES ($1, $2, $3, $4, NOW() + INTERVAL '5 minutes')`,
+    [params.challengeId, params.purpose, params.rpId, challengeHash(params.challenge)]
+  );
+}
+
+async function consumePasskeyChallenge(params: {
+  challengeId: string;
+  purpose: 'register' | 'authenticate';
+  rpId: string;
+  challenge: string;
+}) {
+  const res = await getDb().query(
+    `UPDATE passkey_challenges
+     SET consumed_at = NOW()
+     WHERE challenge_id = $1
+       AND purpose = $2
+       AND rp_id = $3
+       AND challenge_hash = $4
+       AND consumed_at IS NULL
+       AND expires_at > NOW()
+     RETURNING challenge_id`,
+    [params.challengeId, params.purpose, params.rpId, challengeHash(params.challenge)]
+  );
+  if (res.rows.length === 0) {
+    throw new AppError(401, 'CHALLENGE_REUSED', 'Passkey challenge expired or already used.');
+  }
+}
+
 export function extractRpIdFromHost(rawHost: string | undefined): string {
   const cleaned = (rawHost || 'localhost').split(',')[0].trim().split(':')[0].toLowerCase();
   return cleaned || 'localhost';
@@ -50,6 +92,7 @@ export async function buildPasskeyRegisterOptions(params: {
 }) {
   const db = getDb();
   const challenge = toBase64Url(crypto.randomBytes(32));
+  const challengeId = toBase64Url(crypto.randomBytes(32));
 
   let userHandle: string;
   let userEmail: string;
@@ -85,6 +128,7 @@ export async function buildPasskeyRegisterOptions(params: {
   const claims: PasskeyChallengeClaims = {
     typ: 'webauthn_challenge',
     purpose: 'register',
+    challengeId,
     challenge,
     rpId: params.rpId,
     existingUserId: params.existingUser?.id,
@@ -98,6 +142,12 @@ export async function buildPasskeyRegisterOptions(params: {
       : undefined,
   };
 
+  await storePasskeyChallenge({
+    challengeId,
+    purpose: 'register',
+    rpId: params.rpId,
+    challenge,
+  });
   const challengeToken = jwt.sign(claims, env.JWT_ACCESS_SECRET, { expiresIn: '5m' });
 
   return {
@@ -216,6 +266,13 @@ export async function verifyPasskeyRegistration(input: {
     throw new AppError(401, 'INVALID_CHALLENGE', 'Invalid Passkey registration token.');
   }
 
+  await consumePasskeyChallenge({
+    challengeId: claims.challengeId,
+    purpose: 'register',
+    rpId: claims.rpId,
+    challenge: claims.challenge,
+  });
+
   const { signCount } = verifyClientDataAndAuthData({
     clientDataJSON: input.clientDataJSON,
     authenticatorData: input.authenticatorData,
@@ -256,6 +313,7 @@ export async function verifyPasskeyRegistration(input: {
       password: `Pk_${generateSecureToken(20)}!`,
       workspaceName: claims.newAccount.workspaceName,
       cityId: claims.newAccount.cityId,
+      emailVerified: true,
     });
     user = reg.user;
     token = reg.token;
@@ -299,6 +357,7 @@ export async function buildPasskeyLoginOptions(params: {
 }) {
   const db = getDb();
   const challenge = toBase64Url(crypto.randomBytes(32));
+  const challengeId = toBase64Url(crypto.randomBytes(32));
   const credIds = new Set<string>(params.knownCredentialIds?.filter(Boolean) ?? []);
 
   if (params.email && params.email.trim()) {
@@ -315,9 +374,16 @@ export async function buildPasskeyLoginOptions(params: {
   const claims: PasskeyChallengeClaims = {
     typ: 'webauthn_challenge',
     purpose: 'authenticate',
+    challengeId,
     challenge,
     rpId: params.rpId,
   };
+  await storePasskeyChallenge({
+    challengeId,
+    purpose: 'authenticate',
+    rpId: params.rpId,
+    challenge,
+  });
   const challengeToken = jwt.sign(claims, env.JWT_ACCESS_SECRET, { expiresIn: '5m' });
 
   return {
@@ -352,6 +418,13 @@ export async function verifyPasskeyAuthentication(input: {
   if (claims.typ !== 'webauthn_challenge' || claims.purpose !== 'authenticate') {
     throw new AppError(401, 'INVALID_CHALLENGE', 'Invalid Passkey sign-in token.');
   }
+
+  await consumePasskeyChallenge({
+    challengeId: claims.challengeId,
+    purpose: 'authenticate',
+    rpId: claims.rpId,
+    challenge: claims.challenge,
+  });
 
   const db = getDb();
   const keyRes = await db.query<{

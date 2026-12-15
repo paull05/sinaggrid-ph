@@ -76,6 +76,8 @@ export function openPrintableExecutivePdf(report: ExecutiveReport): void {
       padding: 20px 24px;
       border-radius: 12px;
       display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
       justify-content: space-between;
       align-items: flex-start;
     }
@@ -84,6 +86,10 @@ export function openPrintableExecutivePdf(report: ExecutiveReport): void {
     .meta { text-align: right; font-size: 11px; color: #8EB69B; }
     .meta strong { color: #DAF1DE; }
     .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 18px 0; }
+    @media (max-width: 720px) {
+      .grid { grid-template-columns: repeat(2, 1fr); }
+      .meta { text-align: left; }
+    }
     .kpi { border: 1px solid #8EB69B; border-radius: 10px; padding: 12px; background: #F6FAF7; }
     .kpi-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: #235347; font-weight: 700; }
     .kpi-val { font-size: 20px; font-weight: 800; margin-top: 4px; color: #051F20; }

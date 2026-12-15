@@ -125,6 +125,7 @@ export async function registerAccount(input: {
   password: string;
   workspaceName: string;
   cityId?: string;
+  emailVerified?: boolean;
 }): Promise<{
   user: AuthUser;
   token: string;
@@ -145,10 +146,10 @@ export async function registerAccount(input: {
 
   const { userId, starterDevice } = await db.transaction(async (tx) => {
     const userRes = await tx.query<{ id: string }>(
-      `INSERT INTO users (email, password_hash, full_name, role, organization_name, is_active, last_login_at)
-       VALUES ($1, $2, $3, 'ADMIN', $4, TRUE, NOW())
+      `INSERT INTO users (email, password_hash, full_name, role, organization_name, is_active, email_verified, last_login_at)
+       VALUES ($1, $2, $3, 'ADMIN', $4, TRUE, $5, NOW())
        RETURNING id`,
-      [normalizedEmail, pwHash, cleanName, cleanWsName]
+      [normalizedEmail, pwHash, cleanName, cleanWsName, input.emailVerified ?? false]
     );
     const uid = userRes.rows[0].id;
 
@@ -239,6 +240,8 @@ export async function loginOrRegisterWithGoogle(profile: {
       `UPDATE users
        SET google_sub = COALESCE(google_sub, $1),
            avatar_url = COALESCE($2, avatar_url),
+           email_verified = TRUE,
+           auth_provider = CASE WHEN auth_provider = 'LOCAL' THEN 'GOOGLE' ELSE auth_provider END,
            last_login_at = NOW()
        WHERE id = $3`,
       [profile.googleSub, avatarUrl, existing.id]
@@ -272,8 +275,8 @@ export async function loginOrRegisterWithGoogle(profile: {
     const userRes = await tx.query<{ id: string }>(
       `INSERT INTO users (
          email, password_hash, full_name, role, organization_name,
-         google_sub, auth_provider, avatar_url, is_active, last_login_at
-       ) VALUES ($1, $2, $3, 'ADMIN', $4, $5, 'GOOGLE', $6, TRUE, NOW())
+         google_sub, auth_provider, avatar_url, is_active, email_verified, last_login_at
+       ) VALUES ($1, $2, $3, 'ADMIN', $4, $5, 'GOOGLE', $6, TRUE, TRUE, NOW())
        RETURNING id`,
       [normalizedEmail, unguessableHash, cleanName, defaultWorkspaceName, profile.googleSub, avatarUrl]
     );
@@ -335,8 +338,9 @@ export async function loginWithCredentials(email: string, password: string): Pro
     email: string;
     password_hash: string;
     is_active: boolean;
+    email_verified: boolean;
   }>(
-    `SELECT id, email, password_hash, is_active
+    `SELECT id, email, password_hash, is_active, email_verified
      FROM users WHERE LOWER(email) = $1`,
     [normalizedEmail]
   );
@@ -347,6 +351,13 @@ export async function loginWithCredentials(email: string, password: string): Pro
   }
   if (!row.is_active) {
     throw new AppError(403, 'ACCOUNT_SUSPENDED', 'This account has been suspended by an administrator.');
+  }
+  if (!row.email_verified) {
+    throw new AppError(
+      403,
+      'EMAIL_NOT_VERIFIED',
+      'Verify your email with Google before signing in.'
+    );
   }
 
   const valid = await verifyPassword(password, row.password_hash);
@@ -473,11 +484,14 @@ export async function switchActiveWorkspace(actor: AuthUser, workspaceId: string
 export async function recordLogoutAudit(user?: AuthUser): Promise<void> {
   if (!user) return;
   const db = getDb();
-  await db.query(
-    `INSERT INTO audit_logs (workspace_id, actor_id, actor_email, action, entity_type, entity_id, details)
-     VALUES ($1, $2, $3, 'USER_LOGOUT', 'users', $4, $5)`,
-    [user.activeWorkspaceId, user.id, user.email, user.id, JSON.stringify({ role: user.role })]
-  );
+  await db.transaction(async (tx) => {
+    await tx.query('UPDATE users SET session_version = session_version + 1 WHERE id = $1', [user.id]);
+    await tx.query(
+      `INSERT INTO audit_logs (workspace_id, actor_id, actor_email, action, entity_type, entity_id, details)
+       VALUES ($1, $2, $3, 'USER_LOGOUT', 'users', $4, $5)`,
+      [user.activeWorkspaceId, user.id, user.email, user.id, JSON.stringify({ role: user.role })]
+    );
+  });
 }
 
 export async function listTeamUsers(actor: AuthUser) {

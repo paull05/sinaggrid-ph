@@ -26,6 +26,17 @@ export function SolarHouseVisual({ data, lang, canOperate = false, onToggleZone 
   const isThermal = latest.operatingMode === 'THERMAL_PROTECT';
   const socPct = Math.min(100, Math.max(0, Math.round(latest.batterySocPct)));
   const socColor = socPct <= 35 ? '#EF4444' : socPct < 65 ? '#F59E0B' : '#34D399';
+  const isHysteresisHold = (z?: LoadZone) =>
+    Boolean(
+      z &&
+        z.priorityTier > 1 &&
+        !z.currentState &&
+        z.shedByAutomation &&
+        !z.manualOverride &&
+        !isThermal &&
+        latest.batterySocPct >= z.shedBelowSocPct &&
+        latest.batterySocPct < z.restoreAboveSocPct
+    );
 
   const handleRoomClick = (z?: LoadZone) => {
     if (!z || z.priorityTier === 1 || !canOperate || !onToggleZone) return;
@@ -37,20 +48,22 @@ export function SolarHouseVisual({ data, lang, canOperate = false, onToggleZone 
       {/* Top Minimal Architectural Bar */}
       <div className="px-4 py-2.5 border-b border-white/[0.07] flex flex-wrap items-center justify-between gap-2 shrink-0 bg-[#0E1211]">
         <div>
-          <div className="flex items-center gap-2">
-            <h2 className="font-display text-sm font-medium text-white">
-              {lang === 'fil' ? 'Digital Twin · Smart Solar House' : 'Digital Twin · Smart Solar House'}
-            </h2>
-            <span className="font-mono text-[10px] text-[#7C8883]">
-              PV {latest.solarPowerW.toFixed(1)}W → Batt {socPct}% → Load {latest.loadPowerW.toFixed(1)}W
-            </span>
-          </div>
-          <p className="text-[10.5px] text-[#7C8883]">
+          <h2 className="font-display text-sm font-medium text-white">
+            {lang === 'fil' ? 'Solar House Digital Twin' : 'Solar House Digital Twin'}
+          </h2>
+          <p className="mt-0.5 font-mono text-[10px] text-[#7C8883]">
+            Solar {latest.solarPowerW.toFixed(1)}W <span className="text-[#4D5954]">·</span>{' '}
+            Battery {socPct}% <span className="text-[#4D5954]">·</span>{' '}
+            Load {latest.loadPowerW.toFixed(1)}W
+          </p>
+          <p className="mt-0.5 text-[10.5px] text-[#7C8883]">
             {canOperate
               ? lang === 'fil'
-                ? 'I-click ang Living Room (Relay 1) o Porch (Relay 2) sa bahay para i-ON/OFF nang live'
-                : 'Click the Living Room (Relay 1) or Porch (Relay 2) directly on the house to toggle relays live'
-              : 'Live architectural cutaway · real-time ESP32 telemetry mirror'}
+                ? 'Pumili ng load zone sa bahay para kontrolin ang relay'
+                : 'Select a load zone on the house to control its relay'
+              : lang === 'fil'
+              ? 'Live telemetry · read-only view'
+              : 'Live telemetry · read-only view'}
           </p>
         </div>
 
@@ -447,10 +460,12 @@ export function SolarHouseVisual({ data, lang, canOperate = false, onToggleZone 
               fill={tier2?.currentState ? '#34D399' : '#FCA5A5'}
               fontFamily="JetBrains Mono, monospace"
             >
-              {tier2?.currentState ? 'ACTIVE ON' : 'AUTO-OFF'}
+              {tier2?.currentState ? 'ACTIVE ON' : isHysteresisHold(tier2) ? 'HYST HOLD' : 'AUTO-OFF'}
             </text>
             <text x="380" y="221" fontSize="8" fill="#7C8883" fontFamily="JetBrains Mono, monospace">
-              OFF &lt;{tier2?.shedBelowSocPct ?? 40}% · ~{tier2?.estimatedWatts.toFixed(1) ?? '1.6'}W
+              {isHysteresisHold(tier2)
+                ? `Holds until ≥${tier2?.restoreAboveSocPct ?? 50}%`
+                : `OFF <${tier2?.shedBelowSocPct ?? 40}% · ~${tier2?.estimatedWatts.toFixed(1) ?? '1.6'}W`}
             </text>
           </g>
 
@@ -522,10 +537,12 @@ export function SolarHouseVisual({ data, lang, canOperate = false, onToggleZone 
               fill={tier3?.currentState ? '#34D399' : '#FCA5A5'}
               fontFamily="JetBrains Mono, monospace"
             >
-              {tier3?.currentState ? 'ACTIVE ON' : 'AUTO-OFF'}
+              {tier3?.currentState ? 'ACTIVE ON' : isHysteresisHold(tier3) ? 'HYST HOLD' : 'AUTO-OFF'}
             </text>
             <text x="622" y="260" textAnchor="middle" fontSize="8" fill="#7C8883" fontFamily="JetBrains Mono, monospace">
-              OFF &lt;{tier3?.shedBelowSocPct ?? 65}% · ~{tier3?.estimatedWatts.toFixed(1) ?? '1.4'}W
+              {isHysteresisHold(tier3)
+                ? `Holds until ≥${tier3?.restoreAboveSocPct ?? 75}%`
+                : `OFF <${tier3?.shedBelowSocPct ?? 65}% · ~${tier3?.estimatedWatts.toFixed(1) ?? '1.4'}W`}
             </text>
           </g>
 

@@ -32,6 +32,8 @@ export interface AuthUser {
   authProvider: string;
   avatarUrl: string | null;
   lastLoginAt: string | null;
+  sessionVersion: number;
+  emailVerified: boolean;
 }
 
 declare global {
@@ -56,10 +58,24 @@ export function normalizePlanTier(raw: string): WorkspacePlanTier {
   return 'STARTER';
 }
 
-export function signSessionToken(user: { id: string; email: string; role: EnterpriseRole }): string {
-  return jwt.sign({ sub: user.id, email: user.email, role: user.role }, env.JWT_ACCESS_SECRET, {
+export function signSessionToken(user: {
+  id: string;
+  email: string;
+  role: EnterpriseRole;
+  sessionVersion: number;
+}): string {
+  return jwt.sign(
+    {
+      sub: user.id,
+      email: user.email,
+      role: user.role,
+      sessionVersion: user.sessionVersion,
+    },
+    env.JWT_ACCESS_SECRET,
+    {
     expiresIn: '7d',
-  });
+    }
+  );
 }
 
 export function setSessionCookie(res: Response, token: string): void {
@@ -94,8 +110,10 @@ export async function loadAuthUserProfile(userId: string): Promise<AuthUser | nu
     avatar_url: string | null;
     is_active: boolean;
     last_login_at: string | null;
+    session_version: string;
+    email_verified: boolean;
   }>(
-    `SELECT id, email, full_name, role, organization_name, active_workspace_id, auth_provider, avatar_url, is_active, last_login_at
+    `SELECT id, email, full_name, role, organization_name, active_workspace_id, auth_provider, avatar_url, is_active, last_login_at, session_version, email_verified
      FROM users WHERE id = $1`,
     [userId]
   );
@@ -183,6 +201,8 @@ export async function loadAuthUserProfile(userId: string): Promise<AuthUser | nu
     authProvider: row.auth_provider || 'LOCAL',
     avatarUrl: row.avatar_url || null,
     lastLoginAt: row.last_login_at,
+    sessionVersion: Number(row.session_version || 0),
+    emailVerified: Boolean(row.email_verified),
   };
 }
 
@@ -200,7 +220,7 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
       return next(new AppError(401, 'AUTH_REQUIRED', 'Enterprise sign-in required.'));
     }
 
-    let decoded: { sub?: string };
+    let decoded: { sub?: string; sessionVersion?: number };
     try {
       decoded = jwt.verify(token, env.JWT_ACCESS_SECRET) as { sub?: string };
     } catch {
@@ -214,6 +234,9 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
     const user = await loadAuthUserProfile(decoded.sub);
     if (!user) {
       return next(new AppError(401, 'ACCOUNT_INACTIVE', 'Account is suspended or no longer active.'));
+    }
+    if ((decoded.sessionVersion ?? 0) !== user.sessionVersion) {
+      return next(new AppError(401, 'SESSION_REVOKED', 'Session revoked. Please sign in again.'));
     }
 
     req.user = user;

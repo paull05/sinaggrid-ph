@@ -163,7 +163,7 @@ export function PhilippineGridMap({
           <div className="relative sm:absolute sm:top-4 sm:left-5 z-20 px-4 pt-3.5 pb-1 sm:p-0 sm:pointer-events-none">
             <div className="flex items-center justify-between gap-2">
               <h2 className="font-display text-xl sm:text-[26px] font-light tracking-[-0.03em] text-white/95 leading-none">
-                Microgrid Live Map
+                {lang === 'fil' ? 'Live Microgrid Map' : 'Microgrid Live Map'}
               </h2>
               {weather && (
                 <span className="sm:hidden rounded-lg bg-white/[0.06] border border-white/[0.08] px-2 py-0.5 font-mono text-[10px] text-[#9AA8A2]">
@@ -299,8 +299,8 @@ export function PhilippineGridMap({
             </div>
           </button>
 
-          {/* Bottom-Left Map Zoom Controls (+ | ◎ | -) — Hidden on xs phones to prevent overlap */}
-          <div className="hidden sm:inline-flex absolute left-5 bottom-3.5 z-20 items-center rounded-full sg-float p-0.5">
+          {/* Bottom-Left Map Zoom Controls (+ | ◎ | -) */}
+          <div className="inline-flex absolute left-3 sm:left-5 bottom-14 sm:bottom-3.5 z-20 items-center rounded-full sg-float p-0.5">
             <button
               type="button"
               onClick={() => setZoom((z) => Math.min(2.4, Number((z + 0.45).toFixed(2))))}
@@ -328,7 +328,7 @@ export function PhilippineGridMap({
           </div>
 
           {/* Accurate Natural Earth 50m Dotted-Matrix Philippines SVG (48 Real Islands, Single Auto-Located Pin!) */}
-          <div className="flex-1 min-h-[290px] sm:min-h-0 flex items-center justify-center px-2 py-1 pb-14 sm:py-2">
+          <div className="flex-1 min-h-[290px] sm:min-h-0 flex items-center justify-center px-2 py-1 pb-16 sm:py-2 sm:pb-14">
             <svg
               viewBox={`0 0 ${PH_VIEWBOX_W} ${PH_VIEWBOX_H}`}
               className="w-full h-full max-h-[420px] select-none"
@@ -551,8 +551,10 @@ export function PhilippineGridMap({
             </g>
           </svg>
 
-          <div className="relative z-10 origin-center scale-[0.86] min-[400px]:scale-95 sm:scale-105 xl:scale-110">
-            <TftHudSimulator data={data} />
+          <div className="relative z-10 w-full flex justify-center overflow-hidden">
+            <div className="origin-center scale-[0.80] min-[380px]:scale-[0.90] sm:scale-105 xl:scale-110">
+              <TftHudSimulator data={data} />
+            </div>
           </div>
         </div>
       )}

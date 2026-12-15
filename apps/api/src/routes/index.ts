@@ -46,7 +46,9 @@ import {
   getDashboardSnapshot,
   ingestOfflineBatch,
   ingestTelemetry,
+  getIoTDashboard,
   resolveAlert,
+  runCustomSimulation,
   runHardwareSimulation,
   updateDeviceSettings,
   updateZoneControl,
@@ -56,6 +58,10 @@ import {
   getPhilippineWeatherIntelligence,
   PHILIPPINE_CITIES,
 } from '../services/weather.service.js';
+import {
+  getLatestKinetiqTelemetry,
+  ingestKinetiqTelemetry,
+} from '../services/kinetiq.service.js';
 
 export const v1Router = Router();
 
@@ -116,9 +122,14 @@ const registerSchema = z.object({
 v1Router.post('/auth/register', loginLimiter, async (req, res, next) => {
   try {
     const b = registerSchema.parse(req.body);
-    const { user, token, starterDevice } = await registerAccount(b);
-    setSessionCookie(res, token);
-    res.status(201).json({ data: { user, starterDevice } });
+    const { user, starterDevice } = await registerAccount(b);
+    res.status(201).json({
+      data: {
+        verificationRequired: true,
+        email: user.email,
+        starterDevice,
+      },
+    });
   } catch (err) {
     next(err);
   }
@@ -135,7 +146,7 @@ v1Router.post('/auth/login', loginLimiter, async (req, res, next) => {
   }
 });
 
-v1Router.post('/auth/logout', async (req, res, next) => {
+v1Router.post('/auth/logout', requireAuth, async (req, res, next) => {
   try {
     await recordLogoutAudit(req.user);
     clearSessionCookie(res);
@@ -269,20 +280,15 @@ v1Router.post('/auth/passkey/login-verify', loginLimiter, async (req, res, next)
 // ==================== GOOGLE OAUTH 2.0 ("CONTINUE WITH GOOGLE") ====================
 const OAUTH_STATE_COOKIE = 'sinaggrid_oauth_state';
 
-function resolvePublicAppOrigin(req: Request): string {
+function resolvePublicAppOrigin(): string {
   if (env.PUBLIC_APP_URL.trim()) {
     return env.PUBLIC_APP_URL.trim().replace(/\/+$/, '');
-  }
-  if (env.NODE_ENV === 'production') {
-    const proto = req.headers['x-forwarded-proto']?.toString().split(',')[0]?.trim() || req.protocol;
-    const host = req.headers['x-forwarded-host']?.toString().split(',')[0]?.trim() || req.get('host');
-    return `${proto}://${host}`;
   }
   return env.CORS_ORIGIN.split(',')[0].trim().replace(/\/+$/, '');
 }
 
-v1Router.get('/auth/providers', (req, res) => {
-  const origin = resolvePublicAppOrigin(req);
+v1Router.get('/auth/providers', (_req, res) => {
+  const origin = resolvePublicAppOrigin();
   res.json({
     data: {
       googleEnabled: isGoogleOAuthConfigured(),
@@ -291,8 +297,8 @@ v1Router.get('/auth/providers', (req, res) => {
   });
 });
 
-v1Router.get('/auth/google', (req, res) => {
-  const origin = resolvePublicAppOrigin(req);
+v1Router.get('/auth/google', (_req, res) => {
+  const origin = resolvePublicAppOrigin();
   if (!isGoogleOAuthConfigured()) {
     res.redirect(`${origin}/?auth_error=google_not_configured`);
     return;
@@ -321,7 +327,7 @@ v1Router.get('/auth/google', (req, res) => {
 });
 
 v1Router.get('/auth/google/callback', async (req, res) => {
-  const origin = resolvePublicAppOrigin(req);
+  const origin = resolvePublicAppOrigin();
   const clearState = () =>
     res.clearCookie(OAUTH_STATE_COOKIE, {
       httpOnly: true,
@@ -477,7 +483,7 @@ v1Router.patch(
       await assertDeviceInWorkspace(req.params.code, req.user!.activeWorkspaceId);
       const b = zoneUpdateSchema.parse(req.body);
       const channel = Number.parseInt(req.params.channel, 10);
-      res.json({ data: await updateZoneControl(req.params.code, channel, b) });
+      res.json({ data: await updateZoneControl(req.params.code, channel, b, req.user) });
     } catch (err) {
       next(err);
     }
@@ -526,6 +532,29 @@ v1Router.post(
       await assertDeviceInWorkspace(req.params.code, req.user!.activeWorkspaceId);
       const b = simSchema.parse(req.body);
       res.json({ data: await runHardwareSimulation(req.params.code, b.scenario) });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+const customSimSchema = z.object({
+  batterySocPct: z.coerce.number().min(0).max(100),
+  solarPowerW: z.coerce.number().min(0).max(5000),
+  tempCelsius: z.coerce.number().min(10).max(75),
+  ldrLightPct: z.coerce.number().min(0).max(100).default(50),
+  resetOverrides: z.boolean().optional(),
+});
+
+v1Router.post(
+  '/devices/:code/simulate-custom',
+  requireAuth,
+  requireRole('ADMIN', 'OPERATOR'),
+  async (req, res, next) => {
+    try {
+      await assertDeviceInWorkspace(req.params.code, req.user!.activeWorkspaceId);
+      const b = customSimSchema.parse(req.body);
+      res.json({ data: await runCustomSimulation(req.params.code, b, req.user) });
     } catch (err) {
       next(err);
     }
@@ -716,6 +745,53 @@ v1Router.post('/iot/sync-batch', async (req, res, next) => {
     const parsed = schema.parse(req.body);
     const out = await ingestOfflineBatch(code, apiKey, parsed.readings);
     res.status(201).json({ data: out });
+  } catch (err) {
+    next(err);
+  }
+});
+
+v1Router.get('/iot/dashboard', async (req, res, next) => {
+  try {
+    const code = String(req.headers['x-device-code'] ?? '');
+    const apiKey = String(req.headers['x-device-key'] ?? '');
+    res.json({ data: await getIoTDashboard(code, apiKey) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ==================== KINETIQ EDGE HARDWARE TELEMETRY ====================
+const kinetiqTelemetrySchema = z.object({
+  sessionId: z.string().min(1).max(64),
+  athleteId: z.string().min(1).max(64),
+  repCount: z.coerce.number().int().min(0).max(1000),
+  accelerationPeakG: z.coerce.number().min(0).max(20),
+  roomTempC: z.coerce.number().min(-20).max(120),
+  humidityPct: z.coerce.number().min(0).max(100),
+  batteryPct: z.coerce.number().min(0).max(100),
+  signalStrength: z.coerce.number().int().min(-100).max(0),
+  syncedFromOffline: z.boolean().optional(),
+  recordedAt: z.string().optional(),
+});
+
+v1Router.post('/kinetiq/telemetry', async (req, res, next) => {
+  try {
+    const code = String(req.headers['x-device-code'] ?? '');
+    const apiKey = String(req.headers['x-device-key'] ?? '');
+    const parsed = kinetiqTelemetrySchema.parse(req.body);
+    res.status(201).json({
+      data: await ingestKinetiqTelemetry(code, apiKey, parsed),
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+v1Router.get('/kinetiq/edge/latest', async (req, res, next) => {
+  try {
+    const code = String(req.headers['x-device-code'] ?? '');
+    const apiKey = String(req.headers['x-device-key'] ?? '');
+    res.json({ data: await getLatestKinetiqTelemetry(code, apiKey) });
   } catch (err) {
     next(err);
   }

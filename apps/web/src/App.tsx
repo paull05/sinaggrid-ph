@@ -20,11 +20,13 @@ import {
   Lock,
   LogOut,
   Map as MapIcon,
+  Play,
   Plus,
   RefreshCw,
   ShieldCheck,
   Sliders,
   Sparkles,
+  Square,
   Sun,
   Wifi,
   X,
@@ -34,6 +36,8 @@ import { InstallAppModal } from './components/InstallAppModal';
 import { LoginGate } from './components/LoginGate';
 import { PhilippineGridMap } from './components/PhilippineGridMap';
 import { PowerChart } from './components/PowerChart';
+import { SimulateLabModal } from './components/SimulateLabModal';
+import { SystemHealthModal } from './components/SystemHealthModal';
 import { WeatherGuardPanel } from './components/WeatherGuardPanel';
 import {
   ApiError,
@@ -59,16 +63,6 @@ import { usePwaInstall } from './lib/pwa';
 type ActiveTab = 'overview' | 'controls' | 'weather' | 'telemetry' | 'enterprise';
 type RightPanelMode = 'alerts' | 'esp32';
 
-const PINOUT_ROWS = [
-  ['2.4" TFT SPI (ILI9341)', 'SCK 18 · MOSI 23 · MISO 19 · CS 5 · DC 16 · RST 17'],
-  ['Relay 1 (Tier 2 Essential)', 'GPIO 26 (Living Room / Mini Fan)'],
-  ['Relay 2 (Tier 3 Comfort)', 'GPIO 27 (Porch / Outdoor Light)'],
-  ['Solar & Battery Voltage', 'GPIO 34 & GPIO 35 (ADC1 · Wi-Fi Safe)'],
-  ['LDR & DHT11/22 Temp', 'GPIO 32 (ADC1) & GPIO 33'],
-  ['Buzzer & Screen Button', 'GPIO 25 & GPIO 14 (or Built-in BOOT GPIO 0)'],
-  ['Reserved I2C (INA219)', 'GPIO 21 (SDA) & GPIO 22 (SCL)'],
-];
-
 export function App() {
   const [initialCache] = useState(() => readInstantBootCache());
   const [user, setUser] = useState<AuthUser | null>(() => initialCache?.user ?? null);
@@ -81,8 +75,13 @@ export function App() {
   const [tab, setTab] = useState<ActiveTab>('overview');
   const [rightPanel, setRightPanel] = useState<RightPanelMode>('alerts');
   const [showHardwareModal, setShowHardwareModal] = useState(false);
+  const [showSimLabModal, setShowSimLabModal] = useState(false);
   const [simMenuOpen, setSimMenuOpen] = useState(false);
   const [workspaceMenuOpen, setWorkspaceMenuOpen] = useState(false);
+  const [timelapseActive, setTimelapseActive] = useState(false);
+  const [timelapseStep, setTimelapseStep] = useState(0);
+  const [sliderDrafts, setSliderDrafts] = useState<Record<number, number>>({});
+  const [lastSyncedDevice, setLastSyncedDevice] = useState<string>('');
   const [showNewWorkspaceModal, setShowNewWorkspaceModal] = useState(false);
   const [newWorkspaceForm, setNewWorkspaceForm] = useState({
     name: '',
@@ -115,7 +114,6 @@ export function App() {
   const [simulateTyphoon, setSimulateTyphoon] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [activeSim, setActiveSim] = useState<SimulationScenario | null>('SUNNY_NOON');
-  const [activePreset, setActivePreset] = useState<'normal' | 'typhoon' | 'comfort'>('normal');
   const [toast, setToast] = useState<string | null>(null);
 
   const [settingsForm, setSettingsForm] = useState({
@@ -175,6 +173,16 @@ export function App() {
       if (!deviceCode || deviceCode !== nextCode) {
         setSelectedDeviceCode(nextCode);
       }
+      if (snap.device.cityId && lastSyncedDevice !== nextCode) {
+        setLastSyncedDevice(nextCode);
+        setCityId(snap.device.cityId);
+        try {
+          localStorage.setItem('sinaggrid_city_id', snap.device.cityId);
+        } catch {
+          // ignore
+        }
+        loadWeather(snap.device.cityId, simulateTyphoon);
+      }
       if (user) {
         writeInstantBootCache({ user, selectedDeviceCode: nextCode, data: snap });
       }
@@ -221,6 +229,8 @@ export function App() {
   }, [user?.id, user?.activeWorkspaceId, selectedDeviceCode]);
 
   const handleSelectSite = (deviceCode: string) => {
+    setTimelapseActive(false);
+    setSliderDrafts({});
     setSelectedDeviceCode(deviceCode);
     setSettingsLoaded(false);
     setToast(`Active node: ${deviceCode}`);
@@ -379,6 +389,100 @@ export function App() {
     return () => clearTimeout(id);
   }, [toast]);
 
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      setSimMenuOpen(false);
+      setWorkspaceMenuOpen(false);
+      setShowHardwareModal(false);
+      setShowSimLabModal(false);
+      setShowNewWorkspaceModal(false);
+      setShowInstallModal(false);
+      setStarterDeviceReveal(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  useEffect(() => {
+    if (!timelapseActive || !user || !selectedDeviceCode || !canOperate) return;
+    const isLarge = (data?.device.batteryCapacityWh ?? 37) >= 500;
+    const scale = isLarge ? 120 : 1;
+    const steps = [
+      { label: '09:00 Sunny Surplus (88%)', batterySocPct: 88, solarPowerW: 5.8 * scale, tempCelsius: 33.4, ldrLightPct: 92 },
+      { label: '14:30 Storm Clouds · Porch Auto-OFF (58%)', batterySocPct: 58, solarPowerW: 1.5 * scale, tempCelsius: 31.8, ldrLightPct: 35 },
+      { label: '18:00 Typhoon Brownout · Critical Mode (32%)', batterySocPct: 32, solarPowerW: 0.2 * scale, tempCelsius: 29.5, ldrLightPct: 10 },
+      { label: '21:00 Hysteresis Hold Test (45% < 50%)', batterySocPct: 45, solarPowerW: 1.8 * scale, tempCelsius: 30.6, ldrLightPct: 45 },
+      { label: '08:30 Morning Solar Recovery (78%)', batterySocPct: 78, solarPowerW: 5.2 * scale, tempCelsius: 32.8, ldrLightPct: 86 },
+    ];
+    let idx = 0;
+    let cancelled = false;
+
+    const runStep = async () => {
+      if (cancelled) return;
+      const step = steps[idx % steps.length];
+      setTimelapseStep((idx % steps.length) + 1);
+      try {
+        await apiRequest(`/devices/${encodeURIComponent(selectedDeviceCode)}/simulate-custom`, {
+          method: 'POST',
+          body: JSON.stringify({
+            batterySocPct: step.batterySocPct,
+            solarPowerW: Number(step.solarPowerW.toFixed(1)),
+            tempCelsius: step.tempCelsius,
+            ldrLightPct: step.ldrLightPct,
+          }),
+        });
+        if (!cancelled) {
+          await Promise.all([load(false, selectedDeviceCode), loadFleet()]);
+          setToast(`Cycle ${((idx % steps.length) + 1)}/5: ${step.label}`);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setTimelapseActive(false);
+          handleApiError(err);
+        }
+      }
+      idx += 1;
+      if (!cancelled && idx >= steps.length) {
+        setTimelapseActive(false);
+        setToast('24h Defense Cycle complete!');
+      }
+    };
+
+    runStep();
+    const interval = setInterval(runStep, 3500);
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
+  }, [timelapseActive, user?.id, selectedDeviceCode]);
+
+  const applyCustomSimulation = async (values: {
+    batterySocPct: number;
+    solarPowerW: number;
+    tempCelsius: number;
+    ldrLightPct: number;
+  }) => {
+    if (!canOperate) {
+      setToast('Read-Only Viewer Mode — Operator or Admin role required.');
+      return;
+    }
+    setTimelapseActive(false);
+    setBusy('custom-sim');
+    try {
+      await apiRequest(`/devices/${encodeURIComponent(selectedDeviceCode)}/simulate-custom`, {
+        method: 'POST',
+        body: JSON.stringify(values),
+      });
+      await Promise.all([load(false, selectedDeviceCode), loadFleet()]);
+      setToast(`Injected ${values.batterySocPct}% SoC · ${values.solarPowerW.toFixed(1)}W PV · ${values.tempCelsius.toFixed(1)}°C`);
+    } catch (err) {
+      handleApiError(err);
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const triggerSim = async (scenario: SimulationScenario, label: string) => {
     if (!canOperate) {
       setToast('Read-Only Viewer Mode — Operator or Admin role required.');
@@ -448,7 +552,13 @@ export function App() {
           restoreAboveSocPct: Math.min(95, shedBelowSocPct + 10),
         }),
       });
+      setSliderDrafts((d) => {
+        const next = { ...d };
+        delete next[z.channelNum];
+        return next;
+      });
       await load(false, selectedDeviceCode);
+      setToast(`${humanZoneTitle(z)}: shed below ${shedBelowSocPct}%`);
     } catch (err) {
       handleApiError(err);
     }
@@ -460,7 +570,6 @@ export function App() {
       return;
     }
     setBusy(`preset-${preset}`);
-    setActivePreset(preset);
     const map = {
       normal: { t2: 40, t3: 65, msg: 'Normal Day (Balanced)' },
       typhoon: { t2: 55, t3: 80, msg: 'Typhoon Saver' },
@@ -477,6 +586,7 @@ export function App() {
           body: JSON.stringify({ manualOverride: false, shedBelowSocPct: map.t3, restoreAboveSocPct: Math.min(95, map.t3 + 10) }),
         }),
       ]);
+      setSliderDrafts({});
       await load(false, selectedDeviceCode);
       setToast(`Preset active: ${map.msg}`);
     } catch (err) {
@@ -627,13 +737,21 @@ export function App() {
 
   const tier2 = zones.find((z) => z.priorityTier === 2);
   const tier3 = zones.find((z) => z.priorityTier === 3);
+  const activePreset: 'normal' | 'typhoon' | 'comfort' | 'custom' =
+    tier2?.shedBelowSocPct === 40 && tier3?.shedBelowSocPct === 65
+      ? 'normal'
+      : tier2?.shedBelowSocPct === 55 && tier3?.shedBelowSocPct === 80
+      ? 'typhoon'
+      : tier2?.shedBelowSocPct === 25 && tier3?.shedBelowSocPct === 45
+      ? 'comfort'
+      : 'custom';
 
   const topTabs = [
-    ['overview', 'Live Map', 'Map', MapIcon],
-    ['controls', 'Power Control', 'Power', Sliders],
-    ['weather', 'Weather Guard', 'Weather', CloudLightning],
-    ['telemetry', 'Analytics', 'Alerts', Activity],
-    ['enterprise', 'Fleet & Security', 'Fleet', Building2],
+    ['overview', t('Live Map', 'Live Map'), t('Mapa', 'Map'), MapIcon],
+    ['controls', t('Kontrol sa Power', 'Power Control'), t('Power', 'Power'), Sliders],
+    ['weather', t('Weather Guard', 'Weather Guard'), t('Panahon', 'Weather'), CloudLightning],
+    ['telemetry', t('Analytics', 'Analytics'), t('Alerts', 'Alerts'), Activity],
+    ['enterprise', t('Fleet & Security', 'Fleet & Security'), t('Fleet', 'Fleet'), Building2],
   ] as const;
 
   return (
@@ -690,18 +808,15 @@ export function App() {
 
         {/* Right: Quiet Hairline Controls */}
         <div className="flex items-center gap-1.5 shrink-0">
-          {toast && (
-            <span className="hidden xl:inline-block rounded-full bg-white/[0.08] border border-white/[0.12] px-3 py-1 text-[11px] text-white">
-              {toast}
-            </span>
-          )}
-
           {/* Workspace / Project Switcher Pill (1 Account = Multiple Isolated Projects!) */}
           <div className="relative">
             <button
               type="button"
               disabled={busy !== null}
-              onClick={() => setWorkspaceMenuOpen((o) => !o)}
+              onClick={() => {
+                setSimMenuOpen(false);
+                setWorkspaceMenuOpen((o) => !o);
+              }}
               className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.10] bg-[#111514] hover:border-white/25 px-2.5 py-1 text-[11px] text-white transition-colors cursor-pointer max-w-[140px] sm:max-w-[185px]"
               title={`Active Project: ${user.activeWorkspaceName}`}
             >
@@ -792,20 +907,30 @@ export function App() {
               <button
                 type="button"
                 disabled={busy !== null}
-                onClick={() => setSimMenuOpen((o) => !o)}
-                className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.10] bg-[#111514] hover:border-white/25 px-3 py-1 text-[11.5px] text-white transition-colors cursor-pointer"
+                onClick={() => {
+                  setWorkspaceMenuOpen(false);
+                  setSimMenuOpen((o) => !o);
+                }}
+                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 sm:px-3 py-1 text-[11.5px] text-white transition-colors cursor-pointer ${
+                  timelapseActive
+                    ? 'border-[#34D399]/60 bg-[#34D399]/15'
+                    : 'border-white/[0.10] bg-[#111514] hover:border-white/25'
+                }`}
+                title="Simulate hardware scenarios & telemetry"
               >
-                <FlaskConical className="h-3 w-3 text-[#34D399]" />
-                <span className="hidden md:inline">Simulate</span>
+                <FlaskConical className={`h-3 w-3 ${timelapseActive ? 'text-[#34D399] animate-pulse' : 'text-[#34D399]'}`} />
+                <span className="hidden sm:inline">
+                  {timelapseActive ? `Cycle ${timelapseStep}/5` : 'Simulate'}
+                </span>
                 <ChevronDown className="h-3 w-3 text-[#7C8883]" />
               </button>
 
               {simMenuOpen && (
                 <>
                   <div className="fixed inset-0 z-30" onClick={() => setSimMenuOpen(false)} />
-                  <div className="absolute right-0 mt-2 w-56 rounded-xl sg-card-elevated p-1.5 shadow-2xl z-40">
+                  <div className="absolute right-0 mt-2 w-64 rounded-xl sg-card-elevated p-1.5 shadow-2xl z-40">
                     <div className="px-2.5 py-1 font-mono text-[9.5px] uppercase tracking-wider text-[#7C8883]">
-                      Hardware Scenarios
+                      Hardware Simulation Presets
                     </div>
                     {(
                       [
@@ -820,6 +945,7 @@ export function App() {
                         key={sc}
                         type="button"
                         onClick={() => {
+                          setTimelapseActive(false);
                           setSimMenuOpen(false);
                           triggerSim(sc, lbl);
                         }}
@@ -833,6 +959,42 @@ export function App() {
                         <span className="truncate">{lbl}</span>
                       </button>
                     ))}
+                    <div className="my-1 border-t border-white/[0.07]" />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSimMenuOpen(false);
+                        setShowSimLabModal(true);
+                      }}
+                      className="w-full flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-[#34D399] hover:bg-[#34D399]/10 cursor-pointer"
+                    >
+                      <Sliders className="h-3.5 w-3.5 shrink-0" />
+                      <span>Interactive Telemetry Lab...</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSimMenuOpen(false);
+                        if (timelapseActive) {
+                          setTimelapseActive(false);
+                          setToast('24h Defense Cycle paused');
+                        } else {
+                          setTimelapseActive(true);
+                        }
+                      }}
+                      className={`w-full flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium cursor-pointer ${
+                        timelapseActive
+                          ? 'text-red-300 hover:bg-red-500/10'
+                          : 'text-white hover:bg-white/[0.06]'
+                      }`}
+                    >
+                      {timelapseActive ? (
+                        <Square className="h-3.5 w-3.5 shrink-0" />
+                      ) : (
+                        <Play className="h-3.5 w-3.5 shrink-0 text-[#34D399]" />
+                      )}
+                      <span>{timelapseActive ? 'Stop 24h Live Cycle' : 'Run 24h Defense Cycle'}</span>
+                    </button>
                   </div>
                 </>
               )}
@@ -847,10 +1009,10 @@ export function App() {
           <button
             type="button"
             onClick={() => setShowHardwareModal(true)}
-            title="ESP32 Pinout"
-            className="hidden sm:inline-flex items-center gap-1 rounded-full border border-white/[0.09] bg-[#111514] hover:border-white/25 px-2.5 py-1 font-mono text-[10.5px] text-[#9AA8A2] hover:text-white cursor-pointer"
+            title="System Diagnostics & ESP32 Pinout"
+            className="inline-flex items-center gap-1 rounded-full border border-white/[0.09] bg-[#111514] hover:border-white/25 px-2 sm:px-2.5 py-1 font-mono text-[10.5px] text-[#9AA8A2] hover:text-white cursor-pointer"
           >
-            <Cpu className="h-3 w-3" />
+            <Cpu className="h-3 w-3 text-[#34D399]" />
             <span className="hidden lg:inline">{device.deviceCode}</span>
           </button>
 
@@ -873,17 +1035,26 @@ export function App() {
         </div>
       </header>
 
-      {/* ==================== EDGE-TO-EDGE WORKSPACE STAGE (Native Mobile Scroll + Bottom Padding, Zero-Scroll Laptop!) ==================== */}
+      {/* ==================== EDGE-TO-EDGE WORKSPACE STAGE (Clean Scroll on Short Laptops, Zero Overflow on Desktop!) ==================== */}
       <main
         key={tab}
-        className="animate-stage-in flex-1 lg:min-h-0 lg:overflow-hidden px-3.5 pt-3.5 pb-24 lg:p-3.5 flex flex-col gap-3"
+        className="animate-stage-in flex-1 lg:min-h-0 lg:overflow-y-auto px-3.5 pt-3.5 pb-24 lg:p-3.5 flex flex-col gap-3"
       >
-        {/* Mobile Live Toast Banner */}
-        {toast && (
-          <div className="xl:hidden rounded-xl bg-white/[0.08] border border-white/[0.12] px-3.5 py-2 text-xs text-white flex items-center justify-between">
-            <span>{toast}</span>
-            <button type="button" onClick={() => setToast(null)} className="text-[#7C8883]">
-              <X className="h-3.5 w-3.5" />
+        {timelapseActive && (
+          <div className="rounded-xl border border-[#34D399]/35 bg-[#34D399]/10 px-3.5 py-2 text-xs text-white flex flex-wrap items-center justify-between gap-2 shrink-0">
+            <div className="flex items-center gap-2">
+              <span className="h-2 w-2 rounded-full bg-[#34D399] animate-pulse" />
+              <span className="font-medium">
+                {t('24h Defense Cycle Simulation Running', '24h Defense Cycle Simulation Running')}
+              </span>
+              <span className="font-mono text-[10.5px] text-[#34D399]">Step {timelapseStep}/5</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setTimelapseActive(false)}
+              className="rounded-lg border border-white/15 bg-[#090C0B] px-2.5 py-1 font-mono text-[10px] text-white hover:border-white/35 cursor-pointer"
+            >
+              Stop Cycle
             </button>
           </div>
         )}
@@ -900,7 +1071,7 @@ export function App() {
                   <span className="text-white">{zones.length}</span> Zones
                 </div>
                 <div className="rounded-xl sg-card px-2.5 py-2 text-center font-mono text-[10.5px] text-[#9AA8A2]">
-                  <span className="text-white">{fleet?.totals.totalSites ?? 2}</span> Sites
+                  <span className="text-white">{fleet?.totals.totalSites ?? 1}</span> Sites
                 </div>
                 <div className="rounded-xl sg-card px-2.5 py-2 text-center font-mono text-[10.5px] text-[#9AA8A2]">
                   <span className="text-white">{latest.tempCelsius.toFixed(0)}°</span>C
@@ -1129,8 +1300,8 @@ export function App() {
                   </div>
                 </div>
 
-                {/* Right: 3 Clean Minimal Metric Cards (Spacious 1-col on tiny phone, 3-col on sm+) */}
-                <div className="md:col-span-7 grid grid-cols-3 gap-2 sm:gap-2.5">
+                {/* Right: 3 Clean Minimal Metric Cards (Spacious 1-col on tiny phone, 3-col on 400px+) */}
+                <div className="md:col-span-7 grid grid-cols-1 min-[400px]:grid-cols-3 gap-2 sm:gap-2.5">
                   <div className="rounded-2xl sg-card px-3.5 py-3 flex flex-col justify-between">
                     <div className="flex items-center gap-1.5 text-[11px] text-[#9AA8A2]">
                       <span className="h-2 w-2 rounded-full bg-[#34D399]" />
@@ -1182,26 +1353,26 @@ export function App() {
             <div className="lg:col-span-8 flex flex-col gap-2.5">
               <div className="rounded-2xl sg-card-elevated px-4 py-3 flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h2 className="text-sm font-medium text-white">Smart Appliance Priority Control</h2>
+                  <h2 className="text-sm font-medium text-white">Power Control</h2>
                   <p className="text-[11px] text-[#7C8883] mt-0.5">
-                    Configure automatic low-battery cutoffs per relay zone or toggle manually anytime.
+                    Set battery thresholds and manage relay zones.
                   </p>
                 </div>
                 <div className="flex items-center gap-3 rounded-xl bg-[#090C0B] border border-white/[0.07] px-3 py-1.5">
                   <div>
-                    <div className="font-mono text-[9px] uppercase text-[#7C8883]">Active</div>
-                    <div className="font-mono text-xs text-white">{activeZonesCount}/{zones.length} ON</div>
+                    <div className="font-mono text-[9px] uppercase text-[#7C8883]">Active zones</div>
+                    <div className="font-mono text-xs text-white">{activeZonesCount}/{zones.length}</div>
                   </div>
                   <div className="h-6 w-px bg-white/[0.08]" />
                   <div>
-                    <div className="font-mono text-[9px] uppercase text-[#7C8883]">Est. Load</div>
+                    <div className="font-mono text-[9px] uppercase text-[#7C8883]">Active load</div>
                     <div className="font-mono text-xs text-white">
                       {zones.filter((z) => z.currentState).reduce((s, z) => s + z.estimatedWatts, 0).toFixed(1)}W
                     </div>
                   </div>
                   <div className="h-6 w-px bg-white/[0.08]" />
                   <div>
-                    <div className="font-mono text-[9px] uppercase text-[#7C8883]">Battery</div>
+                    <div className="font-mono text-[9px] uppercase text-[#7C8883]">Battery SoC</div>
                     <div className="font-mono text-xs text-[#34D399]">{socPctClamped}%</div>
                   </div>
                 </div>
@@ -1209,7 +1380,17 @@ export function App() {
 
               <div className="flex flex-col gap-2.5">
                 {zones.map((z) => {
-                  const isBelowCutoff = z.priorityTier > 1 && latest.batterySocPct < z.shedBelowSocPct;
+                  const draftShed = sliderDrafts[z.channelNum] ?? z.shedBelowSocPct;
+                  const draftRestore = Math.min(95, draftShed + 10);
+                  const isBelowCutoff = z.priorityTier > 1 && latest.batterySocPct < draftShed;
+                  const isHystHold =
+                    z.priorityTier > 1 &&
+                    !z.currentState &&
+                    z.shedByAutomation &&
+                    !z.manualOverride &&
+                    latest.tempCelsius < 46 &&
+                    latest.batterySocPct >= z.shedBelowSocPct &&
+                    latest.batterySocPct < z.restoreAboveSocPct;
                   const headroomPct = Math.max(0, Math.round(latest.batterySocPct - device.reserveSocPct));
                   return (
                     <div key={z.id} className="rounded-2xl sg-card px-4 py-3.5">
@@ -1237,7 +1418,13 @@ export function App() {
                                     : 'bg-red-500/15 text-red-300'
                                 }`}
                               >
-                                {z.currentState ? 'ON' : z.shedByAutomation ? 'AUTO-OFF' : 'OFF'}
+                                {z.currentState
+                                  ? 'ON'
+                                  : isHystHold
+                                  ? 'HYSTERESIS HOLD'
+                                  : z.shedByAutomation
+                                  ? 'AUTO OFF'
+                                  : 'OFF'}
                               </span>
                               {z.manualOverride && canOperate && (
                                 <button
@@ -1246,7 +1433,7 @@ export function App() {
                                   className="inline-flex items-center gap-1 rounded border border-white/[0.12] bg-[#090C0B] hover:border-white/25 px-2 py-0.5 font-mono text-[10px] text-white cursor-pointer"
                                 >
                                   <RefreshCw className="h-2.5 w-2.5" />
-                                  Reset Auto
+                                  Restore auto
                                 </button>
                               )}
                             </div>
@@ -1288,24 +1475,32 @@ export function App() {
                       {z.priorityTier === 1 ? (
                         <div className="mt-2.5 rounded-xl bg-[#090C0B] border border-white/[0.06] px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
                           <span className="text-[#7C8883]">
-                            Critical Backup Line · Reserve Floor: <span className="font-mono text-white">{device.reserveSocPct}% SoC</span>
+                            Critical load bus · Reserve floor: <span className="font-mono text-white">{device.reserveSocPct}% SoC</span>
                           </span>
-                          <span className="font-mono text-[10.5px] text-[#34D399]">Safety Margin: +{headroomPct}% SoC</span>
+                          <span className="font-mono text-[10.5px] text-[#34D399]">Reserve margin: +{headroomPct}% SoC</span>
                         </div>
                       ) : (
                         <div className="mt-2.5 rounded-xl bg-[#090C0B] border border-white/[0.06] px-3.5 py-2 flex flex-wrap items-center justify-between gap-3">
                           <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#7C8883]">
                             <span>
-                              Auto-OFF &lt; <strong className="font-mono text-white">{z.shedBelowSocPct}%</strong>
+                              Shed below <strong className="font-mono text-white">{draftShed}%</strong>
                             </span>
                             <span className="opacity-35">·</span>
-                            <span className="font-mono text-[10.5px]">Auto-ON ≥ {z.restoreAboveSocPct}%</span>
+                            <span className="font-mono text-[10.5px]">Restore above {draftRestore}%</span>
                             <span
                               className={`rounded px-1.5 py-0.5 font-mono text-[9.5px] ${
-                                isBelowCutoff ? 'bg-red-500/15 text-red-300' : 'bg-[#34D399]/12 text-[#34D399]'
+                                isBelowCutoff
+                                  ? 'bg-red-500/15 text-red-300'
+                                  : isHystHold
+                                  ? 'bg-amber-500/15 text-amber-300'
+                                  : 'bg-[#34D399]/12 text-[#34D399]'
                               }`}
                             >
-                              {isBelowCutoff ? 'BELOW CUTOFF' : 'ARMED'}
+                              {isBelowCutoff
+                                ? 'THRESHOLD REACHED'
+                                : isHystHold
+                                ? 'ANTI-CHATTER HOLD'
+                                : 'MONITORING'}
                             </span>
                           </div>
 
@@ -1317,8 +1512,29 @@ export function App() {
                               max={80}
                               step={5}
                               disabled={!canOperate}
-                              value={z.shedBelowSocPct}
-                              onChange={(e) => updateZoneShed(z, Number(e.target.value))}
+                              value={draftShed}
+                              onChange={(e) => {
+                                const val = Number(e.target.value);
+                                setSliderDrafts((d) => ({ ...d, [z.channelNum]: val }));
+                              }}
+                              onPointerUp={() => {
+                                const val = sliderDrafts[z.channelNum];
+                                if (typeof val === 'number' && val !== z.shedBelowSocPct) {
+                                  updateZoneShed(z, val);
+                                }
+                              }}
+                              onKeyUp={() => {
+                                const val = sliderDrafts[z.channelNum];
+                                if (typeof val === 'number' && val !== z.shedBelowSocPct) {
+                                  updateZoneShed(z, val);
+                                }
+                              }}
+                              onBlur={() => {
+                                const val = sliderDrafts[z.channelNum];
+                                if (typeof val === 'number' && val !== z.shedBelowSocPct) {
+                                  updateZoneShed(z, val);
+                                }
+                              }}
                               className="sg-slider w-32 sm:w-36"
                             />
                             <span className="font-mono text-[9.5px] text-[#5B6661]">80%</span>
@@ -1338,7 +1554,7 @@ export function App() {
                 return (
                   <div className="rounded-2xl sg-card px-4 py-3 text-xs">
                     <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-                      <span className="text-xs font-medium text-white">Priority Shedding Battery Map</span>
+                      <span className="text-xs font-medium text-white">Battery Threshold Map</span>
                       <span className="font-mono text-[10.5px] text-[#34D399]">Now: {socPctClamped}% SoC</span>
                     </div>
                     <div className="relative h-2.5 w-full rounded-full overflow-hidden flex bg-[#090C0B] border border-white/[0.08]">
@@ -1350,9 +1566,9 @@ export function App() {
                     </div>
                     <div className="mt-2 grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono text-[10px] text-[#7C8883]">
                       <span>0–{resFloor}% Reserve</span>
-                      <span>{resFloor}–{t2Cut}% P1 Only</span>
-                      <span>{t2Cut}–{t3Cut}% P1+P2</span>
-                      <span>{t3Cut}–100% All ON</span>
+                      <span>{resFloor}–{t2Cut}% Critical only</span>
+                      <span>{t2Cut}–{t3Cut}% Essential + critical</span>
+                      <span>{t3Cut}–100% All zones</span>
                     </div>
                   </div>
                 );
@@ -1364,16 +1580,16 @@ export function App() {
                 <div className="flex items-center justify-between mb-2.5">
                   <div className="flex items-center gap-1.5">
                     <Sparkles className="h-3.5 w-3.5 text-[#34D399]" />
-                    <h3 className="text-xs font-medium text-white">1-Tap Smart Modes</h3>
+                    <h3 className="text-xs font-medium text-white">Quick Modes</h3>
                   </div>
-                  <span className="font-mono text-[9.5px] text-[#7C8883]">PRESETS</span>
+                  <span className="font-mono text-[9.5px] text-[#7C8883]">PROFILES</span>
                 </div>
                 <div className="flex flex-col gap-1.5">
                   {(
                     [
-                      ['normal', 'Normal Day', 'Porch 65% · Fan 40%'],
-                      ['typhoon', 'Typhoon Saver', 'Porch 80% · Fan 55%'],
-                      ['comfort', 'Max Comfort', 'Porch 45% · Fan 25%'],
+                      ['normal', 'Normal', 'Porch 65% · Fan 40%'],
+                      ['typhoon', 'Storm Reserve', 'Porch 80% · Fan 55%'],
+                      ['comfort', 'Comfort', 'Porch 45% · Fan 25%'],
                     ] as const
                   ).map(([id, title, desc]) => {
                     const isActive = activePreset === id;
@@ -1396,7 +1612,7 @@ export function App() {
                           </div>
                         </div>
                         {isActive && (
-                          <span className="rounded bg-[#090C0B] px-1.5 py-0.5 font-mono text-[9px] text-white">ACTIVE</span>
+                          <span className="rounded bg-[#090C0B] px-1.5 py-0.5 font-mono text-[9px] text-white">SELECTED</span>
                         )}
                       </button>
                     );
@@ -1406,7 +1622,7 @@ export function App() {
 
               <div className="rounded-2xl sg-card-elevated p-3.5 space-y-2.5 text-xs">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-medium text-white">Brownout Runtime Gain</span>
+                  <span className="text-xs font-medium text-white">Estimated Runtime Impact</span>
                   <span className="rounded bg-[#34D399]/15 px-2 py-0.5 font-mono text-[10.5px] text-[#34D399]">
                     +{analytics.runtimeBonusPct}%
                   </span>
@@ -1419,7 +1635,7 @@ export function App() {
                     <div className="space-y-2">
                       <div>
                         <div className="flex justify-between text-[10.5px] text-[#7C8883] mb-1">
-                          <span>Without Auto-Saver</span>
+                          <span>Standard load profile</span>
                           <span className="font-mono text-white">{analytics.unoptimizedRuntimeHrs} hrs</span>
                         </div>
                         <div className="h-1.5 w-full rounded-full bg-white/[0.08] overflow-hidden">
@@ -1428,7 +1644,7 @@ export function App() {
                       </div>
                       <div>
                         <div className="flex justify-between text-[10.5px] text-white mb-1">
-                          <span>With SinagGrid Priority</span>
+                          <span>Priority shedding</span>
                           <span className="font-mono text-[#34D399]">{analytics.protectedRuntimeHrs} hrs</span>
                         </div>
                         <div className="h-1.5 w-full rounded-full bg-white/[0.08] overflow-hidden">
@@ -1442,8 +1658,8 @@ export function App() {
 
               <form onSubmit={saveMicrogridSettings} className="rounded-2xl sg-card p-3.5 text-xs">
                 <div className="flex items-center justify-between mb-2.5">
-                  <h3 className="text-xs font-medium text-white">Utility &amp; Battery Calibration</h3>
-                  <span className="font-mono text-[9.5px] text-[#7C8883]">SETUP</span>
+                  <h3 className="text-xs font-medium text-white">System Settings</h3>
+                  <span className="font-mono text-[9.5px] text-[#7C8883]">CONFIGURATION</span>
                 </div>
                 <div className="grid grid-cols-3 gap-2">
                   <div>
@@ -1548,7 +1764,7 @@ export function App() {
 
             <section className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3">
               <div className="lg:col-span-7 min-h-0">
-                <PowerChart history={history} lang={lang} />
+                <PowerChart history={history} zones={zones} lang={lang} />
               </div>
 
               <div className="lg:col-span-5 rounded-2xl sg-card overflow-hidden flex flex-col min-h-0">
@@ -1928,36 +2144,41 @@ export function App() {
         onClose={() => setShowInstallModal(false)}
       />
 
-      {/* Hardware Pinout & API Modal */}
-      {showHardwareModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
-          <div className="w-full max-w-lg rounded-2xl sg-card-elevated overflow-hidden">
-            <div className="px-5 py-3.5 border-b border-white/[0.08] flex items-center justify-between">
-              <div>
-                <h2 className="text-sm font-medium text-white">ESP32 Hardware &amp; API Reference</h2>
-                <p className="text-[11px] font-mono text-[#7C8883]">
-                  {device.deviceCode} · {device.firmwareVersion}
-                </p>
-              </div>
-              <button type="button" onClick={() => setShowHardwareModal(false)} className="text-[#7C8883] hover:text-white cursor-pointer">
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <div className="p-5 space-y-3 text-xs">
-              <div className="rounded-xl border border-white/[0.07] bg-[#090C0B] divide-y divide-white/[0.05]">
-                {PINOUT_ROWS.map(([part, pins]) => (
-                  <div key={part} className="px-3.5 py-2 flex flex-col sm:flex-row sm:justify-between gap-1">
-                    <span className="text-white">{part}</span>
-                    <span className="font-mono text-[11px] text-[#7C8883]">{pins}</span>
-                  </div>
-                ))}
-              </div>
-              <div className="rounded-xl bg-[#090C0B] border border-white/[0.07] p-3 font-mono text-[11px] text-[#9AA8A2] space-y-1">
-                <div>POST /api/v1/iot/telemetry (X-Device-Key SHA-256)</div>
-                <div>POST /api/v1/iot/sync-batch (LittleFS Offline Sync)</div>
-              </div>
-            </div>
-          </div>
+      {/* Interactive Hardware Simulation Lab Modal */}
+      <SimulateLabModal
+        open={showSimLabModal}
+        data={activeData}
+        busy={busy === 'custom-sim'}
+        timelapseActive={timelapseActive}
+        lang={lang}
+        onApplyCustom={applyCustomSimulation}
+        onStartTimelapse={() => setTimelapseActive(true)}
+        onStopTimelapse={() => setTimelapseActive(false)}
+        onClose={() => setShowSimLabModal(false)}
+      />
+
+      {/* System Diagnostics & ESP32 Hardware Pinout Modal */}
+      <SystemHealthModal
+        open={showHardwareModal}
+        user={user}
+        data={activeData}
+        weather={weather}
+        onClose={() => setShowHardwareModal(false)}
+      />
+
+      {/* Floating Non-Shifting Toast Notification */}
+      {toast && (
+        <div className="fixed bottom-20 lg:bottom-5 right-4 z-40 max-w-sm rounded-xl border border-white/[0.14] bg-[#161B19]/95 backdrop-blur-md px-3.5 py-2 text-xs text-white shadow-2xl flex items-center gap-2.5">
+          <span className="h-1.5 w-1.5 rounded-full bg-[#34D399] shrink-0" />
+          <span className="truncate">{toast}</span>
+          <button
+            type="button"
+            onClick={() => setToast(null)}
+            className="text-[#7C8883] hover:text-white cursor-pointer shrink-0"
+            aria-label="Dismiss notification"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
         </div>
       )}
     </div>

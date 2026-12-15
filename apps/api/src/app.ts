@@ -51,8 +51,6 @@ export function createApp() {
         if (
           !origin ||
           origins.includes(origin) ||
-          origin.endsWith('.onrender.com') ||
-          origin.endsWith('.vercel.app') ||
           env.NODE_ENV !== 'production'
         ) {
           cb(null, true);
