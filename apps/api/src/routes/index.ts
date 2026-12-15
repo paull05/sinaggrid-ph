@@ -58,10 +58,6 @@ import {
   getPhilippineWeatherIntelligence,
   PHILIPPINE_CITIES,
 } from '../services/weather.service.js';
-import {
-  getLatestKinetiqTelemetry,
-  ingestKinetiqTelemetry,
-} from '../services/kinetiq.service.js';
 
 export const v1Router = Router();
 
@@ -755,43 +751,6 @@ v1Router.get('/iot/dashboard', async (req, res, next) => {
     const code = String(req.headers['x-device-code'] ?? '');
     const apiKey = String(req.headers['x-device-key'] ?? '');
     res.json({ data: await getIoTDashboard(code, apiKey) });
-  } catch (err) {
-    next(err);
-  }
-});
-
-// ==================== KINETIQ EDGE HARDWARE TELEMETRY ====================
-const kinetiqTelemetrySchema = z.object({
-  sessionId: z.string().min(1).max(64),
-  athleteId: z.string().min(1).max(64),
-  repCount: z.coerce.number().int().min(0).max(1000),
-  accelerationPeakG: z.coerce.number().min(0).max(20),
-  roomTempC: z.coerce.number().min(-20).max(120),
-  humidityPct: z.coerce.number().min(0).max(100),
-  batteryPct: z.coerce.number().min(0).max(100),
-  signalStrength: z.coerce.number().int().min(-100).max(0),
-  syncedFromOffline: z.boolean().optional(),
-  recordedAt: z.string().optional(),
-});
-
-v1Router.post('/kinetiq/telemetry', async (req, res, next) => {
-  try {
-    const code = String(req.headers['x-device-code'] ?? '');
-    const apiKey = String(req.headers['x-device-key'] ?? '');
-    const parsed = kinetiqTelemetrySchema.parse(req.body);
-    res.status(201).json({
-      data: await ingestKinetiqTelemetry(code, apiKey, parsed),
-    });
-  } catch (err) {
-    next(err);
-  }
-});
-
-v1Router.get('/kinetiq/edge/latest', async (req, res, next) => {
-  try {
-    const code = String(req.headers['x-device-code'] ?? '');
-    const apiKey = String(req.headers['x-device-key'] ?? '');
-    res.json({ data: await getLatestKinetiqTelemetry(code, apiKey) });
   } catch (err) {
     next(err);
   }

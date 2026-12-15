@@ -42700,106 +42700,6 @@ async function buildExecutiveReport(deviceCode, actor) {
   return { ...corePayload, integritySha256 };
 }
 
-// src/services/kinetiq.service.ts
-var import_node_crypto5 = require("node:crypto");
-function hashApiKey(apiKey) {
-  return (0, import_node_crypto5.createHash)("sha256").update(apiKey).digest("hex");
-}
-async function authenticateEdgeDevice(deviceCode, apiKey) {
-  const db = getDb();
-  const result = await db.query(
-    `SELECT id FROM kinetiq_edge_devices
-     WHERE device_code = $1 AND api_key_hash = $2`,
-    [deviceCode.trim(), hashApiKey(apiKey)]
-  );
-  if (!result.rows[0]) {
-    throw new AppError(401, "INVALID_EDGE_CREDENTIALS", "Invalid Kinetiq Edge credentials.");
-  }
-  return result.rows[0].id;
-}
-async function ingestKinetiqTelemetry(deviceCode, apiKey, input) {
-  const db = getDb();
-  const deviceId = await authenticateEdgeDevice(deviceCode, apiKey);
-  const recordedAt = input.recordedAt ? new Date(input.recordedAt) : /* @__PURE__ */ new Date();
-  if (Number.isNaN(recordedAt.getTime())) {
-    throw new AppError(400, "INVALID_RECORDED_AT", "The hardware timestamp is invalid.");
-  }
-  const result = await db.query(
-    `INSERT INTO kinetiq_edge_readings (
-       device_id, session_id, athlete_id, rep_count, acceleration_peak_g,
-       room_temp_c, humidity_pct, battery_pct, signal_strength,
-       synced_from_offline, recorded_at
-     )
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
-     RETURNING id::text, session_id, athlete_id, rep_count,
-       acceleration_peak_g, room_temp_c, humidity_pct, battery_pct,
-       signal_strength, synced_from_offline, recorded_at`,
-    [
-      deviceId,
-      input.sessionId,
-      input.athleteId,
-      input.repCount,
-      input.accelerationPeakG,
-      input.roomTempC,
-      input.humidityPct,
-      input.batteryPct,
-      input.signalStrength,
-      input.syncedFromOffline ?? false,
-      recordedAt
-    ]
-  );
-  await db.query(
-    `UPDATE kinetiq_edge_devices
-     SET is_online = TRUE, last_seen_at = NOW(), firmware_version = COALESCE($2, firmware_version)
-     WHERE id = $1`,
-    [deviceId, null]
-  );
-  const row = result.rows[0];
-  return {
-    id: row.id,
-    sessionId: row.session_id,
-    athleteId: row.athlete_id,
-    repCount: row.rep_count,
-    accelerationPeakG: Number(row.acceleration_peak_g),
-    roomTempC: Number(row.room_temp_c),
-    humidityPct: Number(row.humidity_pct),
-    batteryPct: Number(row.battery_pct),
-    signalStrength: row.signal_strength,
-    syncedFromOffline: row.synced_from_offline,
-    recordedAt: row.recorded_at
-  };
-}
-async function getLatestKinetiqTelemetry(deviceCode, apiKey) {
-  const db = getDb();
-  const deviceId = await authenticateEdgeDevice(deviceCode, apiKey);
-  const result = await db.query(
-    `SELECT session_id, athlete_id, rep_count, acceleration_peak_g,
-       room_temp_c, humidity_pct, battery_pct, signal_strength,
-       synced_from_offline, recorded_at
-     FROM kinetiq_edge_readings
-     WHERE device_id = $1
-     ORDER BY recorded_at DESC
-     LIMIT 1`,
-    [deviceId]
-  );
-  if (!result.rows[0]) {
-    return null;
-  }
-  const row = result.rows[0];
-  return {
-    sessionId: row.session_id,
-    athleteId: row.athlete_id,
-    repCount: row.rep_count,
-    accelerationPeakG: Number(row.acceleration_peak_g),
-    roomTempC: Number(row.room_temp_c),
-    humidityPct: Number(row.humidity_pct),
-    batteryPct: Number(row.battery_pct),
-    signalStrength: row.signal_strength,
-    syncedFromOffline: row.synced_from_offline,
-    recordedAt: row.recorded_at
-  };
-}
-
 // src/routes/index.ts
 var v1Router = (0, import_express.Router)();
 var loginLimiter = lib_default({
@@ -43401,39 +43301,6 @@ v1Router.get("/iot/dashboard", async (req, res, next) => {
     next(err);
   }
 });
-var kinetiqTelemetrySchema = external_exports.object({
-  sessionId: external_exports.string().min(1).max(64),
-  athleteId: external_exports.string().min(1).max(64),
-  repCount: external_exports.coerce.number().int().min(0).max(1e3),
-  accelerationPeakG: external_exports.coerce.number().min(0).max(20),
-  roomTempC: external_exports.coerce.number().min(-20).max(120),
-  humidityPct: external_exports.coerce.number().min(0).max(100),
-  batteryPct: external_exports.coerce.number().min(0).max(100),
-  signalStrength: external_exports.coerce.number().int().min(-100).max(0),
-  syncedFromOffline: external_exports.boolean().optional(),
-  recordedAt: external_exports.string().optional()
-});
-v1Router.post("/kinetiq/telemetry", async (req, res, next) => {
-  try {
-    const code = String(req.headers["x-device-code"] ?? "");
-    const apiKey = String(req.headers["x-device-key"] ?? "");
-    const parsed = kinetiqTelemetrySchema.parse(req.body);
-    res.status(201).json({
-      data: await ingestKinetiqTelemetry(code, apiKey, parsed)
-    });
-  } catch (err) {
-    next(err);
-  }
-});
-v1Router.get("/kinetiq/edge/latest", async (req, res, next) => {
-  try {
-    const code = String(req.headers["x-device-code"] ?? "");
-    const apiKey = String(req.headers["x-device-key"] ?? "");
-    res.json({ data: await getLatestKinetiqTelemetry(code, apiKey) });
-  } catch (err) {
-    next(err);
-  }
-});
 
 // src/app.ts
 var import_meta2 = {};
@@ -43720,47 +43587,6 @@ UPDATE users
 SET email_verified = TRUE
 WHERE auth_provider = 'GOOGLE'
    OR google_sub IS NOT NULL;
-    `
-  ],
-  [
-    "008_kinetiq_edge.sql",
-    `
-CREATE TABLE IF NOT EXISTS kinetiq_edge_devices (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  device_code VARCHAR(40) NOT NULL UNIQUE,
-  api_key_hash CHAR(64) NOT NULL,
-  label VARCHAR(120) NOT NULL DEFAULT 'Kinetiq Edge',
-  firmware_version VARCHAR(32) NOT NULL DEFAULT '1.0.0-edge',
-  is_online BOOLEAN NOT NULL DEFAULT FALSE,
-  last_seen_at TIMESTAMPTZ,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
-CREATE TABLE IF NOT EXISTS kinetiq_edge_readings (
-  id BIGSERIAL PRIMARY KEY,
-  device_id UUID NOT NULL REFERENCES kinetiq_edge_devices(id) ON DELETE CASCADE,
-  session_id VARCHAR(64) NOT NULL,
-  athlete_id VARCHAR(64) NOT NULL,
-  rep_count INT NOT NULL CHECK (rep_count >= 0),
-  acceleration_peak_g NUMERIC(6, 3) NOT NULL CHECK (acceleration_peak_g >= 0),
-  room_temp_c NUMERIC(5, 2) NOT NULL,
-  humidity_pct NUMERIC(5, 2) NOT NULL CHECK (humidity_pct BETWEEN 0 AND 100),
-  battery_pct NUMERIC(5, 2) NOT NULL CHECK (battery_pct BETWEEN 0 AND 100),
-  signal_strength INT NOT NULL,
-  synced_from_offline BOOLEAN NOT NULL DEFAULT FALSE,
-  recorded_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
-CREATE INDEX IF NOT EXISTS idx_kinetiq_edge_device_time
-  ON kinetiq_edge_readings(device_id, recorded_at DESC);
-
-INSERT INTO kinetiq_edge_devices (device_code, api_key_hash, label)
-VALUES (
-  'KINETIQ-EDGE-01',
-  '92076490a20e3daafac9ce95ab154f7b9af9b85ae8d145d71b79210c202730e1',
-  'Kinetiq Edge \xB7 Capstone Demo'
-)
-ON CONFLICT (device_code) DO NOTHING;
     `
   ],
   [
