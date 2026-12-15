@@ -80,16 +80,16 @@ export function WeatherGuardPanel({
   return (
     <div className="flex-1 min-h-0 flex flex-col gap-3">
       {/* Top Bar */}
-      <section className="rounded-2xl sg-card px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5 shrink-0">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <span className="inline-flex items-center gap-1.5 text-xs text-[#7C8883]">
+      <section className="rounded-2xl sg-card px-3.5 sm:px-4 py-2.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 min-w-0">
+          <span className="inline-flex items-center gap-1.5 text-xs text-[#7C8883] shrink-0">
             <MapPin className="h-3.5 w-3.5 text-white" />
             {t('Lokasyon:', 'PH Location:')}
           </span>
           <select
             value={cityId}
             onChange={(e) => onCityChange(e.target.value)}
-            className="rounded-lg border border-white/[0.10] bg-[#090C0B] px-3 py-1.5 text-xs font-medium text-white focus:border-white/30 focus:outline-none cursor-pointer"
+            className="min-w-0 flex-1 sm:flex-none max-w-full rounded-lg border border-white/[0.10] bg-[#090C0B] px-3 py-1.5 text-xs font-medium text-white focus:border-white/30 focus:outline-none cursor-pointer"
           >
             {CITIES.map(([id, label]) => (
               <option key={id} value={id} className="bg-[#111514] text-white">
@@ -98,7 +98,7 @@ export function WeatherGuardPanel({
             ))}
           </select>
 
-          <span className="rounded-md bg-[#34D399]/12 border border-[#34D399]/25 px-2.5 py-1 font-mono text-[10px] text-[#34D399]">
+          <span className="rounded-md bg-[#34D399]/12 border border-[#34D399]/25 px-2.5 py-1 font-mono text-[10px] text-[#34D399] shrink-0">
             {weather.source === 'open-meteo-live'
               ? 'LIVE OPEN-METEO'
               : weather.source === 'typhoon-simulation'
@@ -107,34 +107,38 @@ export function WeatherGuardPanel({
           </span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="grid grid-cols-2 sm:flex items-center gap-2">
           <button
             type="button"
             onClick={() => onToggleTyphoonSim(!simulateTyphoon)}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+            className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 sm:px-3 py-2 sm:py-1.5 text-[11.5px] sm:text-xs font-medium transition-colors cursor-pointer ${
               simulateTyphoon
                 ? 'bg-red-500 text-white'
                 : 'border border-white/[0.10] bg-[#161B19] text-white hover:border-white/25'
             }`}
           >
-            <CloudLightning className="h-3.5 w-3.5" />
-            {simulateTyphoon
-              ? t('Balik sa Live Weather', 'Back to Live Weather')
-              : t('Test Bagyo Forecast', 'Test Typhoon Forecast')}
+            <CloudLightning className="h-3.5 w-3.5 shrink-0" />
+            <span className="truncate">
+              {simulateTyphoon
+                ? t('Live Weather', 'Live Weather')
+                : t('Test Bagyo', 'Test Typhoon')}
+            </span>
           </button>
 
           <button
             type="button"
             disabled={applying}
             onClick={onApplyPolicy}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-white hover:bg-[#E6ECE9] px-3.5 py-1.5 text-xs font-semibold text-[#090C0B] transition-colors cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-white hover:bg-[#E6ECE9] px-2.5 sm:px-3.5 py-2 sm:py-1.5 text-[11.5px] sm:text-xs font-semibold text-[#090C0B] transition-colors cursor-pointer disabled:opacity-50"
           >
-            {isStorm ? <ShieldAlert className="h-3.5 w-3.5" /> : <ShieldCheck className="h-3.5 w-3.5" />}
-            {applying
-              ? t('Ina-apply...', 'Applying...')
-              : isStorm
-              ? t('Activate Storm Reserve', 'Activate Storm Reserve')
-              : t('Apply Weather Rules', 'Apply Weather Rules')}
+            {isStorm ? <ShieldAlert className="h-3.5 w-3.5 shrink-0" /> : <ShieldCheck className="h-3.5 w-3.5 shrink-0" />}
+            <span className="truncate">
+              {applying
+                ? t('Ina-apply...', 'Applying...')
+                : isStorm
+                ? t('Storm Reserve', 'Storm Reserve')
+                : t('Apply Rules', 'Apply Rules')}
+            </span>
           </button>
         </div>
       </section>
@@ -168,8 +172,8 @@ export function WeatherGuardPanel({
             </div>
           </div>
 
-          <div className="flex-1 min-h-[230px] sm:min-h-0 p-4 sm:p-5 flex flex-col justify-between gap-3">
-            <div className="flex-1 min-h-0 flex items-end justify-between gap-2 pt-4 pb-1 border-b border-white/[0.07]">
+          <div className="flex-1 min-h-[230px] sm:min-h-0 p-3.5 sm:p-5 flex flex-col justify-between gap-3">
+            <div className="flex-1 min-h-0 flex items-end justify-between gap-1 sm:gap-2 pt-4 pb-1 border-b border-white/[0.07]">
               {next12h.hourly.map((pt, idx) => {
                 const rainH = Math.max(8, pt.rainProbPct);
                 const sunPct = Math.round((pt.solarRadiationWm2 / maxRad) * 100);
@@ -184,14 +188,16 @@ export function WeatherGuardPanel({
                     className="flex-1 h-full flex flex-col items-center justify-end gap-1.5 cursor-pointer group"
                   >
                     <span
-                      className={`font-mono text-[9.5px] transition-opacity ${
-                        isHovered || highRain ? 'opacity-100' : 'opacity-60 group-hover:opacity-100'
+                      className={`font-mono text-[8.5px] sm:text-[9.5px] transition-opacity ${
+                        idx % 2 === 1 && !isHovered ? 'hidden sm:inline' : 'inline'
+                      } ${
+                        isHovered || highRain ? 'opacity-100' : 'opacity-65 group-hover:opacity-100'
                       } ${highRain ? 'text-red-400' : 'text-[#7C8883]'}`}
                     >
                       {pt.rainProbPct}%
                     </span>
 
-                    <div className="w-full flex-1 flex items-end justify-center gap-1 px-0.5">
+                    <div className="w-full flex-1 flex items-end justify-center gap-0.5 sm:gap-1 px-0.5">
                       <div
                         className={`w-full max-w-[16px] rounded-t transition-all duration-300 ${
                           highRain ? 'bg-red-500' : pt.rainProbPct >= 45 ? 'bg-[#F59E0B]' : 'bg-white/25'
@@ -199,7 +205,7 @@ export function WeatherGuardPanel({
                         style={{ height: `${rainH}%` }}
                       />
                       <div
-                        className="w-1.5 rounded-t bg-[#34D399]/80 transition-all duration-300"
+                        className="w-1 sm:w-1.5 rounded-t bg-[#34D399]/80 transition-all duration-300"
                         style={{ height: `${Math.max(6, sunPct)}%` }}
                       />
                     </div>
@@ -208,9 +214,9 @@ export function WeatherGuardPanel({
               })}
             </div>
 
-            <div className="flex items-center justify-between gap-2 text-center font-mono text-[9.5px] text-[#7C8883] shrink-0">
-              {next12h.hourly.map((pt) => (
-                <span key={pt.timeIso} className="flex-1 truncate">
+            <div className="flex items-center justify-between gap-1 sm:gap-2 text-center font-mono text-[8.5px] sm:text-[9.5px] text-[#7C8883] shrink-0">
+              {next12h.hourly.map((pt, idx) => (
+                <span key={pt.timeIso} className={`flex-1 truncate ${idx % 2 === 1 ? 'opacity-50 sm:opacity-100' : ''}`}>
                   {pt.hourLabel.slice(0, 2)}h
                 </span>
               ))}

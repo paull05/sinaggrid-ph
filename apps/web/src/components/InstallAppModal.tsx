@@ -19,8 +19,8 @@ export function InstallAppModal({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
-      <div className="w-full max-w-md rounded-2xl sg-card-elevated overflow-hidden">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-3 sm:p-4">
+      <div className="w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-2xl sg-card-elevated">
         <div className="px-5 py-4 border-b border-white/[0.08] flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <div className="h-8 w-8 rounded-xl bg-[#090C0B] border border-white/[0.10] flex items-center justify-center">

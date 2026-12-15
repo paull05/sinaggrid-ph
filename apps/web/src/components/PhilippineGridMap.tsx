@@ -176,7 +176,7 @@ export function PhilippineGridMap({
                 value={cityId}
                 onChange={(e) => handleManualCitySelect(e.target.value)}
                 aria-label="Select Active Location"
-                className="flex-1 sm:flex-none rounded-lg sg-float px-2.5 py-1.5 sm:py-1 font-mono text-[11px] text-white focus:outline-none cursor-pointer"
+                className="min-w-0 flex-1 sm:flex-none rounded-lg sg-float px-2.5 py-1.5 sm:py-1 font-mono text-[11px] text-white focus:outline-none cursor-pointer"
               >
                 {CITY_OPTIONS.map(([id, label]) => (
                   <option key={id} value={id} className="bg-[#111514] text-white">
@@ -299,8 +299,8 @@ export function PhilippineGridMap({
             </div>
           </button>
 
-          {/* Bottom-Left Map Zoom Controls (+ | ◎ | -) */}
-          <div className="inline-flex absolute left-3 sm:left-5 bottom-14 sm:bottom-3.5 z-20 items-center rounded-full sg-float p-0.5">
+          {/* Bottom-Left Map Zoom Controls (+ | ◎ | -) on Tablet/Desktop (Mobile puts Zoom cleanly in docked bar!) */}
+          <div className="hidden sm:inline-flex absolute left-5 bottom-3.5 z-20 items-center rounded-full sg-float p-0.5">
             <button
               type="button"
               onClick={() => setZoom((z) => Math.min(2.4, Number((z + 0.45).toFixed(2))))}
@@ -328,7 +328,7 @@ export function PhilippineGridMap({
           </div>
 
           {/* Accurate Natural Earth 50m Dotted-Matrix Philippines SVG (48 Real Islands, Single Auto-Located Pin!) */}
-          <div className="flex-1 min-h-[290px] sm:min-h-0 flex items-center justify-center px-2 py-1 pb-16 sm:py-2 sm:pb-14">
+          <div className="flex-1 min-h-[250px] sm:min-h-0 flex items-center justify-center px-2 py-2 sm:pb-14">
             <svg
               viewBox={`0 0 ${PH_VIEWBOX_W} ${PH_VIEWBOX_H}`}
               className="w-full h-full max-h-[420px] select-none"
@@ -505,7 +505,7 @@ export function PhilippineGridMap({
           </div>
         </>
       ) : stage === 'house' ? (
-        <div className="flex-1 min-h-[300px] sm:min-h-0 p-2 pb-16 sm:pb-14">
+        <div className="flex-1 min-h-[260px] sm:min-h-0 p-2 sm:pb-14">
           <SolarHouseVisual
             data={data}
             lang={lang}
@@ -514,7 +514,7 @@ export function PhilippineGridMap({
           />
         </div>
       ) : (
-        <div className="relative flex-1 min-h-[340px] sm:min-h-0 flex items-center justify-center p-2 pb-16 overflow-hidden">
+        <div className="relative flex-1 min-h-[285px] sm:min-h-0 flex items-center justify-center p-2 sm:pb-16 overflow-hidden">
           {/* Clean Hardware Lab Concentric Calibration Rings + Smooth Oscilloscope Signal Wave Behind TFT */}
           <svg
             aria-hidden="true"
@@ -551,16 +551,16 @@ export function PhilippineGridMap({
             </g>
           </svg>
 
-          <div className="relative z-10 w-full flex justify-center overflow-hidden">
-            <div className="origin-center scale-[0.80] min-[380px]:scale-[0.90] sm:scale-105 xl:scale-110">
+          <div className="relative z-10 w-full h-[270px] min-[380px]:h-[295px] sm:h-auto flex items-center justify-center overflow-hidden">
+            <div className="origin-center scale-[0.80] min-[380px]:scale-[0.88] sm:scale-105 xl:scale-110">
               <TftHudSimulator data={data} />
             </div>
           </div>
         </div>
       )}
 
-      {/* Bottom Floating View Switcher Pill (Compact & Centered on Mobile + Desktop) */}
-      <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 max-w-[94%]">
+      {/* Docked Mobile Stage Bar (Zero Overlap!) -> Floating Pill on Tablet/Desktop */}
+      <div className="relative shrink-0 border-t border-white/[0.07] bg-[#0B0F0E]/95 px-2.5 py-2 flex items-center justify-between gap-2 sm:border-t-0 sm:bg-transparent sm:p-0 sm:block sm:absolute sm:bottom-3 sm:left-1/2 sm:-translate-x-1/2 z-20 sm:max-w-[94%]">
         <div className="inline-flex items-center gap-0.5 sm:gap-1 rounded-full sg-float p-1">
           {(
             [
@@ -597,6 +597,45 @@ export function PhilippineGridMap({
             {latest.operatingMode.replace(/_/g, ' ')}
           </span>
         </div>
+
+        {/* Mobile-Only Compact Zoom Controls in Docked Bar (Never Covers the Map!) */}
+        {stage === 'map' ? (
+          <div className="sm:hidden inline-flex items-center rounded-full sg-float p-0.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setZoom((z) => Math.min(2.4, Number((z + 0.45).toFixed(2))))}
+              aria-label="Zoom In"
+              className="rounded-full p-1.5 text-white/80 hover:text-white cursor-pointer"
+            >
+              <Plus className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setZoom(1)}
+              aria-label="Reset Zoom"
+              className="rounded-full p-1.5 text-white/80 hover:text-white cursor-pointer"
+            >
+              <Crosshair className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setZoom((z) => Math.max(1, Number((z - 0.45).toFixed(2))))}
+              aria-label="Zoom Out"
+              className="rounded-full p-1.5 text-white/80 hover:text-white cursor-pointer"
+            >
+              <Minus className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        ) : (
+          <span className="sm:hidden inline-flex items-center gap-1 font-mono text-[9.5px] text-[#9AA8A2] truncate">
+            {isCritical ? (
+              <ShieldAlert className="h-3 w-3 text-[#EF4444] shrink-0" />
+            ) : (
+              <ShieldCheck className="h-3 w-3 text-[#34D399] shrink-0" />
+            )}
+            <span className="truncate">{latest.operatingMode.replace(/_/g, ' ')}</span>
+          </span>
+        )}
       </div>
     </div>
   );

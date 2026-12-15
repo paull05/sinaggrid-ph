@@ -666,8 +666,8 @@ export function EnterpriseConsole({
 
       {/* Provision New Site Modal */}
       {showProvisionModal && (
-        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-          <form onSubmit={handleProvisionSubmit} className="w-full max-w-md rounded-2xl sg-card-elevated p-5 space-y-3.5 text-xs">
+        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-3 sm:p-4">
+          <form onSubmit={handleProvisionSubmit} className="w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-2xl sg-card-elevated p-5 space-y-3.5 text-xs">
             <div className="flex items-center justify-between border-b border-white/[0.08] pb-2.5">
               <div>
                 <h3 className="text-sm font-medium text-white">Provision New ESP32 Site</h3>
@@ -767,8 +767,8 @@ export function EnterpriseConsole({
 
       {/* One-Time Key Modal */}
       {revealedKey && (
-        <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
-          <div className="w-full max-w-lg rounded-2xl sg-card-elevated p-5 space-y-3.5 text-xs">
+        <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-3 sm:p-4">
+          <div className="w-full max-w-lg max-h-[90dvh] overflow-y-auto rounded-2xl sg-card-elevated p-5 space-y-3.5 text-xs">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-medium text-white">{revealedKey.title}</h3>
               <button type="button" onClick={() => setRevealedKey(null)} className="text-[#7C8883] hover:text-white cursor-pointer">

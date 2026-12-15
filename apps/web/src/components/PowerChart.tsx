@@ -98,8 +98,8 @@ export function PowerChart({ history, zones = [], lang }: Props) {
   const hovered = hoverIdx !== null ? history[hoverIdx] : null;
 
   return (
-    <div className="h-full rounded-2xl sg-card overflow-hidden flex flex-col">
-      <div className="px-5 py-3 border-b border-white/[0.07] flex flex-wrap items-center justify-between gap-2 shrink-0">
+    <div className="h-full min-h-[280px] rounded-2xl sg-card overflow-hidden flex flex-col">
+      <div className="px-4 sm:px-5 py-3 border-b border-white/[0.07] flex flex-wrap items-center justify-between gap-2 shrink-0">
         <div>
           <h2 className="text-sm font-medium text-white">
             {view === 'power'
@@ -300,8 +300,8 @@ export function PowerChart({ history, zones = [], lang }: Props) {
           </div>
         </div>
       ) : (
-        <div className="flex-1 min-h-0 overflow-auto">
-          <table className="w-full text-left text-xs">
+        <div className="flex-1 min-h-0 max-h-[340px] lg:max-h-none overflow-auto">
+          <table className="w-full min-w-[460px] text-left text-xs">
             <thead className="sticky top-0 bg-[#090C0B] border-b border-white/[0.08] text-[10px] font-mono uppercase text-[#7C8883]">
               <tr>
                 <th className="px-4 py-2">Time</th>

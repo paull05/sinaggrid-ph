@@ -20,6 +20,7 @@ import {
   Lock,
   LogOut,
   Map as MapIcon,
+  MoreVertical,
   Play,
   Plus,
   RefreshCw,
@@ -78,6 +79,7 @@ export function App() {
   const [showSimLabModal, setShowSimLabModal] = useState(false);
   const [simMenuOpen, setSimMenuOpen] = useState(false);
   const [workspaceMenuOpen, setWorkspaceMenuOpen] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [timelapseActive, setTimelapseActive] = useState(false);
   const [timelapseStep, setTimelapseStep] = useState(0);
   const [sliderDrafts, setSliderDrafts] = useState<Record<number, number>>({});
@@ -394,6 +396,7 @@ export function App() {
       if (e.key !== 'Escape') return;
       setSimMenuOpen(false);
       setWorkspaceMenuOpen(false);
+      setMobileMenuOpen(false);
       setShowHardwareModal(false);
       setShowSimLabModal(false);
       setShowNewWorkspaceModal(false);
@@ -755,24 +758,24 @@ export function App() {
   ] as const;
 
   return (
-    <div className="min-h-screen lg:h-screen lg:overflow-hidden sg-canvas text-[#F2F5F4] flex flex-col">
+    <div className="min-h-screen lg:h-screen overflow-x-hidden lg:overflow-hidden sg-canvas text-[#F2F5F4] flex flex-col">
       {/* ==================== TOP BAR (CLEAN NATIVE HEADER ON PHONE, HORIZONTAL NAV ON LAPTOP!) ==================== */}
-      <header className="h-14 lg:h-13 shrink-0 sticky top-0 lg:static z-30 border-b border-white/[0.07] px-4 sm:px-5 flex items-center justify-between gap-3 bg-[#090C0B]/95 backdrop-blur-md lg:backdrop-blur-none lg:bg-[#090C0B]">
+      <header className="h-14 lg:h-13 shrink-0 sticky top-0 lg:static z-30 border-b border-white/[0.07] px-3 sm:px-5 flex items-center justify-between gap-2 sm:gap-3 bg-[#090C0B]/95 backdrop-blur-md lg:backdrop-blur-none lg:bg-[#090C0B]">
         {/* Left: Minimal Diagonal Brand Mark + Desktop-Only Nav Pills */}
         <div className="flex items-center gap-4 sm:gap-6 min-w-0">
           <button
             type="button"
             onClick={() => setTab('overview')}
-            className="flex items-center gap-2.5 shrink-0 cursor-pointer"
+            className="flex items-center gap-2 shrink-0 cursor-pointer min-w-0"
           >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true" className="shrink-0">
               <path d="M4 15L11 8M7 18L17 8M13 18L20 11" stroke="#F2F5F4" strokeWidth="2.1" strokeLinecap="round" />
             </svg>
-            <div className="text-left leading-none">
-              <span className="font-display text-sm font-medium text-white tracking-[-0.02em]">
+            <div className="text-left leading-none min-w-0">
+              <span className="font-display text-sm font-medium text-white tracking-[-0.02em] whitespace-nowrap">
                 SinagGrid<span className="text-[#7C8883] ml-1 font-normal">PH</span>
               </span>
-              <span className="lg:hidden block font-mono text-[9.5px] text-[#7C8883] mt-0.5">
+              <span className="lg:hidden block font-mono text-[9.5px] text-[#7C8883] mt-0.5 truncate max-w-[110px] sm:max-w-none">
                 {device.deviceCode} · {socPctClamped}%
               </span>
             </div>
@@ -815,9 +818,10 @@ export function App() {
               disabled={busy !== null}
               onClick={() => {
                 setSimMenuOpen(false);
+                setMobileMenuOpen(false);
                 setWorkspaceMenuOpen((o) => !o);
               }}
-              className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.10] bg-[#111514] hover:border-white/25 px-2.5 py-1 text-[11px] text-white transition-colors cursor-pointer max-w-[140px] sm:max-w-[185px]"
+              className="inline-flex items-center gap-1 rounded-full border border-white/[0.10] bg-[#111514] hover:border-white/25 px-2 sm:px-2.5 py-1 text-[11px] text-white transition-colors cursor-pointer max-w-[104px] sm:max-w-[185px]"
               title={`Active Project: ${user.activeWorkspaceName}`}
             >
               <FolderKanban className="h-3 w-3 text-[#34D399] shrink-0" />
@@ -828,7 +832,7 @@ export function App() {
             {workspaceMenuOpen && (
               <>
                 <div className="fixed inset-0 z-30" onClick={() => setWorkspaceMenuOpen(false)} />
-                <div className="absolute right-0 mt-2 w-72 rounded-xl sg-card-elevated p-1.5 shadow-2xl z-40">
+                <div className="fixed inset-x-3 top-15 sm:absolute sm:inset-x-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-72 rounded-xl sg-card-elevated p-1.5 shadow-2xl z-40">
                   <div className="px-2.5 py-1.5 flex items-center justify-between border-b border-white/[0.07] mb-1">
                     <span className="font-mono text-[9.5px] uppercase tracking-wider text-[#7C8883]">
                       Your Projects ({user.workspaces.length})
@@ -895,7 +899,7 @@ export function App() {
               type="button"
               onClick={handleInstallClick}
               title="Install SinagGrid PH App on Laptop or Phone"
-              className="inline-flex items-center gap-1 rounded-full border border-[#34D399]/35 bg-[#34D399]/[0.08] hover:bg-[#34D399]/[0.16] px-2.5 py-1 font-mono text-[10.5px] text-[#34D399] transition-colors cursor-pointer"
+              className="hidden sm:inline-flex items-center gap-1 rounded-full border border-[#34D399]/35 bg-[#34D399]/[0.08] hover:bg-[#34D399]/[0.16] px-2.5 py-1 font-mono text-[10.5px] text-[#34D399] transition-colors cursor-pointer"
             >
               <Download className="h-3 w-3" />
               <span className="hidden md:inline">Install App</span>
@@ -909,9 +913,10 @@ export function App() {
                 disabled={busy !== null}
                 onClick={() => {
                   setWorkspaceMenuOpen(false);
+                  setMobileMenuOpen(false);
                   setSimMenuOpen((o) => !o);
                 }}
-                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 sm:px-3 py-1 text-[11.5px] text-white transition-colors cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 sm:px-3 py-1 text-[11px] sm:text-[11.5px] text-white transition-colors cursor-pointer ${
                   timelapseActive
                     ? 'border-[#34D399]/60 bg-[#34D399]/15'
                     : 'border-white/[0.10] bg-[#111514] hover:border-white/25'
@@ -919,16 +924,14 @@ export function App() {
                 title="Simulate hardware scenarios & telemetry"
               >
                 <FlaskConical className={`h-3 w-3 ${timelapseActive ? 'text-[#34D399] animate-pulse' : 'text-[#34D399]'}`} />
-                <span className="hidden sm:inline">
-                  {timelapseActive ? `Cycle ${timelapseStep}/5` : 'Simulate'}
-                </span>
+                <span>{timelapseActive ? `${timelapseStep}/5` : 'Simulate'}</span>
                 <ChevronDown className="h-3 w-3 text-[#7C8883]" />
               </button>
 
               {simMenuOpen && (
                 <>
                   <div className="fixed inset-0 z-30" onClick={() => setSimMenuOpen(false)} />
-                  <div className="absolute right-0 mt-2 w-64 rounded-xl sg-card-elevated p-1.5 shadow-2xl z-40">
+                  <div className="fixed inset-x-3 top-15 sm:absolute sm:inset-x-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-64 rounded-xl sg-card-elevated p-1.5 shadow-2xl z-40">
                     <div className="px-2.5 py-1 font-mono text-[9.5px] uppercase tracking-wider text-[#7C8883]">
                       Hardware Simulation Presets
                     </div>
@@ -1010,7 +1013,7 @@ export function App() {
             type="button"
             onClick={() => setShowHardwareModal(true)}
             title="System Diagnostics & ESP32 Pinout"
-            className="inline-flex items-center gap-1 rounded-full border border-white/[0.09] bg-[#111514] hover:border-white/25 px-2 sm:px-2.5 py-1 font-mono text-[10.5px] text-[#9AA8A2] hover:text-white cursor-pointer"
+            className="hidden sm:inline-flex items-center gap-1 rounded-full border border-white/[0.09] bg-[#111514] hover:border-white/25 px-2.5 py-1 font-mono text-[10.5px] text-[#9AA8A2] hover:text-white cursor-pointer"
           >
             <Cpu className="h-3 w-3 text-[#34D399]" />
             <span className="hidden lg:inline">{device.deviceCode}</span>
@@ -1019,7 +1022,7 @@ export function App() {
           <button
             type="button"
             onClick={() => setLang((l) => (l === 'en' ? 'fil' : 'en'))}
-            className="rounded-full border border-white/[0.09] bg-[#111514] hover:border-white/25 px-2.5 py-1 font-mono text-[10px] text-[#9AA8A2] hover:text-white cursor-pointer"
+            className="hidden sm:inline-flex rounded-full border border-white/[0.09] bg-[#111514] hover:border-white/25 px-2.5 py-1 font-mono text-[10px] text-[#9AA8A2] hover:text-white cursor-pointer"
           >
             {lang.toUpperCase()}
           </button>
@@ -1028,10 +1031,81 @@ export function App() {
             type="button"
             onClick={handleSignOut}
             title={`Sign out (${user.email})`}
-            className="rounded-full border border-white/[0.09] bg-[#111514] hover:border-white/25 p-1.5 text-[#7C8883] hover:text-white cursor-pointer"
+            className="hidden sm:inline-flex rounded-full border border-white/[0.09] bg-[#111514] hover:border-white/25 p-1.5 text-[#7C8883] hover:text-white cursor-pointer"
           >
             <LogOut className="h-3.5 w-3.5" />
           </button>
+
+          {/* Compact Mobile Quick Actions Menu (< sm) so header never crowds or overlaps */}
+          <div className="relative sm:hidden">
+            <button
+              type="button"
+              onClick={() => {
+                setWorkspaceMenuOpen(false);
+                setSimMenuOpen(false);
+                setMobileMenuOpen((o) => !o);
+              }}
+              aria-label="More options"
+              className="rounded-full border border-white/[0.10] bg-[#111514] p-1.5 text-[#C8D1CD] hover:text-white cursor-pointer"
+            >
+              <MoreVertical className="h-3.5 w-3.5" />
+            </button>
+
+            {mobileMenuOpen && (
+              <>
+                <div className="fixed inset-0 z-30" onClick={() => setMobileMenuOpen(false)} />
+                <div className="fixed right-3 top-15 w-56 rounded-xl sg-card-elevated p-1.5 shadow-2xl z-40 space-y-0.5 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      setShowHardwareModal(true);
+                    }}
+                    className="w-full flex items-center gap-2 rounded-lg px-2.5 py-2 text-left text-white hover:bg-white/[0.06] cursor-pointer"
+                  >
+                    <Cpu className="h-3.5 w-3.5 text-[#34D399]" />
+                    <span>Diagnostics &amp; ESP32</span>
+                  </button>
+                  {!pwa.isInstalled && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileMenuOpen(false);
+                        handleInstallClick();
+                      }}
+                      className="w-full flex items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[#34D399] hover:bg-[#34D399]/10 cursor-pointer"
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                      <span>Install App</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLang((l) => (l === 'en' ? 'fil' : 'en'));
+                      setMobileMenuOpen(false);
+                    }}
+                    className="w-full flex items-center justify-between rounded-lg px-2.5 py-2 text-left text-[#C8D1CD] hover:bg-white/[0.06] cursor-pointer"
+                  >
+                    <span>Language</span>
+                    <span className="font-mono text-[10px] text-white">{lang.toUpperCase()}</span>
+                  </button>
+                  <div className="border-t border-white/[0.07] my-1" />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      handleSignOut();
+                    }}
+                    className="w-full flex items-center gap-2 rounded-lg px-2.5 py-2 text-left text-red-300 hover:bg-red-500/10 cursor-pointer"
+                  >
+                    <LogOut className="h-3.5 w-3.5" />
+                    <span>Sign out</span>
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
         </div>
       </header>
 
@@ -1504,7 +1578,7 @@ export function App() {
                             </span>
                           </div>
 
-                          <div className="flex items-center gap-2">
+                          <div className="w-full sm:w-auto flex items-center gap-2.5">
                             <span className="font-mono text-[9.5px] text-[#5B6661]">20%</span>
                             <input
                               type="range"
@@ -1516,6 +1590,18 @@ export function App() {
                               onChange={(e) => {
                                 const val = Number(e.target.value);
                                 setSliderDrafts((d) => ({ ...d, [z.channelNum]: val }));
+                              }}
+                              onMouseUp={() => {
+                                const val = sliderDrafts[z.channelNum];
+                                if (typeof val === 'number' && val !== z.shedBelowSocPct) {
+                                  updateZoneShed(z, val);
+                                }
+                              }}
+                              onTouchEnd={() => {
+                                const val = sliderDrafts[z.channelNum];
+                                if (typeof val === 'number' && val !== z.shedBelowSocPct) {
+                                  updateZoneShed(z, val);
+                                }
                               }}
                               onPointerUp={() => {
                                 const val = sliderDrafts[z.channelNum];
@@ -1535,7 +1621,7 @@ export function App() {
                                   updateZoneShed(z, val);
                                 }
                               }}
-                              className="sg-slider w-32 sm:w-36"
+                              className="sg-slider flex-1 sm:w-36"
                             />
                             <span className="font-mono text-[9.5px] text-[#5B6661]">80%</span>
                           </div>
@@ -1767,7 +1853,7 @@ export function App() {
                 <PowerChart history={history} zones={zones} lang={lang} />
               </div>
 
-              <div className="lg:col-span-5 rounded-2xl sg-card overflow-hidden flex flex-col min-h-0">
+              <div className="lg:col-span-5 rounded-2xl sg-card overflow-hidden flex flex-col min-h-[280px] max-h-[420px] lg:max-h-none lg:min-h-0">
                 <div className="px-4 py-3 border-b border-white/[0.07] flex items-center justify-between gap-2 shrink-0">
                   <div className="inline-flex rounded-lg bg-[#090C0B] border border-white/[0.08] p-0.5 text-[11px]">
                     <button
@@ -1941,8 +2027,8 @@ export function App() {
 
       {/* Create New Project / Workspace Modal */}
       {showNewWorkspaceModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
-          <div className="w-full max-w-md rounded-2xl sg-card-elevated overflow-hidden">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-3 sm:p-4">
+          <div className="w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-2xl sg-card-elevated">
             <div className="px-5 py-3.5 border-b border-white/[0.08] flex items-center justify-between">
               <div>
                 <h2 className="text-sm font-medium text-white">Create New Project Workspace</h2>
@@ -2053,8 +2139,8 @@ export function App() {
 
       {/* One-Time ESP32 Starter API Key Modal (Shown After Account Registration or New Project Creation!) */}
       {starterDeviceReveal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
-          <div className="w-full max-w-lg rounded-2xl sg-card-elevated overflow-hidden">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-3 sm:p-4">
+          <div className="w-full max-w-lg max-h-[90dvh] overflow-y-auto rounded-2xl sg-card-elevated">
             <div className="px-5 py-3.5 border-b border-white/[0.08] flex items-center justify-between">
               <div className="flex items-center gap-2.5">
                 <KeyRound className="h-4 w-4 text-[#34D399]" />
@@ -2168,9 +2254,11 @@ export function App() {
 
       {/* Floating Non-Shifting Toast Notification */}
       {toast && (
-        <div className="fixed bottom-20 lg:bottom-5 right-4 z-40 max-w-sm rounded-xl border border-white/[0.14] bg-[#161B19]/95 backdrop-blur-md px-3.5 py-2 text-xs text-white shadow-2xl flex items-center gap-2.5">
-          <span className="h-1.5 w-1.5 rounded-full bg-[#34D399] shrink-0" />
-          <span className="truncate">{toast}</span>
+        <div className="fixed bottom-20 inset-x-3 sm:inset-x-auto sm:right-4 lg:bottom-5 z-40 sm:max-w-sm rounded-xl border border-white/[0.14] bg-[#161B19]/95 backdrop-blur-md px-3.5 py-2 text-xs text-white shadow-2xl flex items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="h-1.5 w-1.5 rounded-full bg-[#34D399] shrink-0" />
+            <span className="truncate">{toast}</span>
+          </div>
           <button
             type="button"
             onClick={() => setToast(null)}
