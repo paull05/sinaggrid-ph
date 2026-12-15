@@ -159,24 +159,24 @@ export function PhilippineGridMap({
     <div className="relative h-full rounded-2xl sg-map-atmosphere border border-white/[0.08] overflow-hidden flex flex-col">
       {stage === 'map' ? (
         <>
-          {/* Top-Left Editorial Overlay (Clean Stacked Header on Mobile, Floating Overlay on sm+) */}
-          <div className="relative sm:absolute sm:top-4 sm:left-5 z-20 px-4 pt-3.5 pb-1 sm:p-0 sm:pointer-events-none">
+          {/* Top-Left Editorial Overlay (Clean 2-Row Stacked Header on Mobile, Floating Overlay on sm+) */}
+          <div className="relative sm:absolute sm:top-4 sm:left-5 z-20 px-3.5 pt-3 pb-1 sm:p-0 sm:pointer-events-none">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="font-display text-xl sm:text-[26px] font-light tracking-[-0.03em] text-white/95 leading-none">
+              <h2 className="font-display text-lg sm:text-[26px] font-light tracking-[-0.03em] text-white/95 leading-none">
                 {lang === 'fil' ? 'Live Microgrid Map' : 'Microgrid Live Map'}
               </h2>
               {weather && (
-                <span className="sm:hidden rounded-lg bg-white/[0.06] border border-white/[0.08] px-2 py-0.5 font-mono text-[10px] text-[#9AA8A2]">
+                <span className="sm:hidden rounded-lg bg-white/[0.06] border border-white/[0.08] px-2 py-0.5 font-mono text-[10px] text-[#9AA8A2] shrink-0">
                   {weather.current.tempC.toFixed(0)}°C · {weather.next12h.peakRainProbPct}%
                 </span>
               )}
             </div>
-            <div className="mt-2.5 flex flex-wrap items-center gap-1.5 pointer-events-auto">
+            <div className="mt-2 flex items-center gap-1.5 sm:flex-wrap pointer-events-auto">
               <select
                 value={cityId}
                 onChange={(e) => handleManualCitySelect(e.target.value)}
                 aria-label="Select Active Location"
-                className="min-w-0 flex-1 sm:flex-none rounded-lg sg-float px-2.5 py-1.5 sm:py-1 font-mono text-[11px] text-white focus:outline-none cursor-pointer"
+                className="min-w-0 flex-1 sm:flex-none rounded-lg sg-float px-2.5 py-1.5 sm:py-1 font-mono text-[11px] text-white focus:outline-none cursor-pointer truncate"
               >
                 {CITY_OPTIONS.map(([id, label]) => (
                   <option key={id} value={id} className="bg-[#111514] text-white">
@@ -188,13 +188,13 @@ export function PhilippineGridMap({
               <button
                 type="button"
                 onClick={() => detectCurrentLocation()}
-                className={`inline-flex items-center gap-1 rounded-lg sg-float hover:border-white/30 px-2.5 py-1.5 sm:py-1 font-mono text-[10.5px] transition-colors cursor-pointer ${
+                className={`shrink-0 inline-flex items-center gap-1 rounded-lg sg-float hover:border-white/30 px-2.5 py-1.5 sm:py-1 font-mono text-[10.5px] transition-colors cursor-pointer ${
                   gpsCoords ? 'text-[#34D399]' : 'text-[#9AA8A2] hover:text-white'
                 }`}
                 title="Use device GPS (best on mobile phones with hardware GPS)"
               >
                 <LocateFixed className="h-3 w-3" />
-                {locating ? 'Locating...' : gpsCoords ? 'GPS Active' : 'Auto GPS'}
+                <span>{locating ? '...' : gpsCoords ? 'GPS On' : 'GPS'}</span>
               </button>
 
               {weather && (

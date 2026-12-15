@@ -20,7 +20,7 @@ import {
   Lock,
   LogOut,
   Map as MapIcon,
-  MoreVertical,
+  Menu,
   Play,
   Plus,
   RefreshCw,
@@ -775,8 +775,10 @@ export function App() {
               <span className="font-display text-sm font-medium text-white tracking-[-0.02em] whitespace-nowrap">
                 SinagGrid<span className="text-[#7C8883] ml-1 font-normal">PH</span>
               </span>
-              <span className="lg:hidden block font-mono text-[9.5px] text-[#7C8883] mt-0.5 truncate max-w-[110px] sm:max-w-none">
-                {device.deviceCode} · {socPctClamped}%
+              <span className="lg:hidden block font-mono text-[9.5px] text-[#7C8883] mt-0.5 truncate max-w-[165px] sm:max-w-none">
+                <span className="sm:hidden">{user.activeWorkspaceName} · </span>
+                <span className="hidden sm:inline">{device.deviceCode} · </span>
+                {socPctClamped}%
               </span>
             </div>
           </button>
@@ -811,8 +813,8 @@ export function App() {
 
         {/* Right: Quiet Hairline Controls */}
         <div className="flex items-center gap-1.5 shrink-0">
-          {/* Workspace / Project Switcher Pill (1 Account = Multiple Isolated Projects!) */}
-          <div className="relative">
+          {/* Workspace / Project Switcher Pill (Visible in Top Bar on sm+, Inside Organized Menu on Phones!) */}
+          <div className="relative hidden sm:block">
             <button
               type="button"
               disabled={busy !== null}
@@ -821,7 +823,7 @@ export function App() {
                 setMobileMenuOpen(false);
                 setWorkspaceMenuOpen((o) => !o);
               }}
-              className="inline-flex items-center gap-1 rounded-full border border-white/[0.10] bg-[#111514] hover:border-white/25 px-2 sm:px-2.5 py-1 text-[11px] text-white transition-colors cursor-pointer max-w-[104px] sm:max-w-[185px]"
+              className="inline-flex items-center gap-1 rounded-full border border-white/[0.10] bg-[#111514] hover:border-white/25 px-2.5 py-1 text-[11px] text-white transition-colors cursor-pointer max-w-[185px]"
               title={`Active Project: ${user.activeWorkspaceName}`}
             >
               <FolderKanban className="h-3 w-3 text-[#34D399] shrink-0" />
@@ -1036,7 +1038,7 @@ export function App() {
             <LogOut className="h-3.5 w-3.5" />
           </button>
 
-          {/* Compact Mobile Quick Actions Menu (< sm) so header never crowds or overlaps */}
+          {/* Compact Organized Mobile Menu (< sm): Projects, Diagnostics, Install, Language, Sign Out */}
           <div className="relative sm:hidden">
             <button
               type="button"
@@ -1045,63 +1047,131 @@ export function App() {
                 setSimMenuOpen(false);
                 setMobileMenuOpen((o) => !o);
               }}
-              aria-label="More options"
-              className="rounded-full border border-white/[0.10] bg-[#111514] p-1.5 text-[#C8D1CD] hover:text-white cursor-pointer"
+              aria-label="Open workspace and system menu"
+              className="inline-flex items-center justify-center rounded-full border border-white/[0.10] bg-[#111514] p-1.5 text-[#C8D1CD] hover:text-white cursor-pointer"
             >
-              <MoreVertical className="h-3.5 w-3.5" />
+              <Menu className="h-3.5 w-3.5" />
             </button>
 
             {mobileMenuOpen && (
               <>
                 <div className="fixed inset-0 z-30" onClick={() => setMobileMenuOpen(false)} />
-                <div className="fixed right-3 top-15 w-56 rounded-xl sg-card-elevated p-1.5 shadow-2xl z-40 space-y-0.5 text-xs">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMobileMenuOpen(false);
-                      setShowHardwareModal(true);
-                    }}
-                    className="w-full flex items-center gap-2 rounded-lg px-2.5 py-2 text-left text-white hover:bg-white/[0.06] cursor-pointer"
-                  >
-                    <Cpu className="h-3.5 w-3.5 text-[#34D399]" />
-                    <span>Diagnostics &amp; ESP32</span>
-                  </button>
-                  {!pwa.isInstalled && (
+                <div className="fixed inset-x-3 top-15 rounded-2xl sg-card-elevated p-2 shadow-2xl z-40 space-y-2 text-xs max-h-[80dvh] overflow-y-auto">
+                  {/* Section 1: Active Project Switcher */}
+                  <div className="rounded-xl bg-[#090C0B] border border-white/[0.07] p-1.5">
+                    <div className="px-2 py-1 flex items-center justify-between">
+                      <span className="font-mono text-[9.5px] uppercase tracking-wider text-[#7C8883]">
+                        Projects ({user.workspaces.length})
+                      </span>
+                      <span className="font-mono text-[9px] text-[#5B6661] truncate max-w-[140px]">
+                        {user.email}
+                      </span>
+                    </div>
+                    <div className="max-h-40 overflow-y-auto space-y-0.5">
+                      {user.workspaces.map((ws) => {
+                        const active = ws.id === user.activeWorkspaceId;
+                        return (
+                          <button
+                            key={ws.id}
+                            type="button"
+                            onClick={() => {
+                              setMobileMenuOpen(false);
+                              handleSwitchWorkspace(ws.id);
+                            }}
+                            className={`w-full flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left cursor-pointer ${
+                              active ? 'bg-white/[0.10] text-white' : 'text-[#C8D1CD] hover:bg-white/[0.05]'
+                            }`}
+                          >
+                            <div className="min-w-0">
+                              <div className="text-xs font-medium truncate">{ws.name}</div>
+                              <div className="font-mono text-[9.5px] text-[#7C8883]">
+                                {ws.deviceCount} node{ws.deviceCount === 1 ? '' : 's'} · {ws.role}
+                              </div>
+                            </div>
+                            {active && <Check className="h-3.5 w-3.5 text-[#34D399] shrink-0" />}
+                          </button>
+                        );
+                      })}
+                    </div>
                     <button
                       type="button"
                       onClick={() => {
                         setMobileMenuOpen(false);
-                        handleInstallClick();
+                        setShowNewWorkspaceModal(true);
                       }}
-                      className="w-full flex items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[#34D399] hover:bg-[#34D399]/10 cursor-pointer"
+                      className="mt-1 w-full flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-[#34D399] hover:bg-[#34D399]/10 cursor-pointer"
                     >
-                      <Download className="h-3.5 w-3.5" />
-                      <span>Install App</span>
+                      <Plus className="h-3.5 w-3.5" />
+                      <span>Create New Project</span>
                     </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setLang((l) => (l === 'en' ? 'fil' : 'en'));
-                      setMobileMenuOpen(false);
-                    }}
-                    className="w-full flex items-center justify-between rounded-lg px-2.5 py-2 text-left text-[#C8D1CD] hover:bg-white/[0.06] cursor-pointer"
-                  >
-                    <span>Language</span>
-                    <span className="font-mono text-[10px] text-white">{lang.toUpperCase()}</span>
-                  </button>
-                  <div className="border-t border-white/[0.07] my-1" />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMobileMenuOpen(false);
-                      handleSignOut();
-                    }}
-                    className="w-full flex items-center gap-2 rounded-lg px-2.5 py-2 text-left text-red-300 hover:bg-red-500/10 cursor-pointer"
-                  >
-                    <LogOut className="h-3.5 w-3.5" />
-                    <span>Sign out</span>
-                  </button>
+                  </div>
+
+                  {/* Section 2: System & Account Actions */}
+                  <div className="space-y-0.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileMenuOpen(false);
+                        setShowHardwareModal(true);
+                      }}
+                      className="w-full flex items-center justify-between rounded-lg px-2.5 py-2 text-left text-white hover:bg-white/[0.06] cursor-pointer"
+                    >
+                      <span className="inline-flex items-center gap-2">
+                        <Cpu className="h-3.5 w-3.5 text-[#34D399]" />
+                        <span>Diagnostics &amp; ESP32</span>
+                      </span>
+                      <span className="font-mono text-[10px] text-[#7C8883]">{device.deviceCode}</span>
+                    </button>
+                    {isPasskeySupported() && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMobileMenuOpen(false);
+                          handleLinkPasskey();
+                        }}
+                        className="w-full flex items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[#C8D1CD] hover:bg-white/[0.06] cursor-pointer"
+                      >
+                        <Fingerprint className="h-3.5 w-3.5 text-[#34D399]" />
+                        <span>Link Biometric Passkey</span>
+                      </button>
+                    )}
+                    {!pwa.isInstalled && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMobileMenuOpen(false);
+                          handleInstallClick();
+                        }}
+                        className="w-full flex items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[#34D399] hover:bg-[#34D399]/10 cursor-pointer"
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                        <span>Install App</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setLang((l) => (l === 'en' ? 'fil' : 'en'));
+                        setMobileMenuOpen(false);
+                      }}
+                      className="w-full flex items-center justify-between rounded-lg px-2.5 py-2 text-left text-[#C8D1CD] hover:bg-white/[0.06] cursor-pointer"
+                    >
+                      <span>Language</span>
+                      <span className="font-mono text-[10px] text-white">{lang.toUpperCase()}</span>
+                    </button>
+                    <div className="border-t border-white/[0.07] my-1" />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileMenuOpen(false);
+                        handleSignOut();
+                      }}
+                      className="w-full flex items-center gap-2 rounded-lg px-2.5 py-2 text-left text-red-300 hover:bg-red-500/10 cursor-pointer"
+                    >
+                      <LogOut className="h-3.5 w-3.5" />
+                      <span>Sign out</span>
+                    </button>
+                  </div>
                 </div>
               </>
             )}
