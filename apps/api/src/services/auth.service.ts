@@ -347,7 +347,7 @@ export async function loginWithCredentials(email: string, password: string): Pro
 
   const row = res.rows[0];
   if (!row) {
-    throw new AppError(401, 'INVALID_CREDENTIALS', 'Invalid email or password.');
+    throw new AppError(401, 'ACCOUNT_NOT_FOUND', 'No account found for this email. Please sign up first.');
   }
   if (!row.is_active) {
     throw new AppError(403, 'ACCOUNT_SUSPENDED', 'This account has been suspended by an administrator.');
@@ -362,7 +362,7 @@ export async function loginWithCredentials(email: string, password: string): Pro
 
   const valid = await verifyPassword(password, row.password_hash);
   if (!valid) {
-    throw new AppError(401, 'INVALID_CREDENTIALS', 'Invalid email or password.');
+    throw new AppError(401, 'INVALID_CREDENTIALS', 'Incorrect password. Please try again.');
   }
 
   await db.query('UPDATE users SET last_login_at = NOW() WHERE id = $1', [row.id]);

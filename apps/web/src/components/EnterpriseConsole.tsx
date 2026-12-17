@@ -137,13 +137,19 @@ export function EnterpriseConsole({
 
   const handleProvisionSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const houseName = provisionForm.houseName.trim();
+    const locationLabel = provisionForm.locationLabel.trim();
+    if (houseName.length < 2 || locationLabel.length < 2) {
+      onToast('Site Name and Location must each be at least 2 characters.');
+      return;
+    }
     setBusy('provision');
     try {
       const created = await apiRequest<ProvisionedDeviceResult>('/fleet/devices', {
         method: 'POST',
         body: JSON.stringify({
-          houseName: provisionForm.houseName,
-          locationLabel: provisionForm.locationLabel,
+          houseName,
+          locationLabel,
           cityId: provisionForm.cityId,
           siteTier: provisionForm.siteTier,
           batteryCapacityWh: Number(provisionForm.batteryCapacityWh),
@@ -199,11 +205,17 @@ export function EnterpriseConsole({
 
   const handleCreateUser = async (e: React.FormEvent) => {
     e.preventDefault();
+    const fullName = newUserForm.fullName.trim();
+    const email = newUserForm.email.trim();
+    if (fullName.length < 2) {
+      onToast('Full Name must be at least 2 characters.');
+      return;
+    }
     setBusy('create-user');
     try {
       await apiRequest('/admin/users', {
         method: 'POST',
-        body: JSON.stringify(newUserForm),
+        body: JSON.stringify({ ...newUserForm, fullName, email }),
       });
       setNewUserForm({ fullName: '', email: '', password: '', role: 'OPERATOR' });
       await loadAdminData();
@@ -461,9 +473,9 @@ export function EnterpriseConsole({
       )}
 
       {subView === 'team' && (
-        <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3 items-start lg:overflow-y-auto">
+        <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3 lg:items-stretch lg:overflow-hidden">
           {!isAdmin ? (
-            <div className="lg:col-span-12 rounded-2xl sg-card p-6 flex items-center gap-4">
+            <div className="lg:col-span-12 rounded-2xl sg-card p-6 flex items-center gap-4 self-start">
               <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/[0.08] text-white shrink-0">
                 <Lock className="h-4 w-4" />
               </div>
@@ -476,8 +488,8 @@ export function EnterpriseConsole({
             </div>
           ) : (
             <>
-              <div className="lg:col-span-8 rounded-2xl sg-card overflow-hidden">
-                <div className="px-4 py-3 border-b border-white/[0.07] flex items-center justify-between">
+              <div className="lg:col-span-8 rounded-2xl sg-card overflow-hidden flex flex-col min-h-0">
+                <div className="px-4 py-3 border-b border-white/[0.07] flex items-center justify-between shrink-0">
                   <div>
                     <h3 className="text-sm font-medium text-white">Enterprise Team ({team.length})</h3>
                     <p className="text-[11px] text-[#7C8883]">RBAC enforced on UI and API layers</p>
@@ -491,7 +503,7 @@ export function EnterpriseConsole({
                   </button>
                 </div>
 
-                <div className="divide-y divide-white/[0.05]">
+                <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-white/[0.05]">
                   {team.map((m) => (
                     <div key={m.id} className="px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
                       <div>
@@ -539,6 +551,7 @@ export function EnterpriseConsole({
                   <label className="block font-mono text-[10px] text-[#7C8883] mb-1">Full Name</label>
                   <input
                     required
+                    minLength={2}
                     value={newUserForm.fullName}
                     onChange={(e) => setNewUserForm((f) => ({ ...f, fullName: e.target.value }))}
                     placeholder="Engr. Maria Santos"
@@ -681,6 +694,7 @@ export function EnterpriseConsole({
               <label className="block font-mono text-[10px] text-[#7C8883] mb-1">Site Name</label>
               <input
                 required
+                minLength={2}
                 value={provisionForm.houseName}
                 onChange={(e) => setProvisionForm((f) => ({ ...f, houseName: e.target.value }))}
                 placeholder="Tacloban LGU Command Node"
@@ -691,6 +705,7 @@ export function EnterpriseConsole({
               <label className="block font-mono text-[10px] text-[#7C8883] mb-1">Location &amp; Hardware</label>
               <input
                 required
+                minLength={2}
                 value={provisionForm.locationLabel}
                 onChange={(e) => setProvisionForm((f) => ({ ...f, locationLabel: e.target.value }))}
                 placeholder="Leyte · 2.56 kWh LiFePO4 + ESP32"

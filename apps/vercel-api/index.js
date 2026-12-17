@@ -40856,7 +40856,7 @@ async function loginWithCredentials(email, password) {
   );
   const row = res.rows[0];
   if (!row) {
-    throw new AppError(401, "INVALID_CREDENTIALS", "Invalid email or password.");
+    throw new AppError(401, "ACCOUNT_NOT_FOUND", "No account found for this email. Please sign up first.");
   }
   if (!row.is_active) {
     throw new AppError(403, "ACCOUNT_SUSPENDED", "This account has been suspended by an administrator.");
@@ -40870,7 +40870,7 @@ async function loginWithCredentials(email, password) {
   }
   const valid = await verifyPassword(password, row.password_hash);
   if (!valid) {
-    throw new AppError(401, "INVALID_CREDENTIALS", "Invalid email or password.");
+    throw new AppError(401, "INVALID_CREDENTIALS", "Incorrect password. Please try again.");
   }
   await db.query("UPDATE users SET last_login_at = NOW() WHERE id = $1", [row.id]);
   const user = await loadAuthUserProfile(row.id);
@@ -43362,6 +43362,12 @@ function createApp() {
         }
       })
     );
+    app.get("/privacy", (_req, res) => {
+      res.sendFile(import_node_path3.default.join(webDistDir, "privacy.html"));
+    });
+    app.get("/terms", (_req, res) => {
+      res.sendFile(import_node_path3.default.join(webDistDir, "terms.html"));
+    });
     app.get("*", (req, res, next) => {
       if (req.path.startsWith("/api")) return next();
       res.setHeader("Cache-Control", "no-cache");

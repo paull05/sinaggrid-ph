@@ -3,6 +3,7 @@ import {
   Activity,
   AlertTriangle,
   ArrowUpRight,
+  BookOpen,
   Building2,
   Check,
   CheckCircle2,
@@ -35,9 +36,11 @@ import {
 import { EnterpriseConsole } from './components/EnterpriseConsole';
 import { InstallAppModal } from './components/InstallAppModal';
 import { LoginGate } from './components/LoginGate';
+import { NotFoundPage } from './components/NotFoundPage';
 import { PhilippineGridMap } from './components/PhilippineGridMap';
 import { PowerChart } from './components/PowerChart';
 import { SimulateLabModal } from './components/SimulateLabModal';
+import { SystemGuideModal } from './components/SystemGuideModal';
 import { SystemHealthModal } from './components/SystemHealthModal';
 import { WeatherGuardPanel } from './components/WeatherGuardPanel';
 import {
@@ -65,6 +68,7 @@ type ActiveTab = 'overview' | 'controls' | 'weather' | 'telemetry' | 'enterprise
 type RightPanelMode = 'alerts' | 'esp32';
 
 export function App() {
+  const [pathname, setPathname] = useState(() => window.location.pathname || '/');
   const [initialCache] = useState(() => readInstantBootCache());
   const [user, setUser] = useState<AuthUser | null>(() => initialCache?.user ?? null);
   const [selectedDeviceCode, setSelectedDeviceCode] = useState(
@@ -76,6 +80,7 @@ export function App() {
   const [tab, setTab] = useState<ActiveTab>('overview');
   const [rightPanel, setRightPanel] = useState<RightPanelMode>('alerts');
   const [showHardwareModal, setShowHardwareModal] = useState(false);
+  const [showGuideModal, setShowGuideModal] = useState(false);
   const [showSimLabModal, setShowSimLabModal] = useState(false);
   const [simMenuOpen, setSimMenuOpen] = useState(false);
   const [workspaceMenuOpen, setWorkspaceMenuOpen] = useState(false);
@@ -137,6 +142,18 @@ export function App() {
     }
     setToast(err instanceof Error ? err.message : 'Action failed.');
   };
+
+  useEffect(() => {
+    const onPopState = () => setPathname(window.location.pathname || '/');
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  useEffect(() => {
+    if (pathname === '/privacy' || pathname === '/terms') {
+      window.location.replace(`${pathname}.html`);
+    }
+  }, [pathname]);
 
   useEffect(() => {
     apiRequest<{ user: AuthUser }>('/auth/me')
@@ -262,6 +279,11 @@ export function App() {
 
   const handleCreateWorkspace = async (e: React.FormEvent) => {
     e.preventDefault();
+    const trimmedName = newWorkspaceForm.name.trim();
+    if (trimmedName.length < 2) {
+      setToast('Project name must be at least 2 characters.');
+      return;
+    }
     setBusy('create-workspace');
     try {
       const res = await apiRequest<{
@@ -271,7 +293,11 @@ export function App() {
         starterDevice: StarterDevicePayload;
       }>('/workspaces', {
         method: 'POST',
-        body: JSON.stringify(newWorkspaceForm),
+        body: JSON.stringify({
+          ...newWorkspaceForm,
+          name: trimmedName,
+          description: newWorkspaceForm.description.trim(),
+        }),
       });
       setShowNewWorkspaceModal(false);
       setNewWorkspaceForm({
@@ -398,6 +424,7 @@ export function App() {
       setWorkspaceMenuOpen(false);
       setMobileMenuOpen(false);
       setShowHardwareModal(false);
+      setShowGuideModal(false);
       setShowSimLabModal(false);
       setShowNewWorkspaceModal(false);
       setShowInstallModal(false);
@@ -684,10 +711,32 @@ export function App() {
     return map[alertType] ?? alertType.replace(/_/g, ' ');
   };
 
+  const isKnownRoute =
+    pathname === '/' ||
+    pathname === '/index.html' ||
+    pathname === '/privacy' ||
+    pathname === '/terms';
+
+  if (pathname === '/privacy' || pathname === '/terms') {
+    return null;
+  }
+
+  if (!isKnownRoute) {
+    return (
+      <NotFoundPage
+        pathname={pathname}
+        onReturnHome={() => {
+          window.history.replaceState({}, '', '/');
+          setPathname('/');
+        }}
+      />
+    );
+  }
+
   if (!user) {
     return (
       <LoginGate
-        onAuthenticated={(authenticatedUser, starterDevice) => {
+        onAuthenticated={(authenticatedUser, starterDevice, options) => {
           const nextCode = starterDevice?.deviceCode ?? '';
           const optimistic = buildOptimisticSnapshot(authenticatedUser, nextCode || 'SG-HOUSE-01');
           setSelectedDeviceCode(nextCode);
@@ -701,6 +750,22 @@ export function App() {
           });
           if (starterDevice) {
             setStarterDeviceReveal(starterDevice);
+          }
+          if (options?.launchDrill) {
+            const targetCode = nextCode || 'SG-HOUSE-01';
+            setSimulateTyphoon(true);
+            setActiveSim('TYPHOON_BROWNOUT');
+            apiRequest(`/devices/${encodeURIComponent(targetCode)}/simulate`, {
+              method: 'POST',
+              body: JSON.stringify({ scenario: 'TYPHOON_BROWNOUT' }),
+            })
+              .then(() => Promise.all([load(false, targetCode), loadFleet(), loadWeather(cityId, true)]))
+              .then(() => {
+                setToast('Typhoon Brownout Drill active — Tier 1 Emergency Bus preserved');
+              })
+              .catch(() => {
+                // Non-blocking: user still enters the console cleanly
+              });
           }
         }}
       />
@@ -725,7 +790,7 @@ export function App() {
       ? { title: 'Eco Load-Shed Active', sub: 'Porch auto-paused to save battery', critical: false }
       : { title: 'Solar Surplus Charging', sub: `+${Math.max(0, analytics.netPowerW).toFixed(1)}W net surplus`, critical: false };
 
-  // Sparkline coordinates for Left Column "Operational Efficiency" card (Exact Image 1 style!)
+  // Sparkline coordinates for the battery reserve trend card
   const sparkW = 320;
   const sparkH = 74;
   const sparkPts = history.slice(-14).map((p, i, arr) => {
@@ -758,7 +823,7 @@ export function App() {
   ] as const;
 
   return (
-    <div className="min-h-screen lg:h-screen overflow-x-hidden lg:overflow-hidden sg-canvas text-[#F2F5F4] flex flex-col">
+    <div className="min-h-screen lg:h-[100dvh] overflow-x-hidden lg:overflow-hidden sg-canvas text-[#F2F5F4] flex flex-col">
       {/* ==================== TOP BAR (CLEAN NATIVE HEADER ON PHONE, HORIZONTAL NAV ON LAPTOP!) ==================== */}
       <header className="h-14 lg:h-13 shrink-0 sticky top-0 lg:static z-30 border-b border-white/[0.07] px-3 sm:px-5 flex items-center justify-between gap-2 sm:gap-3 bg-[#090C0B]/95 backdrop-blur-md lg:backdrop-blur-none lg:bg-[#090C0B]">
         {/* Left: Minimal Diagonal Brand Mark + Desktop-Only Nav Pills */}
@@ -784,7 +849,7 @@ export function App() {
           </button>
 
           {/* Desktop Horizontal Nav (Hidden on Phones — Phones Use Fixed Native Bottom Tab Bar!) */}
-          <nav className="hidden lg:flex items-center gap-1">
+          <nav className="hidden lg:flex items-center gap-1 rounded-full border border-white/[0.06] bg-white/[0.02] p-0.5">
             {topTabs.map(([key, label]) => {
               const active = tab === key;
               return (
@@ -792,18 +857,21 @@ export function App() {
                   key={key}
                   type="button"
                   onClick={() => setTab(key)}
-                  className={`relative rounded-full px-3 py-1.5 text-xs transition-colors cursor-pointer whitespace-nowrap ${
+                  className={`relative inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs transition-all cursor-pointer whitespace-nowrap active:scale-[0.98] ${
                     active
-                      ? 'bg-white/[0.11] text-white font-medium'
-                      : 'text-[#7C8883] hover:text-white/90'
+                      ? 'bg-white/[0.12] text-white font-medium shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]'
+                      : 'text-[#899690] hover:text-white hover:bg-white/[0.04]'
                   }`}
                 >
+                  {active && <span className="h-1.5 w-1.5 rounded-full bg-[#34D399]" />}
                   {label}
                   {key === 'weather' && weather?.assessment.riskLevel === 'STORM_ALERT' && (
-                    <span className="ml-1.5 inline-block h-1.5 w-1.5 rounded-full bg-red-500 align-middle" />
+                    <span className="inline-block h-1.5 w-1.5 rounded-full bg-red-500 animate-pulse" />
                   )}
                   {key === 'telemetry' && openAlerts.length > 0 && (
-                    <span className="ml-1.5 font-mono text-[10px] text-[#34D399]">{openAlerts.length}</span>
+                    <span className="rounded-full bg-[#34D399]/15 px-1.5 py-0.5 font-mono text-[9.5px] text-[#34D399] leading-none">
+                      {openAlerts.length}
+                    </span>
                   )}
                 </button>
               );
@@ -1013,10 +1081,25 @@ export function App() {
 
           <button
             type="button"
+            onClick={() => setShowGuideModal(true)}
+            title="Read Full System Guide & Printable Capstone Papers"
+            className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-white/[0.09] bg-[#111514] hover:border-white/25 px-2.5 py-1 font-mono text-[10.5px] text-[#9AA8A2] hover:text-white transition-colors cursor-pointer"
+          >
+            <BookOpen className="h-3 w-3 text-[#34D399]" />
+            <span className="hidden md:inline">Guide</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => setShowHardwareModal(true)}
             title="System Diagnostics & ESP32 Pinout"
-            className="hidden sm:inline-flex items-center gap-1 rounded-full border border-white/[0.09] bg-[#111514] hover:border-white/25 px-2.5 py-1 font-mono text-[10.5px] text-[#9AA8A2] hover:text-white cursor-pointer"
+            className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-white/[0.09] bg-[#111514] hover:border-white/25 px-2.5 py-1 font-mono text-[10.5px] text-[#9AA8A2] hover:text-white transition-colors cursor-pointer"
           >
+            <span
+              className={`h-1.5 w-1.5 rounded-full ${
+                device.isOnline ? 'bg-[#34D399] animate-pulse' : 'bg-red-400'
+              }`}
+            />
             <Cpu className="h-3 w-3 text-[#34D399]" />
             <span className="hidden lg:inline">{device.deviceCode}</span>
           </button>
@@ -1112,6 +1195,20 @@ export function App() {
                       type="button"
                       onClick={() => {
                         setMobileMenuOpen(false);
+                        setShowGuideModal(true);
+                      }}
+                      className="w-full flex items-center justify-between rounded-lg px-2.5 py-2 text-left text-white hover:bg-white/[0.06] cursor-pointer"
+                    >
+                      <span className="inline-flex items-center gap-2">
+                        <BookOpen className="h-3.5 w-3.5 text-[#34D399]" />
+                        <span>System Guide &amp; Papers</span>
+                      </span>
+                      <span className="font-mono text-[10px] text-[#34D399]">PDF</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileMenuOpen(false);
                         setShowHardwareModal(true);
                       }}
                       className="w-full flex items-center justify-between rounded-lg px-2.5 py-2 text-left text-white hover:bg-white/[0.06] cursor-pointer"
@@ -1179,10 +1276,10 @@ export function App() {
         </div>
       </header>
 
-      {/* ==================== EDGE-TO-EDGE WORKSPACE STAGE (Clean Scroll on Short Laptops, Zero Overflow on Desktop!) ==================== */}
+      {/* ==================== EDGE-TO-EDGE WORKSPACE STAGE (Viewport-Locked Zero-Scroll on Desktop!) ==================== */}
       <main
         key={tab}
-        className="animate-stage-in flex-1 lg:min-h-0 lg:overflow-y-auto px-3.5 pt-3.5 pb-24 lg:p-3.5 flex flex-col gap-3"
+        className="animate-stage-in flex-1 lg:min-h-0 lg:overflow-hidden px-3.5 pt-3.5 pb-24 lg:p-3 flex flex-col gap-3 lg:gap-2.5"
       >
         {timelapseActive && (
           <div className="rounded-xl border border-[#34D399]/35 bg-[#34D399]/10 px-3.5 py-2 text-xs text-white flex flex-wrap items-center justify-between gap-2 shrink-0">
@@ -1203,65 +1300,109 @@ export function App() {
           </div>
         )}
 
-        {/* ===================== TAB 1: LIVE MAP OVERVIEW (DIRECT TRAFFIC-MANAGEMENT + SPLUNK STYLE!) ===================== */}
+        {/* Tab 1: Overview */}
         {tab === 'overview' && (
           <div className="flex-1 min-h-0 flex flex-col lg:grid lg:grid-cols-12 gap-3.5 lg:gap-3">
-            {/* MOBILE-FIRST ORDER: Live Map First on Phone (order-1 lg:order-2), Control Rail Second on Phone (order-2 lg:order-1)! */}
+            {/* Mobile-first layout: map on top, summary controls below */}
             {/* LEFT CONTROL RAIL (4 COLS on Desktop) */}
-            <div className="order-2 lg:order-1 lg:col-span-4 flex flex-col gap-3 lg:gap-2.5 min-h-0">
+            <div className="order-2 lg:order-1 lg:col-span-4 flex flex-col gap-3 lg:gap-2 min-h-0">
               {/* Row 1: Summary Pills (2x2 spacious on Phone, 4-across on sm+) */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-1.5 shrink-0">
-                <div className="rounded-xl sg-card px-2.5 py-2 text-center font-mono text-[10.5px] text-[#9AA8A2]">
-                  <span className="text-white">{zones.length}</span> Zones
+                <div className="rounded-xl sg-card px-2.5 py-2 lg:py-1.5 text-center font-mono text-[10.5px] text-[#9AA8A2]">
+                  <span className="text-white font-medium">
+                    {activeZonesCount}/{zones.length}
+                  </span>{' '}
+                  Zones
                 </div>
-                <div className="rounded-xl sg-card px-2.5 py-2 text-center font-mono text-[10.5px] text-[#9AA8A2]">
-                  <span className="text-white">{fleet?.totals.totalSites ?? 1}</span> Sites
+                <div className="rounded-xl sg-card px-2.5 py-2 lg:py-1.5 text-center font-mono text-[10.5px] text-[#9AA8A2]">
+                  <span className="text-white font-medium">{fleet?.totals.totalSites ?? 1}</span> Sites
                 </div>
-                <div className="rounded-xl sg-card px-2.5 py-2 text-center font-mono text-[10.5px] text-[#9AA8A2]">
-                  <span className="text-white">{latest.tempCelsius.toFixed(0)}°</span>C
+                <div className="rounded-xl sg-card px-2.5 py-2 lg:py-1.5 text-center font-mono text-[10.5px] text-[#9AA8A2]">
+                  <span
+                    className={`font-medium ${
+                      latest.tempCelsius >= 45
+                        ? 'text-red-400'
+                        : latest.tempCelsius >= 38
+                        ? 'text-[#F59E0B]'
+                        : 'text-white'
+                    }`}
+                  >
+                    {latest.tempCelsius.toFixed(0)}°
+                  </span>
+                  C
                 </div>
-                <div className="rounded-xl sg-card px-2.5 py-2 text-center font-mono text-[10.5px] text-[#9AA8A2]">
-                  <span className="text-white">{weather?.next12h.peakRainProbPct ?? 0}%</span> Rain
+                <div className="rounded-xl sg-card px-2.5 py-2 lg:py-1.5 text-center font-mono text-[10.5px] text-[#9AA8A2]">
+                  <span
+                    className={`font-medium ${
+                      (weather?.next12h.peakRainProbPct ?? 0) >= 60 ? 'text-sky-300' : 'text-white'
+                    }`}
+                  >
+                    {weather?.next12h.peakRainProbPct ?? 0}%
+                  </span>{' '}
+                  Rain
                 </div>
               </div>
 
-              {/* Row 2: 2 Status Cards (Exact "Online 12" | "Offline 4" Style!) */}
-              <div className="grid grid-cols-2 gap-2.5 shrink-0">
-                <div className="rounded-2xl sg-card px-4 py-3 flex items-center justify-between">
+              {/* Row 2: 2 Status Cards (Interactive Quick-Jump Cards!) */}
+              <div className="grid grid-cols-2 gap-2.5 lg:gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setTab('controls')}
+                  className="rounded-2xl sg-card px-4 py-3 lg:px-3.5 lg:py-2.5 flex items-center justify-between text-left cursor-pointer hover:-translate-y-0.5 active:scale-[0.99] group"
+                >
                   <div>
                     <span className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-[#34D399]/15 text-[#34D399] mb-1.5">
                       <span className="h-1.5 w-1.5 rounded-full bg-[#34D399]" />
                     </span>
-                    <div className="text-[11px] text-[#7C8883]">Active Zones</div>
+                    <div className="text-[11px] text-[#899690] group-hover:text-white transition-colors">
+                      Active Zones
+                    </div>
                   </div>
-                  <div className="text-3xl font-light tracking-tight text-white">{activeZonesCount}</div>
-                </div>
+                  <div className="text-3xl font-light tracking-tight text-white tabular-nums">
+                    {activeZonesCount}
+                  </div>
+                </button>
 
                 <button
                   type="button"
                   onClick={() => setTab('telemetry')}
-                  className="rounded-2xl sg-card px-4 py-3 flex items-center justify-between text-left cursor-pointer"
+                  className={`rounded-2xl sg-card px-4 py-3 lg:px-3.5 lg:py-2.5 flex items-center justify-between text-left cursor-pointer hover:-translate-y-0.5 active:scale-[0.99] group ${
+                    openAlerts.length > 0 ? 'sg-card-alert' : ''
+                  }`}
                 >
                   <div>
                     <span
                       className={`inline-flex h-4 w-4 items-center justify-center rounded-full mb-1.5 ${
-                        openAlerts.length > 0 ? 'bg-red-500/15 text-red-400' : 'bg-white/[0.06] text-[#7C8883]'
+                        openAlerts.length > 0 ? 'bg-red-500/20 text-red-400' : 'bg-white/[0.06] text-[#7C8883]'
                       }`}
                     >
                       <AlertTriangle className="h-2.5 w-2.5" />
                     </span>
-                    <div className="text-[11px] text-[#7C8883]">Open Alerts</div>
+                    <div className="text-[11px] text-[#899690] group-hover:text-white transition-colors">
+                      Open Alerts
+                    </div>
                   </div>
-                  <div className="text-3xl font-light tracking-tight text-white">{openAlerts.length}</div>
+                  <div
+                    className={`text-3xl font-light tracking-tight tabular-nums ${
+                      openAlerts.length > 0 ? 'text-red-300' : 'text-white'
+                    }`}
+                  >
+                    {openAlerts.length}
+                  </div>
                 </button>
               </div>
 
-              {/* Row 3: Operational Efficiency Card (Exact Image 1 "78.3%" + Dashed Sparkline Curve!) */}
-              <div className="rounded-2xl sg-card p-4 flex-1 min-h-0 flex flex-col justify-between">
-                <div className="flex items-start justify-between">
+              {/* Row 3: Battery Reserve Trend */}
+              <div className="rounded-2xl sg-card p-4 lg:p-3.5 flex-1 min-h-0 flex flex-col justify-between">
+                <div className="flex items-start justify-between gap-2">
                   <div>
-                    <div className="text-xs text-[#9AA8A2]">Operational Battery Reserve</div>
-                    <div className="mt-1.5 flex items-baseline">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs text-[#9AA8A2]">Operational Battery Reserve</span>
+                      <span className="rounded-full border border-white/[0.08] bg-white/[0.04] px-2 py-0.5 font-mono text-[9px] text-[#899690]">
+                        {latest.operatingMode.replace(/_/g, ' ')}
+                      </span>
+                    </div>
+                    <div className="mt-1.5 flex items-baseline tabular-nums">
                       <span className="text-4xl font-light tracking-[-0.03em] text-white">{socInt}</span>
                       <span className="text-xl font-light text-[#7C8883]">.{socDec}%</span>
                     </div>
@@ -1289,8 +1430,8 @@ export function App() {
                 </div>
 
                 {/* Animated Precision Sparkline matching Reference #1 + Live Telemetry Beacon */}
-                <div className="mt-2 flex-1 min-h-[68px] flex items-center">
-                  <svg viewBox={`0 0 ${sparkW} ${sparkH}`} className="w-full h-full max-h-[86px]" preserveAspectRatio="none">
+                <div className="mt-2 flex-1 min-h-[56px] lg:min-h-0 flex items-center">
+                  <svg viewBox={`0 0 ${sparkW} ${sparkH}`} className="w-full h-full max-h-[82px]" preserveAspectRatio="none">
                     <defs>
                       <linearGradient id="reserveAreaGrad" x1="0" y1="0" x2="0" y2="1">
                         <stop offset="0%" stopColor={socPctClamped <= 35 ? '#EF4444' : '#34D399'} stopOpacity="0.22" />
@@ -1337,8 +1478,8 @@ export function App() {
                 </div>
               </div>
 
-              {/* Row 4: 2-Column Hardware Relay Cards (Exact Image 1 "Bus 6023" / "Bus 4120" Cards!) */}
-              <div className="grid grid-cols-2 gap-2.5 shrink-0">
+              {/* Row 4: Relay Load Cards */}
+              <div className="grid grid-cols-2 gap-2.5 lg:gap-2 shrink-0">
                 {[tier2, tier3].map(
                   (z) =>
                     z && (
@@ -1346,7 +1487,7 @@ export function App() {
                         key={z.id}
                         type="button"
                         onClick={() => setTab('controls')}
-                        className="rounded-2xl sg-card p-3.5 text-left flex flex-col justify-between gap-2.5 cursor-pointer group"
+                        className="rounded-2xl sg-card p-3.5 lg:p-3 text-left flex flex-col justify-between gap-2 cursor-pointer group"
                       >
                         <div className="flex items-start justify-between gap-1">
                           <div>
@@ -1366,13 +1507,20 @@ export function App() {
                         </div>
 
                         <div>
-                          <div className="h-1 w-full rounded-full bg-white/[0.08] overflow-hidden">
+                          <div className="relative h-1.5 w-full rounded-full bg-white/[0.08] overflow-visible">
                             <div
-                              className={`h-full rounded-full ${z.currentState ? 'bg-white/70' : 'bg-red-500/70'}`}
-                              style={{ width: `${z.shedBelowSocPct}%` }}
+                              className={`h-full rounded-full transition-all duration-300 ${
+                                z.currentState ? 'bg-[#34D399]/80' : 'bg-red-500/75'
+                              }`}
+                              style={{ width: `${socPctClamped}%` }}
+                            />
+                            <span
+                              className="absolute top-1/2 -translate-y-1/2 h-2.5 w-0.5 rounded-full bg-white/80"
+                              style={{ left: `${z.shedBelowSocPct}%` }}
+                              title={`Auto-OFF threshold: ${z.shedBelowSocPct}%`}
                             />
                           </div>
-                          <div className="mt-1.5 flex justify-between font-mono text-[9px] text-[#5B6661]">
+                          <div className="mt-1.5 flex justify-between font-mono text-[9px] text-[#6E7A74]">
                             <span>OFF &lt;{z.shedBelowSocPct}%</span>
                             <span>ON ≥{z.restoreAboveSocPct}%</span>
                           </div>
@@ -1384,9 +1532,9 @@ export function App() {
             </div>
 
             {/* RIGHT STAGE (8 COLS on Desktop, Top Hero on Phone!) */}
-            <div className="order-1 lg:order-2 lg:col-span-8 flex flex-col gap-3 lg:gap-2.5 min-h-0">
+            <div className="order-1 lg:order-2 lg:col-span-8 flex flex-col gap-3 lg:gap-2 min-h-0">
               {/* Top: Interactive Dotted-Matrix Philippine & Leyte Live Map */}
-              <div className="flex-1 min-h-[380px] sm:min-h-[300px]">
+              <div className="flex-1 min-h-[360px] lg:min-h-0">
                 <PhilippineGridMap
                   data={activeData}
                   weather={weather}
@@ -1399,10 +1547,10 @@ export function App() {
                 />
               </div>
 
-              {/* Bottom Telemetry Strip (Exact Image 1 "Schedule Offset ± 2.5 min" + Image 2 3-Card Row!) */}
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 shrink-0">
-                {/* Left: Brownout Runtime Gain with Tick Meter (Exact "Schedule Offset" aesthetic) */}
-                <div className="md:col-span-5 rounded-2xl sg-card px-4 py-3 flex flex-col justify-between gap-2">
+              {/* Bottom Telemetry Strip */}
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 lg:gap-2 shrink-0">
+                {/* Left: Brownout Runtime Gain */}
+                <div className="md:col-span-5 rounded-2xl sg-card px-4 py-3 lg:px-3.5 lg:py-2.5 flex flex-col justify-between gap-1.5">
                   <div className="flex items-center justify-between">
                     <span className="text-xs text-[#9AA8A2]">Brownout Runtime Gain</span>
                     <button
@@ -1422,7 +1570,7 @@ export function App() {
                       {analytics.unoptimizedRuntimeHrs}h → {analytics.protectedRuntimeHrs}h protected
                     </span>
                   </div>
-                  {/* Precision Tick Scale Bar (Signature Image 1 detail!) */}
+                  {/* Runtime tick meter */}
                   <div className="flex items-center gap-[3px] h-3">
                     {Array.from({ length: 28 }).map((_, i) => {
                       const active = i < Math.round((socPctClamped / 100) * 28);
@@ -1452,7 +1600,9 @@ export function App() {
                       <span>Protected</span>
                     </div>
                     <div className="mt-2">
-                      <div className="text-[10px] text-[#7C8883]">Tier 1 Critical</div>
+                      <div className="text-[10px] text-[#7C8883]">
+                        Tier 1 · ~{(zones.find((z) => z.priorityTier === 1)?.estimatedWatts ?? 1.2).toFixed(1)}W
+                      </div>
                       <div className="text-2xl font-light tracking-tight text-white mt-0.5">
                         ON<span className="text-xs text-[#7C8883] ml-1">Bus</span>
                       </div>
@@ -1466,7 +1616,7 @@ export function App() {
                     </div>
                     <div className="mt-2">
                       <div className="text-[10px] text-[#7C8883]">₱{device.utilityRatePhp}/kWh</div>
-                      <div className="text-2xl font-light tracking-tight text-white mt-0.5">
+                      <div className="text-2xl font-light tracking-tight text-white mt-0.5 tabular-nums">
                         ₱{analytics.estimatedSavingsPhp.toFixed(0)}
                       </div>
                     </div>
@@ -1479,7 +1629,7 @@ export function App() {
                     </div>
                     <div className="mt-2">
                       <div className="text-[10px] text-[#7C8883]">Cumulative PV</div>
-                      <div className="text-2xl font-light tracking-tight text-white mt-0.5">
+                      <div className="text-2xl font-light tracking-tight text-white mt-0.5 tabular-nums">
                         {device.totalSolarKwh.toFixed(2)}
                         <span className="text-xs text-[#7C8883] ml-0.5">kWh</span>
                       </div>
@@ -1493,9 +1643,9 @@ export function App() {
 
         {/* ===================== TAB 2: POWER CONTROL ===================== */}
         {tab === 'controls' && (
-          <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3 items-start lg:overflow-y-auto pr-0.5">
-            <div className="lg:col-span-8 flex flex-col gap-2.5">
-              <div className="rounded-2xl sg-card-elevated px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3 lg:gap-2.5 lg:items-stretch lg:overflow-hidden">
+            <div className="lg:col-span-8 flex flex-col gap-2.5 lg:gap-2 min-h-0">
+              <div className="rounded-2xl sg-card-elevated px-4 py-3 lg:py-2 flex flex-wrap items-center justify-between gap-3 shrink-0">
                 <div>
                   <h2 className="text-sm font-medium text-white">Power Control</h2>
                   <p className="text-[11px] text-[#7C8883] mt-0.5">
@@ -1522,7 +1672,7 @@ export function App() {
                 </div>
               </div>
 
-              <div className="flex flex-col gap-2.5">
+              <div className="flex flex-col gap-2.5 lg:gap-2 lg:flex-1 lg:min-h-0">
                 {zones.map((z) => {
                   const draftShed = sliderDrafts[z.channelNum] ?? z.shedBelowSocPct;
                   const draftRestore = Math.min(95, draftShed + 10);
@@ -1537,7 +1687,7 @@ export function App() {
                     latest.batterySocPct < z.restoreAboveSocPct;
                   const headroomPct = Math.max(0, Math.round(latest.batterySocPct - device.reserveSocPct));
                   return (
-                    <div key={z.id} className="rounded-2xl sg-card px-4 py-3.5">
+                    <div key={z.id} className="rounded-2xl sg-card px-4 py-3.5 lg:py-2.5 lg:flex-1 lg:min-h-0 lg:flex lg:flex-col lg:justify-center">
                       <div className="flex items-center justify-between gap-3">
                         <div className="flex items-center gap-3 min-w-0">
                           <div
@@ -1617,14 +1767,14 @@ export function App() {
                       </div>
 
                       {z.priorityTier === 1 ? (
-                        <div className="mt-2.5 rounded-xl bg-[#090C0B] border border-white/[0.06] px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                        <div className="mt-2.5 lg:mt-2 rounded-xl bg-[#090C0B] border border-white/[0.06] px-3.5 py-2 lg:py-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px]">
                           <span className="text-[#7C8883]">
                             Critical load bus · Reserve floor: <span className="font-mono text-white">{device.reserveSocPct}% SoC</span>
                           </span>
                           <span className="font-mono text-[10.5px] text-[#34D399]">Reserve margin: +{headroomPct}% SoC</span>
                         </div>
                       ) : (
-                        <div className="mt-2.5 rounded-xl bg-[#090C0B] border border-white/[0.06] px-3.5 py-2 flex flex-wrap items-center justify-between gap-3">
+                        <div className="mt-2.5 lg:mt-2 rounded-xl bg-[#090C0B] border border-white/[0.06] px-3.5 py-2 lg:py-1.5 flex flex-wrap items-center justify-between gap-3">
                           <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#7C8883]">
                             <span>
                               Shed below <strong className="font-mono text-white">{draftShed}%</strong>
@@ -1708,8 +1858,8 @@ export function App() {
                 const t3Cut = tier3?.shedBelowSocPct ?? 65;
                 const resFloor = Math.round(device.reserveSocPct);
                 return (
-                  <div className="rounded-2xl sg-card px-4 py-3 text-xs">
-                    <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                  <div className="rounded-2xl sg-card px-4 py-3 lg:py-2 text-xs shrink-0">
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
                       <span className="text-xs font-medium text-white">Battery Threshold Map</span>
                       <span className="font-mono text-[10.5px] text-[#34D399]">Now: {socPctClamped}% SoC</span>
                     </div>
@@ -1731,9 +1881,9 @@ export function App() {
               })()}
             </div>
 
-            <div className="lg:col-span-4 flex flex-col gap-2.5">
-              <div className="rounded-2xl sg-card p-3.5">
-                <div className="flex items-center justify-between mb-2.5">
+            <div className="lg:col-span-4 flex flex-col gap-2.5 lg:gap-2 min-h-0 lg:justify-between">
+              <div className="rounded-2xl sg-card p-3.5 lg:p-3">
+                <div className="flex items-center justify-between mb-2">
                   <div className="flex items-center gap-1.5">
                     <Sparkles className="h-3.5 w-3.5 text-[#34D399]" />
                     <h3 className="text-xs font-medium text-white">Quick Modes</h3>
@@ -1776,7 +1926,7 @@ export function App() {
                 </div>
               </div>
 
-              <div className="rounded-2xl sg-card-elevated p-3.5 space-y-2.5 text-xs">
+              <div className="rounded-2xl sg-card-elevated p-3.5 lg:p-3 space-y-2 text-xs">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-medium text-white">Estimated Runtime Impact</span>
                   <span className="rounded bg-[#34D399]/15 px-2 py-0.5 font-mono text-[10.5px] text-[#34D399]">
@@ -1812,8 +1962,8 @@ export function App() {
                 })()}
               </div>
 
-              <form onSubmit={saveMicrogridSettings} className="rounded-2xl sg-card p-3.5 text-xs">
-                <div className="flex items-center justify-between mb-2.5">
+              <form onSubmit={saveMicrogridSettings} className="rounded-2xl sg-card p-3.5 lg:p-3 text-xs">
+                <div className="flex items-center justify-between mb-2">
                   <h3 className="text-xs font-medium text-white">System Settings</h3>
                   <span className="font-mono text-[9.5px] text-[#7C8883]">CONFIGURATION</span>
                 </div>
@@ -1888,10 +2038,10 @@ export function App() {
 
         {/* ===================== TAB 4: ANALYTICS & ALERTS ===================== */}
         {tab === 'telemetry' && (
-          <div className="flex-1 min-h-0 flex flex-col gap-3">
-            <section className="grid grid-cols-1 md:grid-cols-3 gap-3 shrink-0">
+          <div className="flex-1 min-h-0 flex flex-col gap-3 lg:gap-2.5">
+            <section className="grid grid-cols-1 md:grid-cols-3 gap-3 lg:gap-2.5 shrink-0">
               <div
-                className={`rounded-2xl px-4 py-3 border ${
+                className={`rounded-2xl px-4 py-3 lg:py-2.5 border ${
                   statusVerdict.critical ? 'bg-red-950/35 border-red-500/35 text-red-100' : 'sg-card-elevated text-white'
                 }`}
               >
@@ -1902,7 +2052,7 @@ export function App() {
                 <p className="text-[11px] text-[#7C8883] mt-0.5">{statusVerdict.sub}</p>
               </div>
 
-              <div className="rounded-2xl sg-card px-4 py-3">
+              <div className="rounded-2xl sg-card px-4 py-3 lg:py-2.5">
                 <p className="text-[10px] font-mono uppercase text-[#7C8883]">Peak Solar vs. Avg Load</p>
                 <p className="text-lg font-light font-mono text-white mt-0.5">
                   {peakSolar.toFixed(2)}W <span className="text-xs text-[#7C8883]">peak ·</span>{' '}
@@ -1910,7 +2060,7 @@ export function App() {
                 </p>
               </div>
 
-              <div className="rounded-2xl sg-card px-4 py-3">
+              <div className="rounded-2xl sg-card px-4 py-3 lg:py-2.5">
                 <p className="text-[10px] font-mono uppercase text-[#7C8883]">Offline Wi-Fi Safety (LittleFS)</p>
                 <p className="text-lg font-light font-mono text-white mt-0.5">
                   {offlineSyncedCount} <span className="text-xs text-[#7C8883]">recovered readings</span>
@@ -2055,7 +2205,7 @@ export function App() {
         )}
       </main>
 
-      {/* ==================== NATIVE MOBILE APP BOTTOM TAB BAR (ONLY VISIBLE ON PHONES < lg!) ==================== */}
+      {/* Mobile bottom tab bar */}
       <nav
         aria-label="Mobile Navigation"
         className="lg:hidden fixed bottom-0 inset-x-0 z-40 border-t border-white/[0.10] bg-[#0B0F0E]/95 backdrop-blur-xl px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
@@ -2320,6 +2470,13 @@ export function App() {
         data={activeData}
         weather={weather}
         onClose={() => setShowHardwareModal(false)}
+      />
+
+      {/* In-App System Guide, Architecture, Defense Flow & Printable Papers */}
+      <SystemGuideModal
+        open={showGuideModal}
+        lang={lang}
+        onClose={() => setShowGuideModal(false)}
       />
 
       {/* Floating Non-Shifting Toast Notification */}

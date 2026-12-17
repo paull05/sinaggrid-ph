@@ -15,7 +15,7 @@
 
 @layer base {
   body {
-    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
     background-color: #090C0B;
     color: #F2F5F4;
     -webkit-font-smoothing: antialiased;
@@ -23,35 +23,103 @@
     letter-spacing: -0.01em;
   }
 
+  :where(button, a, input, select, textarea, [tabindex]):focus-visible {
+    outline: 2px solid rgba(52, 211, 153, 0.72);
+    outline-offset: 2px;
+  }
+
   h1, h2, h3, .font-display {
-    font-family: 'Space Grotesk', 'Inter', system-ui, sans-serif;
-    letter-spacing: -0.025em;
+    font-family: 'Sora', 'Plus Jakarta Sans', system-ui, sans-serif;
+    letter-spacing: -0.03em;
+  }
+
+  @keyframes dialSweep {
+    from {
+      transform: rotate(0deg);
+    }
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  @keyframes dialCounter {
+    from {
+      transform: rotate(360deg);
+    }
+    to {
+      transform: rotate(0deg);
+    }
+  }
+
+  @keyframes softBreath {
+    0%, 100% {
+      opacity: 0.45;
+    }
+    50% {
+      opacity: 1;
+    }
+  }
+
+  .animate-dial-sweep {
+    transform-origin: 170px 170px;
+    animation: dialSweep 24s linear infinite;
+    will-change: transform;
+  }
+
+  .animate-dial-counter {
+    transform-origin: 170px 170px;
+    animation: dialCounter 64s linear infinite;
+    will-change: transform;
+  }
+
+  .animate-solar-orbit {
+    transform-origin: 170px 170px;
+    animation: dialSweep 36s linear infinite;
+    will-change: transform;
+  }
+
+  .animate-soft-breath {
+    animation: softBreath 3.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+    will-change: opacity;
   }
 
   code, pre, .font-mono {
-    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-family: 'IBM Plex Mono', ui-monospace, monospace;
     font-variant-numeric: tabular-nums;
   }
 }
 
-/* Signature Obsidian Graphite Surfaces (Inspired by Traffic Management & Ron Design Lab) */
+/* Signature Obsidian Graphite Surfaces with Subtle Specular Depth */
 .sg-canvas {
   background-color: #090C0B;
+  background-image: radial-gradient(ellipse 80% 45% at 50% -10%, rgba(52, 211, 153, 0.045), transparent 70%);
 }
 
 .sg-card {
-  background-color: #111514;
-  border: 1px solid rgba(255, 255, 255, 0.075);
-  transition: border-color 180ms ease, background-color 180ms ease;
+  background: linear-gradient(180deg, rgba(22, 28, 26, 0.94) 0%, rgba(15, 19, 18, 0.98) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 8px 24px -12px rgba(0, 0, 0, 0.55);
+  transition: border-color 180ms ease, background 180ms ease, transform 180ms ease, box-shadow 180ms ease;
 }
 
 .sg-card:hover {
-  border-color: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.15);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 12px 28px -12px rgba(0, 0, 0, 0.7);
 }
 
 .sg-card-elevated {
-  background-color: #161B19;
-  border: 1px solid rgba(255, 255, 255, 0.10);
+  background: linear-gradient(180deg, rgba(26, 33, 30, 0.98) 0%, rgba(18, 23, 21, 0.99) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 18px 40px -16px rgba(0, 0, 0, 0.75);
+}
+
+.sg-card-alert {
+  border-color: rgba(239, 68, 68, 0.28);
+  background: linear-gradient(180deg, rgba(42, 19, 20, 0.55) 0%, rgba(17, 21, 20, 0.96) 100%);
+}
+
+.sg-card-alert:hover {
+  border-color: rgba(239, 68, 68, 0.48);
 }
 
 .sg-float {
@@ -61,7 +129,7 @@
   border: 1px solid rgba(255, 255, 255, 0.11);
 }
 
-/* Subtle emerald ambient horizon ONLY behind the Live Map stage (Image 2 signature!) */
+/* Subtle emerald radial background behind the live map stage */
 .sg-map-atmosphere {
   background-color: #0A0E0D;
   background-image:
@@ -413,4 +481,12 @@ input[type='range'].sg-slider::-moz-range-thumb {
 }
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(255, 255, 255, 0.28);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

@@ -78,9 +78,9 @@ export function WeatherGuardPanel({
   const maxRad = Math.max(400, ...next12h.hourly.map((h) => h.solarRadiationWm2));
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col gap-3">
+    <div className="flex-1 min-h-0 flex flex-col gap-3 lg:gap-2.5">
       {/* Top Bar */}
-      <section className="rounded-2xl sg-card px-3.5 sm:px-4 py-2.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5 shrink-0">
+      <section className="rounded-2xl sg-card px-3.5 sm:px-4 py-2.5 lg:py-2 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5 shrink-0">
         <div className="flex flex-wrap items-center gap-2 min-w-0">
           <span className="inline-flex items-center gap-1.5 text-xs text-[#7C8883] shrink-0">
             <MapPin className="h-3.5 w-3.5 text-white" />
@@ -243,9 +243,9 @@ export function WeatherGuardPanel({
         </div>
 
         {/* Right 5 Cols: Verdict + Proactive Adjustment */}
-        <div className="lg:col-span-5 flex flex-col gap-3 min-h-0">
+        <div className="lg:col-span-5 flex flex-col gap-3 lg:gap-2.5 min-h-0">
           <div
-            className={`rounded-2xl p-4 space-y-2.5 shrink-0 border ${
+            className={`rounded-2xl p-4 lg:p-3.5 space-y-2 shrink-0 border ${
               isStorm
                 ? 'bg-red-950/35 border-red-500/35 text-red-100'
                 : 'sg-card-elevated text-white'
@@ -296,7 +296,7 @@ export function WeatherGuardPanel({
             </p>
           </div>
 
-          <div className="rounded-2xl sg-card p-4 flex-1 min-h-0 flex flex-col gap-3 text-xs">
+          <div className="rounded-2xl sg-card p-4 lg:p-3.5 flex-1 min-h-0 flex flex-col gap-2.5 lg:gap-2 text-xs">
             <div className="flex items-center justify-between shrink-0">
               <div>
                 <h3 className="text-[13px] font-medium text-white">Proactive Microgrid Adjustment</h3>
@@ -314,21 +314,21 @@ export function WeatherGuardPanel({
             </div>
 
             <div className="divide-y divide-white/[0.06] rounded-xl border border-white/[0.07] bg-[#090C0B] font-mono text-[11px] shrink-0">
-              <div className="px-3.5 py-2 flex items-center justify-between">
+              <div className="px-3.5 py-2 lg:py-1.5 flex items-center justify-between">
                 <span className="font-sans text-[#7C8883]">Porch Auto-Off (Tier 3)</span>
                 <span>
                   <span className="text-[#5B6661]">{currentT3}%</span> →{' '}
                   <strong className="text-white">{assessment.recommendedTier3ShedPct}%</strong>
                 </span>
               </div>
-              <div className="px-3.5 py-2 flex items-center justify-between">
+              <div className="px-3.5 py-2 lg:py-1.5 flex items-center justify-between">
                 <span className="font-sans text-[#7C8883]">Living/Fan Auto-Off (Tier 2)</span>
                 <span>
                   <span className="text-[#5B6661]">{currentT2}%</span> →{' '}
                   <strong className="text-white">{assessment.recommendedTier2ShedPct}%</strong>
                 </span>
               </div>
-              <div className="px-3.5 py-2 flex items-center justify-between">
+              <div className="px-3.5 py-2 lg:py-1.5 flex items-center justify-between">
                 <span className="font-sans text-[#7C8883]">Emergency Reserve Floor</span>
                 <span>
                   <span className="text-[#5B6661]">{currentReserve}%</span> →{' '}

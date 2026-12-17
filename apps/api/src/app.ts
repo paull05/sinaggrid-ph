@@ -78,6 +78,12 @@ export function createApp() {
         },
       })
     );
+    app.get('/privacy', (_req, res) => {
+      res.sendFile(path.join(webDistDir, 'privacy.html'));
+    });
+    app.get('/terms', (_req, res) => {
+      res.sendFile(path.join(webDistDir, 'terms.html'));
+    });
     app.get('*', (req, res, next) => {
       if (req.path.startsWith('/api')) return next();
       res.setHeader('Cache-Control', 'no-cache');

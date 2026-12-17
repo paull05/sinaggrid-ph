@@ -156,7 +156,7 @@ v1Router.get('/auth/me', requireAuth, (req, res) => {
   res.json({ data: { user: req.user } });
 });
 
-// ==================== W3C WEBAUTHN PASSKEY / BIOMETRIC AUTH (ZERO API KEYS!) ====================
+// WebAuthn passkey and biometric authentication routes
 function resolveRequestRpId(req: Request): string {
   const originHeader = req.headers.origin;
   if (typeof originHeader === 'string' && originHeader.startsWith('http')) {
