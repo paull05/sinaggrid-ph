@@ -366,11 +366,11 @@ export function LoginGate({ onAuthenticated }: Props) {
 
           {/* Bottom Architectural Action Row Inside Glass Frame */}
           <div className="pt-6 border-t border-white/[0.10] flex items-center justify-between gap-4">
-            <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-3">
               <button
                 type="button"
                 onClick={() => openAuthModal('login', 'console')}
-                className="group rounded-full bg-[#F4F6F5] hover:bg-white px-5 py-2.5 text-[13px] font-semibold text-[#070908] inline-flex items-center gap-2 transition-all cursor-pointer"
+                className="group rounded-lg bg-[#F4F6F5] hover:bg-white px-5 py-2.5 text-[13px] font-semibold text-[#070908] inline-flex items-center gap-2 transition-colors cursor-pointer"
               >
                 <span>Open Console</span>
                 <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
@@ -379,13 +379,13 @@ export function LoginGate({ onAuthenticated }: Props) {
               <button
                 type="button"
                 onClick={() => openAuthModal('login', 'drill')}
-                className="rounded-full border border-white/[0.16] bg-white/[0.04] hover:bg-white/[0.10] hover:border-white/30 px-4.5 py-2.5 text-[13px] font-medium text-white/85 hover:text-white transition-all cursor-pointer"
+                className="rounded-lg border border-white/[0.14] hover:border-white/[0.32] hover:bg-white/[0.05] px-5 py-2.5 text-[13px] font-medium text-white/80 hover:text-white transition-colors cursor-pointer"
               >
                 Typhoon Drill
               </button>
             </div>
 
-            <SolarAsterisk size={26} />
+            <SolarAsterisk size={24} />
           </div>
         </div>
       </main>
