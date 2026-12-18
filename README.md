@@ -47,7 +47,7 @@ Built for Philippine off-grid & brownout-prone communities (Eastern Visayas / Re
 ## Quickstart (Local VS Code — Zero Database Setup Required)
 
 ```bash
-git clone https://github.com/spaull05/sinaggrid-ph.git
+git clone https://github.com/paull05/trickstep.git
 cd sinaggrid-ph
 cp .env.example .env
 npm install
