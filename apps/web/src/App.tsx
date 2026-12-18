@@ -893,10 +893,14 @@ export function App() {
                 setMobileMenuOpen(false);
                 setWorkspaceMenuOpen((o) => !o);
               }}
-              className="inline-flex items-center gap-1 rounded-full border border-white/[0.10] bg-[#111514] hover:border-white/25 px-2.5 py-1 text-[11px] text-white transition-colors cursor-pointer max-w-[185px]"
-              title={`Active Project: ${user.activeWorkspaceName}`}
+              className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.10] bg-[#111514] hover:border-white/25 px-3 py-1 text-[11.5px] text-white transition-colors cursor-pointer max-w-[200px]"
+              title={`Active Project: ${user.activeWorkspaceName} (${device.deviceCode})`}
             >
-              <FolderKanban className="h-3 w-3 text-[#34D399] shrink-0" />
+              <span
+                className={`h-1.5 w-1.5 rounded-full shrink-0 ${
+                  device.isOnline ? 'bg-[#34D399]' : 'bg-red-400'
+                }`}
+              />
               <span className="truncate font-medium">{user.activeWorkspaceName}</span>
               <ChevronDown className="h-3 w-3 text-[#7C8883] shrink-0" />
             </button>
@@ -950,6 +954,54 @@ export function App() {
                       <Plus className="h-3.5 w-3.5" />
                       Create New Project Workspace
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setWorkspaceMenuOpen(false);
+                        setShowHardwareModal(true);
+                      }}
+                      className="w-full flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-xs text-[#C8D1CD] hover:text-white hover:bg-white/[0.05] transition-colors cursor-pointer"
+                    >
+                      <span className="inline-flex items-center gap-2">
+                        <Cpu className="h-3.5 w-3.5 text-[#34D399]" />
+                        Hardware Diagnostics
+                      </span>
+                      <span className="font-mono text-[10px] text-[#7C8883]">{device.deviceCode}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setWorkspaceMenuOpen(false);
+                        setShowGuideModal(true);
+                      }}
+                      className="w-full flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs text-[#C8D1CD] hover:text-white hover:bg-white/[0.05] transition-colors cursor-pointer"
+                    >
+                      <BookOpen className="h-3.5 w-3.5 text-[#34D399]" />
+                      System Guide &amp; Docs
+                    </button>
+                    {!pwa.isInstalled && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setWorkspaceMenuOpen(false);
+                          handleInstallClick();
+                        }}
+                        className="w-full flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs text-[#34D399] hover:bg-[#34D399]/10 transition-colors cursor-pointer"
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                        Install App
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setLang((l) => (l === 'en' ? 'fil' : 'en'))}
+                      className="w-full flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-xs text-[#C8D1CD] hover:text-white hover:bg-white/[0.05] transition-colors cursor-pointer"
+                    >
+                      <span>Language</span>
+                      <span className="font-mono text-[10px] text-[#7C8883]">
+                        {lang === 'en' ? 'English' : 'Filipino'}
+                      </span>
+                    </button>
                     {isPasskeySupported() && (
                       <button
                         type="button"
@@ -957,26 +1009,27 @@ export function App() {
                         className="w-full flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs text-[#C8D1CD] hover:text-white hover:bg-white/[0.05] transition-colors cursor-pointer"
                       >
                         <Fingerprint className="h-3.5 w-3.5 text-[#34D399]" />
-                        Link Biometric Passkey (PIN / Face)
+                        Link Biometric Passkey
                       </button>
                     )}
+                    <div className="pt-1 mt-1 border-t border-white/[0.07]">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setWorkspaceMenuOpen(false);
+                          handleSignOut();
+                        }}
+                        className="w-full flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs text-red-300 hover:bg-red-500/10 transition-colors cursor-pointer"
+                      >
+                        <LogOut className="h-3.5 w-3.5" />
+                        Sign out
+                      </button>
+                    </div>
                   </div>
                 </div>
               </>
             )}
           </div>
-
-          {!pwa.isInstalled && (
-            <button
-              type="button"
-              onClick={handleInstallClick}
-              title="Install SinagGrid PH App on Laptop or Phone"
-              className="hidden sm:inline-flex items-center gap-1 rounded-full border border-[#34D399]/35 bg-[#34D399]/[0.08] hover:bg-[#34D399]/[0.16] px-2.5 py-1 font-mono text-[10.5px] text-[#34D399] transition-colors cursor-pointer"
-            >
-              <Download className="h-3 w-3" />
-              <span className="hidden md:inline">Install App</span>
-            </button>
-          )}
 
           {canOperate ? (
             <div className="relative">
@@ -1080,47 +1133,6 @@ export function App() {
               READ-ONLY
             </span>
           )}
-
-          <button
-            type="button"
-            onClick={() => setShowGuideModal(true)}
-            title="Read Full System Guide & Printable Capstone Papers"
-            className="hidden sm:inline-flex items-center gap-1.5 rounded-lg px-2 py-1 font-mono text-[10.5px] text-[#7C8883] hover:text-white hover:bg-white/[0.05] transition-colors cursor-pointer"
-          >
-            <BookOpen className="h-3.5 w-3.5" />
-            <span className="hidden md:inline">Guide</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setShowHardwareModal(true)}
-            title="System Diagnostics & ESP32 Pinout"
-            className="hidden sm:inline-flex items-center gap-1.5 rounded-lg px-2 py-1 font-mono text-[10.5px] text-[#8C9892] hover:text-white hover:bg-white/[0.05] transition-colors cursor-pointer"
-          >
-            <span
-              className={`h-1.5 w-1.5 rounded-full ${
-                device.isOnline ? 'bg-[#34D399]' : 'bg-red-400'
-              }`}
-            />
-            <span className="hidden lg:inline">{device.deviceCode}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setLang((l) => (l === 'en' ? 'fil' : 'en'))}
-            className="hidden sm:inline-flex rounded-lg px-2 py-1 font-mono text-[10px] text-[#7C8883] hover:text-white hover:bg-white/[0.05] transition-colors cursor-pointer"
-          >
-            {lang.toUpperCase()}
-          </button>
-
-          <button
-            type="button"
-            onClick={handleSignOut}
-            title={`Sign out (${user.email})`}
-            className="hidden sm:inline-flex rounded-lg p-1.5 text-[#7C8883] hover:text-white hover:bg-white/[0.05] transition-colors cursor-pointer"
-          >
-            <LogOut className="h-3.5 w-3.5" />
-          </button>
 
           {/* Compact Organized Mobile Menu (< sm): Projects, Diagnostics, Install, Language, Sign Out */}
           <div className="relative sm:hidden">
@@ -1607,37 +1619,38 @@ export function App() {
 
         {/* ===================== TAB 2: POWER CONTROL ===================== */}
         {tab === 'controls' && (
-          <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3 lg:items-stretch lg:overflow-hidden">
-            {/* Left 8 Cols: Unified Clean Relay Zones Panel + Battery Threshold Map */}
-            <div className="lg:col-span-8 rounded-2xl sg-card flex flex-col min-h-0 overflow-hidden">
-              <div className="px-5 py-3.5 border-b border-white/[0.07] flex flex-wrap items-center justify-between gap-3 shrink-0">
-                <div>
-                  <h2 className="text-sm font-medium text-white">Power Control</h2>
-                  <p className="text-[11px] text-[#7C8883] mt-0.5">
-                    Priority relay zones &amp; automatic load-shedding thresholds.
-                  </p>
+          <div className="flex-1 min-h-0 flex lg:items-center justify-center lg:overflow-hidden">
+            <div className="w-full max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+              {/* Left 8 Cols: Unified Clean Relay Zones Panel + Battery Threshold Map */}
+              <div className="lg:col-span-8 rounded-2xl sg-card flex flex-col overflow-hidden">
+                <div className="px-5 py-3.5 border-b border-white/[0.07] flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-sm font-medium text-white">Power Control</h2>
+                    <p className="text-[11px] text-[#7C8883] mt-0.5">
+                      Priority relay zones &amp; automatic load-shedding thresholds.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-4 font-mono text-xs">
+                    <div className="text-right">
+                      <span className="block text-[9px] uppercase text-[#6E7A75]">Zones</span>
+                      <span className="text-white">{activeZonesCount}/{zones.length}</span>
+                    </div>
+                    <div className="h-5 w-px bg-white/[0.08]" />
+                    <div className="text-right">
+                      <span className="block text-[9px] uppercase text-[#6E7A75]">Load</span>
+                      <span className="text-white">
+                        {zones.filter((z) => z.currentState).reduce((s, z) => s + z.estimatedWatts, 0).toFixed(1)}W
+                      </span>
+                    </div>
+                    <div className="h-5 w-px bg-white/[0.08]" />
+                    <div className="text-right">
+                      <span className="block text-[9px] uppercase text-[#6E7A75]">Battery</span>
+                      <span className="text-[#34D399]">{socPctClamped}%</span>
+                    </div>
+                  </div>
                 </div>
-                <div className="flex items-center gap-4 font-mono text-xs">
-                  <div className="text-right">
-                    <span className="block text-[9px] uppercase text-[#6E7A75]">Zones</span>
-                    <span className="text-white">{activeZonesCount}/{zones.length}</span>
-                  </div>
-                  <div className="h-5 w-px bg-white/[0.08]" />
-                  <div className="text-right">
-                    <span className="block text-[9px] uppercase text-[#6E7A75]">Load</span>
-                    <span className="text-white">
-                      {zones.filter((z) => z.currentState).reduce((s, z) => s + z.estimatedWatts, 0).toFixed(1)}W
-                    </span>
-                  </div>
-                  <div className="h-5 w-px bg-white/[0.08]" />
-                  <div className="text-right">
-                    <span className="block text-[9px] uppercase text-[#6E7A75]">Battery</span>
-                    <span className="text-[#34D399]">{socPctClamped}%</span>
-                  </div>
-                </div>
-              </div>
 
-              <div className="flex-1 min-h-0 flex flex-col justify-evenly divide-y divide-white/[0.07]">
+                <div className="divide-y divide-white/[0.07]">
                 {zones.map((z) => {
                   const draftShed = sliderDrafts[z.channelNum] ?? z.shedBelowSocPct;
                   const draftRestore = Math.min(95, draftShed + 10);
@@ -1842,8 +1855,8 @@ export function App() {
               })()}
             </div>
 
-            {/* Right 4 Cols: Unified Clean Control Rail (Zero Awkward Gaps!) */}
-            <div className="lg:col-span-4 rounded-2xl sg-card flex flex-col justify-between divide-y divide-white/[0.07] min-h-0 overflow-hidden">
+            {/* Right 4 Cols: Unified Clean Control Rail (Natural Tight Height, Zero Empty Voids!) */}
+            <div className="lg:col-span-4 rounded-2xl sg-card flex flex-col divide-y divide-white/[0.07] overflow-hidden">
               <div className="p-4">
                 <div className="flex items-center justify-between mb-3">
                   <div className="flex items-center gap-1.5">
@@ -1979,6 +1992,7 @@ export function App() {
                   {busy === 'settings' ? 'Saving...' : 'Save Settings'}
                 </button>
               </form>
+            </div>
             </div>
           </div>
         )}
