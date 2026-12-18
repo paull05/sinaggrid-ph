@@ -351,19 +351,19 @@ export function LoginGate({ onAuthenticated }: Props) {
             </button>
           </div>
 
-          {/* Center-Left Wide Geometric Futuristic Display Headline */}
+          {/* Center-Left Big Sculptural Syne Display Headline */}
           <div className="my-8 sm:my-10">
-            <h1 className="font-editorial uppercase text-[1.65rem] sm:text-[2.65rem] font-bold tracking-[0.06em] leading-[1.2] text-[#F7F9F8]">
+            <h1 className="font-editorial text-[2.75rem] sm:text-[4.1rem] font-bold tracking-[-0.04em] leading-[0.97] text-[#F7F9F8]">
               Autonomous
-              <span className="block">Solar Microgrid</span>
-              <span className="block text-white/80">
-                Intelligence<span className="text-[#34D399]">.</span>
+              <span className="block">solar microgrid</span>
+              <span className="block text-white/75">
+                intelligence<span className="text-[#34D399]">.</span>
               </span>
             </h1>
 
             <p
-              className="mt-6 text-[14px] sm:text-[15px] font-normal tracking-normal text-white/60 leading-[1.6] max-w-[520px]"
-              style={{ fontFamily: "system-ui, -apple-system, 'Segoe UI', sans-serif" }}
+              className="mt-6 text-[14.5px] sm:text-[15.5px] font-normal tracking-[-0.01em] text-white/65 leading-[1.6] max-w-[520px]"
+              style={{ fontFamily: "'Space Grotesk', system-ui, sans-serif" }}
             >
               Real-time ESP32 telemetry, 3-tier priority shedding, and 12-hour storm protection.
             </p>
