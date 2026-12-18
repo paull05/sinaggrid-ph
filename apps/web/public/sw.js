@@ -1,5 +1,5 @@
 // SinagGrid PH — Production Service Worker (Installable Desktop & Mobile App Shell)
-const CACHE_NAME = 'sinaggrid-ph-shell-v13';
+const CACHE_NAME = 'sinaggrid-ph-shell-v14';
 const APP_SHELL_ASSETS = [
   '/',
   '/manifest.webmanifest',

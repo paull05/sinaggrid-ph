@@ -71,6 +71,7 @@ export function App() {
   const [pathname, setPathname] = useState(() => window.location.pathname || '/');
   const [initialCache] = useState(() => readInstantBootCache());
   const [user, setUser] = useState<AuthUser | null>(() => initialCache?.user ?? null);
+  const manualAuthRef = React.useRef(false);
   const [selectedDeviceCode, setSelectedDeviceCode] = useState(
     () => initialCache?.selectedDeviceCode ?? ''
   );
@@ -162,7 +163,7 @@ export function App() {
         writeInstantBootCache({ user: res.user });
       })
       .catch((err) => {
-        if (err instanceof ApiError && err.status === 401) {
+        if (err instanceof ApiError && err.status === 401 && !manualAuthRef.current) {
           clearInstantBootCache();
           setUser(null);
           setData(null);
@@ -737,6 +738,7 @@ export function App() {
     return (
       <LoginGate
         onAuthenticated={(authenticatedUser, starterDevice, options) => {
+          manualAuthRef.current = true;
           const nextCode = starterDevice?.deviceCode ?? '';
           const optimistic = buildOptimisticSnapshot(authenticatedUser, nextCode || 'SG-HOUSE-01');
           setSelectedDeviceCode(nextCode);

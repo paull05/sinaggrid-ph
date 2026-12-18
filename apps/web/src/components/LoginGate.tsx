@@ -362,10 +362,10 @@ export function LoginGate({ onAuthenticated }: Props) {
             </h1>
 
             <p
-              className="mt-6 text-[14.5px] sm:text-[15.5px] font-normal tracking-[-0.01em] text-white/65 leading-[1.6] max-w-[520px]"
+              className="mt-6 text-[13.5px] sm:text-[14.5px] font-normal tracking-[0.01em] text-white/60 leading-relaxed"
               style={{ fontFamily: "'Space Grotesk', system-ui, sans-serif" }}
             >
-              Real-time ESP32 telemetry, 3-tier priority shedding, and 12-hour storm protection.
+              ESP32 telemetry · 3-tier shedding · 12h storm guard.
             </p>
           </div>
 
