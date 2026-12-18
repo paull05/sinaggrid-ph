@@ -1,5 +1,5 @@
 // SinagGrid PH — Production Service Worker (Installable Desktop & Mobile App Shell)
-const CACHE_NAME = 'sinaggrid-ph-shell-v6';
+const CACHE_NAME = 'sinaggrid-ph-shell-v8';
 const APP_SHELL_ASSETS = [
   '/',
   '/manifest.webmanifest',
@@ -44,7 +44,7 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(request)
         .then((res) => {
-          if (res.ok) {
+          if (res.ok && (url.pathname === '/' || url.pathname === '/index.html')) {
             const copy = res.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put('/', copy)).catch(() => undefined);
           }
