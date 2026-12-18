@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SinagGrid PH — Ready-to-Print Capstone Forms Packet</title>
+  <style>
+    @page { size: letter; margin: 0.75in; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: #eceff1;
+      color: #111;
+      font-family: "Segoe UI", Arial, sans-serif;
+      font-size: 10.5pt;
+      line-height: 1.45;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: #0b2b26;
+      color: #edf7f1;
+      padding: 12px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      font-size: 12px;
+    }
+    .btn {
+      background: #34d399;
+      color: #072018;
+      border: 0;
+      border-radius: 6px;
+      padding: 8px 16px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .sheet {
+      max-width: 8.5in;
+      margin: 20px auto;
+      background: #fff;
+      padding: 0.75in;
+      box-shadow: 0 6px 28px rgba(0,0,0,0.12);
+    }
+    .page-break {
+      page-break-before: always;
+      break-before: page;
+    }
+    h1 {
+      font-size: 13.5pt;
+      margin: 0 0 4pt;
+      color: #0b2b26;
+      text-transform: uppercase;
+      break-after: avoid;
+      page-break-after: avoid;
+    }
+    .subtitle {
+      font-size: 9.5pt;
+      color: #444;
+      margin-bottom: 12pt;
+      border-bottom: 1.5px solid #0b2b26;
+      padding-bottom: 6pt;
+      break-after: avoid;
+      page-break-after: avoid;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 8pt 0 12pt;
+      font-size: 9.5pt;
+    }
+    thead { display: table-header-group; }
+    tr, .notes-box, .sig-row {
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+    th, td {
+      border: 1px solid #333;
+      padding: 5pt 7pt;
+      vertical-align: middle;
+    }
+    th {
+      background: #edf5f0;
+      text-align: left;
+    }
+    .center { text-align: center; }
+    .meta-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8pt 18pt;
+      margin-bottom: 12pt;
+      font-size: 10pt;
+    }
+    .field-line {
+      border-bottom: 1px solid #333;
+      padding-bottom: 2pt;
+    }
+    .notes-box {
+      border: 1px solid #333;
+      height: 110pt;
+      padding: 8pt;
+      margin-top: 6pt;
+    }
+    .sig-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 20pt;
+      margin-top: 28pt;
+    }
+    .sig-line {
+      border-top: 1px solid #111;
+      padding-top: 4pt;
+      text-align: center;
+      font-size: 9pt;
+    }
+    @media print {
+      body { background: #fff; }
+      .toolbar { display: none; }
+      .sheet {
+        margin: 0;
+        padding: 0;
+        box-shadow: none;
+        max-width: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <span><strong>SinagGrid PH — Defense Forms Packet</strong> (ISO/IEC 25010 Survey + Panel Revision Sheet + Demo Checklist)</span>
+    <button id="print-forms-btn" class="btn" type="button">Print / Save as PDF</button>
+  </div>
+
+  <div class="sheet">
+    <!-- FORM 1: ISO/IEC 25010 SURVEY -->
+    <section>
+      <h1>Form 1: ISO/IEC 25010 Software Quality Evaluation Instrument</h1>
+      <div class="subtitle">
+        Project: <strong>SinagGrid PH — Autonomous Smart Solar Microgrid Platform</strong>
+      </div>
+
+      <div class="meta-grid">
+        <div class="field-line">Respondent Name (Optional):</div>
+        <div class="field-line">Date:</div>
+        <div class="field-line">Role: [ ] IT Expert / Faculty &nbsp; [ ] End-User / Student</div>
+        <div class="field-line">Signature:</div>
+      </div>
+
+      <p style="margin: 6pt 0; font-size: 9.5pt;">
+        <strong>Scale:</strong> 5 = Strongly Agree (Highly Acceptable) &nbsp;|&nbsp;
+        4 = Agree &nbsp;|&nbsp; 3 = Moderately Agree &nbsp;|&nbsp; 2 = Disagree &nbsp;|&nbsp; 1 = Strongly Disagree
+      </p>
+
+      <table>
+        <thead>
+          <tr>
+            <th>ISO/IEC 25010 Criterion &amp; Indicator</th>
+            <th class="center" style="width:28pt;">5</th>
+            <th class="center" style="width:28pt;">4</th>
+            <th class="center" style="width:28pt;">3</th>
+            <th class="center" style="width:28pt;">2</th>
+            <th class="center" style="width:28pt;">1</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>1. Functional Suitability:</strong> Live telemetry, 3-tier load-shedding, weather guard, and ESG reports operate as specified.</td><td></td><td></td><td></td><td></td><td></td></tr>
+          <tr><td><strong>2. Performance Efficiency:</strong> Dashboard charts, map, and telemetry simulations respond promptly without noticeable lag.</td><td></td><td></td><td></td><td></td><td></td></tr>
+          <tr><td><strong>3. Compatibility:</strong> Application operates cleanly across desktop browsers, mobile viewports, and installable PWA mode.</td><td></td><td></td><td></td><td></td><td></td></tr>
+          <tr><td><strong>4. Usability:</strong> Navigation, bilingual toggle (EN/FIL), and hardware controls are clear and easy to learn.</td><td></td><td></td><td></td><td></td><td></td></tr>
+          <tr><td><strong>5. Reliability:</strong> Hysteresis prevents chatter, offline PGlite fallback runs locally, and LittleFS sync recovers missed data.</td><td></td><td></td><td></td><td></td><td></td></tr>
+          <tr><td><strong>6. Security:</strong> Role-based access (Admin/Operator/Viewer), workspace isolation, and device key rotation protect data.</td><td></td><td></td><td></td><td></td><td></td></tr>
+          <tr><td><strong>7. Maintainability:</strong> Modular TypeScript architecture, SQL migrations, and automated tests simplify updates.</td><td></td><td></td><td></td><td></td><td></td></tr>
+          <tr><td><strong>8. Portability:</strong> System runs locally in VS Code with zero external setup and deploys cleanly to cloud hosts.</td><td></td><td></td><td></td><td></td><td></td></tr>
+        </tbody>
+      </table>
+
+      <div style="font-size: 9.5pt;"><strong>Evaluator Comments / Suggestions:</strong></div>
+      <div class="notes-box" style="height: 64pt;"></div>
+    </section>
+
+    <!-- FORM 2: PANELIST REVISION SHEET -->
+    <section class="page-break">
+      <h1>Form 2: Oral Defense Panelist Revision &amp; Recommendation Sheet</h1>
+      <div class="subtitle">
+        Project: <strong>SinagGrid PH</strong> &nbsp;|&nbsp; Oral Defense Record
+      </div>
+
+      <div class="meta-grid">
+        <div class="field-line">Proponents:</div>
+        <div class="field-line">Defense Date:</div>
+        <div class="field-line">Panelist Name:</div>
+        <div class="field-line">Adviser:</div>
+      </div>
+
+      <table>
+        <thead>
+          <tr>
+            <th style="width: 75pt;">Section / Page</th>
+            <th>Panelist Comment / Required Revision</th>
+            <th style="width: 110pt;">Action Taken</th>
+            <th style="width: 65pt;">Verified</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td style="height:36pt;"></td><td></td><td></td><td></td></tr>
+          <tr><td style="height:36pt;"></td><td></td><td></td><td></td></tr>
+          <tr><td style="height:36pt;"></td><td></td><td></td><td></td></tr>
+          <tr><td style="height:36pt;"></td><td></td><td></td><td></td></tr>
+          <tr><td style="height:36pt;"></td><td></td><td></td><td></td></tr>
+          <tr><td style="height:36pt;"></td><td></td><td></td><td></td></tr>
+        </tbody>
+      </table>
+
+      <p style="margin: 8pt 0;">
+        <strong>Defense Verdict:</strong> &nbsp;
+        [ ] Passed &nbsp;&nbsp;
+        [ ] Passed with Minor Revisions &nbsp;&nbsp;
+        [ ] Major Revisions / Re-defense
+      </p>
+
+      <div class="sig-row">
+        <div class="sig-line">Panelist Signature</div>
+        <div class="sig-line">Adviser Signature</div>
+        <div class="sig-line">Panel Chair Signature</div>
+      </div>
+    </section>
+
+    <!-- FORM 3: LIVE DEMO CHECKLIST -->
+    <section class="page-break">
+      <h1>Form 3: Final Defense Demonstration Verification Checklist</h1>
+      <div class="subtitle">
+        Quick verification table for presenters and panelists during the 5-minute live system demonstration.
+      </div>
+
+      <table>
+        <thead>
+          <tr>
+            <th style="width: 28pt;" class="center">Done</th>
+            <th>Module / Feature Demonstrated</th>
+            <th>Expected Proof on Screen</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td class="center">[ ]</td><td><strong>Authentication &amp; Multi-Workspace</strong></td><td>Sign in (Email / Google / Passkey / Demo) &amp; switch isolated project workspaces</td></tr>
+          <tr><td class="center">[ ]</td><td><strong>Live Philippine Map &amp; Solar House</strong></td><td>Tacloban / selected city pin + click Room 2 to toggle Relay 1 live</td></tr>
+          <tr><td class="center">[ ]</td><td><strong>2.4" TFT HUD Mirror</strong></td><td>320&times;240 landscape telemetry viewport synchronized with device state</td></tr>
+          <tr><td class="center">[ ]</td><td><strong>Brownout 32% Load-Shedding</strong></td><td>Simulate &rarr; Brownout 32% auto-sheds Tier 2 &amp; 3 while keeping Tier 1 ON</td></tr>
+          <tr><td class="center">[ ]</td><td><strong>Typhoon Weather Guard</strong></td><td>12h Open-Meteo forecast + Storm Reserve policy synced to DB &amp; ESP32 queue</td></tr>
+          <tr><td class="center">[ ]</td><td><strong>Signed Executive ESG PDF Report</strong></td><td>Printable PDF showing PHP savings, CO2 avoided (0.7122 kg/kWh), &amp; SHA-256 hash</td></tr>
+          <tr><td class="center">[ ]</td><td><strong>RBAC Security Enforcement</strong></td><td>Viewer role locked to READ-ONLY; API rejects unauthorized writes with 403</td></tr>
+          <tr><td class="center">[ ]</td><td><strong>Automated Proof (<code>npm run verify</code>)</strong></td><td>0 TypeScript errors, 9/9 Vitest integration tests passed, clean production build</td></tr>
+        </tbody>
+      </table>
+    </section>
+  </div>
+
+  <script>
+    document.getElementById("print-forms-btn").addEventListener("click", () => window.print());
+  </script>
+</body>
+</html>

@@ -48,7 +48,7 @@ flowchart LR
 
 ## 2. Normalized Database Schema (ERD — 9 Tables)
 
-All migrations live sequentially in `apps/api/migrations/` (`001` through `004`) and run idempotently on server boot via `schema_migrations`.
+All migrations live sequentially in `apps/api/migrations/` (`001` through `009`) and run idempotently on server boot via `schema_migrations`.
 
 ```mermaid
 erDiagram

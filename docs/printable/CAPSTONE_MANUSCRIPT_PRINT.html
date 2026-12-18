@@ -1,0 +1,691 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SinagGrid PH — Ready-to-Print Capstone Manuscript</title>
+  <style>
+    @page {
+      size: letter;
+      margin: 1in 1in 1in 1.5in;
+      @bottom-right {
+        content: counter(page);
+        font-family: "Times New Roman", Times, serif;
+        font-size: 10pt;
+        color: #333;
+      }
+    }
+    @page :first {
+      @bottom-right {
+        content: none;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: #e9ecef;
+      color: #111;
+      font-family: "Times New Roman", Times, serif;
+      font-size: 12pt;
+      line-height: 2;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: #0b2b26;
+      color: #edf7f1;
+      padding: 12px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      font-size: 12px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+    }
+    .toolbar-fields {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .toolbar input {
+      padding: 5px 9px;
+      border-radius: 6px;
+      border: 1px solid rgba(255,255,255,0.22);
+      background: rgba(255,255,255,0.08);
+      color: #fff;
+      font-size: 12px;
+      min-width: 150px;
+    }
+    .toolbar input::placeholder { color: #b7cfc3; }
+    .btn {
+      background: #34d399;
+      color: #072018;
+      border: 0;
+      border-radius: 6px;
+      padding: 7px 14px;
+      font-weight: 700;
+      cursor: pointer;
+      font-size: 12px;
+    }
+    .btn-secondary {
+      background: transparent;
+      color: #edf7f1;
+      border: 1px solid rgba(255,255,255,0.3);
+    }
+    .document {
+      max-width: 8.5in;
+      margin: 24px auto;
+      background: #fff;
+      padding: 1in 1in 1in 1.5in;
+      box-shadow: 0 6px 32px rgba(0, 0, 0, 0.14);
+    }
+    .page-break {
+      page-break-before: always;
+      break-before: page;
+    }
+    .title-page {
+      min-height: 8.3in;
+      height: 8.3in;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      text-align: center;
+      break-after: page;
+      page-break-after: always;
+    }
+    .title-main {
+      font-size: 14pt;
+      font-weight: bold;
+      text-transform: uppercase;
+      line-height: 1.7;
+    }
+    .center-block { text-align: center; }
+    h1.chapter-title {
+      text-align: center;
+      font-size: 13pt;
+      font-weight: bold;
+      text-transform: uppercase;
+      margin: 0 0 18pt;
+      line-height: 1.5;
+      break-after: avoid;
+      page-break-after: avoid;
+    }
+    h2 {
+      font-size: 12pt;
+      font-weight: bold;
+      margin: 16pt 0 6pt;
+      line-height: 1.5;
+      break-after: avoid;
+      page-break-after: avoid;
+    }
+    h3 {
+      font-size: 12pt;
+      font-weight: bold;
+      font-style: italic;
+      margin: 12pt 0 4pt;
+      line-height: 1.5;
+      break-after: avoid;
+      page-break-after: avoid;
+    }
+    p {
+      margin: 0 0 10pt;
+      text-align: justify;
+      text-indent: 0.5in;
+      orphans: 3;
+      widows: 3;
+    }
+    p.no-indent { text-indent: 0; }
+    ul, ol {
+      margin: 0 0 12pt;
+      padding-left: 0.65in;
+      text-align: justify;
+    }
+    li {
+      margin-bottom: 4pt;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 10pt 0 16pt;
+      font-size: 10.5pt;
+      line-height: 1.45;
+    }
+    thead { display: table-header-group; }
+    tr {
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+    th, td {
+      border: 1px solid #222;
+      padding: 6pt 8pt;
+      text-align: left;
+      vertical-align: top;
+    }
+    th {
+      background: #f3f5f4;
+      font-weight: bold;
+    }
+    .table-caption {
+      font-size: 11pt;
+      font-weight: bold;
+      margin: 12pt 0 4pt;
+      line-height: 1.4;
+      text-indent: 0;
+      break-after: avoid;
+      page-break-after: avoid;
+    }
+    .sig-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 28pt 36pt;
+      margin-top: 32pt;
+      line-height: 1.4;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+    .sig-line {
+      border-top: 1px solid #111;
+      padding-top: 4pt;
+      text-align: center;
+      font-size: 11pt;
+    }
+    .toc-row {
+      display: flex;
+      justify-content: space-between;
+      border-bottom: 1px dotted #999;
+      margin-bottom: 6pt;
+      line-height: 1.5;
+    }
+    @media print {
+      body { background: #fff; }
+      .toolbar { display: none; }
+      .document {
+        margin: 0;
+        padding: 0;
+        box-shadow: none;
+        max-width: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <div class="toolbar-fields">
+      <strong>Quick Fill:</strong>
+      <input id="fill-school" type="text" placeholder="School / University" />
+      <input id="fill-course" type="text" placeholder="Degree (e.g. BSIT)" />
+      <input id="fill-authors" type="text" placeholder="Authors (comma-separated)" />
+      <input id="fill-adviser" type="text" placeholder="Capstone Adviser" />
+      <input id="fill-date" type="text" placeholder="Month Year (e.g. Dec 2026)" />
+      <button id="apply-fields-btn" class="btn btn-secondary" type="button">Apply to Paper</button>
+    </div>
+    <button id="print-paper-btn" class="btn" type="button">Print / Save as PDF</button>
+  </div>
+
+  <main class="document">
+    <!-- TITLE PAGE -->
+    <section class="title-page">
+      <div class="title-main">
+        SINAGGRID PH: AUTONOMOUS SMART SOLAR MICROGRID WITH 3-TIER PRIORITY LOAD-SHEDDING AND TYPHOON-AWARE WEATHER INTELLIGENCE
+      </div>
+
+      <div style="line-height: 1.7;">
+        A Capstone Project Presented to the<br />
+        Faculty of the College of Information Technology / Computer Engineering<br />
+        <strong data-slot="school">[Name of College / University]</strong>
+      </div>
+
+      <div style="line-height: 1.7;">
+        In Partial Fulfillment of the Requirements for the Degree<br />
+        <strong data-slot="course">[Bachelor of Science in Information Technology]</strong>
+      </div>
+
+      <div style="line-height: 1.7;">
+        Submitted by:<br />
+        <strong data-slot="authors">[Author 1, Author 2, Author 3]</strong>
+      </div>
+
+      <div style="line-height: 1.7;">
+        Adviser: <strong data-slot="adviser">[Name of Capstone Adviser]</strong><br />
+        <span data-slot="date">[December 2026]</span>
+      </div>
+    </section>
+
+    <!-- APPROVAL SHEET -->
+    <section class="page-break">
+      <h1 class="chapter-title">Approval Sheet</h1>
+      <p>
+        In partial fulfillment of the requirements for the degree of
+        <span data-slot="course">[Bachelor of Science in Information Technology]</span>, this capstone project
+        entitled <strong>&ldquo;SinagGrid PH: Autonomous Smart Solar Microgrid with 3-Tier Priority
+        Load-Shedding and Typhoon-Aware Weather Intelligence&rdquo;</strong>, prepared and submitted by
+        <span data-slot="authors">[Author 1, Author 2, Author 3]</span>, is hereby recommended for oral
+        examination and approval.
+      </p>
+
+      <div class="sig-grid">
+        <div>
+          <div style="height: 36pt;"></div>
+          <div class="sig-line">
+            <strong data-slot="adviser">[Name of Capstone Adviser]</strong><br />
+            Capstone Adviser
+          </div>
+        </div>
+        <div>
+          <div style="height: 36pt;"></div>
+          <div class="sig-line">
+            <strong>[Panel Chairperson]</strong><br />
+            Chairperson, Oral Defense Panel
+          </div>
+        </div>
+        <div>
+          <div style="height: 36pt;"></div>
+          <div class="sig-line">
+            <strong>[Panel Member 1]</strong><br />
+            Technical Panelist
+          </div>
+        </div>
+        <div>
+          <div style="height: 36pt;"></div>
+          <div class="sig-line">
+            <strong>[Panel Member 2]</strong><br />
+            Technical Panelist
+          </div>
+        </div>
+      </div>
+
+      <div style="margin-top: 40pt; max-width: 3.5in; margin-left: auto; margin-right: auto; line-height: 1.4;">
+        <div style="height: 32pt;"></div>
+        <div class="sig-line">
+          <strong>[College Dean / Program Chair]</strong><br />
+          Dean / Program Coordinator
+        </div>
+      </div>
+    </section>
+
+    <!-- ABSTRACT -->
+    <section class="page-break">
+      <h1 class="chapter-title">Abstract</h1>
+      <p>
+        Frequent power interruptions and severe tropical storms remain persistent infrastructure challenges in
+        regional Philippine communities, particularly in Eastern Visayas. Households and small facilities that
+        rely on standalone solar-battery setups often lose critical backup power prematurely because
+        non-essential loads continue drawing energy alongside essential devices during battery discharge.
+        Conventional smart plugs depend on continuous internet connectivity and manual switching, limiting
+        reliability during prolonged outages.
+      </p>
+      <p>
+        This project developed <strong>SinagGrid PH</strong>, an integrated hardware-and-software microgrid
+        platform combining an ESP32 DevKit v1 controller, a 2.4-inch ILI9341 TFT status display, a
+        2-channel optocoupler relay module, and an installable Progressive Web Application (PWA) built with
+        Node.js, Express, TypeScript, React 19, and PostgreSQL 16 (with embedded PGlite for local offline
+        operation). The platform implements a deterministic three-tier priority load-shedding engine
+        (Tier 1 Critical Always-ON Bus, Tier 2 Essential Loads, and Tier 3 Comfort Loads) governed by a 10%
+        hysteresis deadband and automatic thermal protection at 46&deg;C or higher. When Wi-Fi is lost, the
+        ESP32 executes autonomous load-shedding locally and buffers readings in LittleFS flash memory for
+        batch upload upon reconnection. A Weather Guard module queries 12-hour Open-Meteo forecasts
+        (Asia/Manila) to synchronize proactive Storm Reserve policies before severe weather arrives.
+      </p>
+      <p>
+        Verification through automated Vitest and Supertest integration testing (9/9 passing), TypeScript
+        static checks, and simulated brownout and thermal events confirmed accurate relay shedding,
+        anti-chatter retention, offline burst synchronization, multi-workspace isolation, role-based access
+        control, and SHA-256 signed executive ESG reporting.
+      </p>
+      <p class="no-indent">
+        <strong>Keywords:</strong> Solar Microgrid, Priority Load-Shedding, Hysteresis Control, ESP32,
+        Weather Intelligence, Progressive Web App, Role-Based Access Control
+      </p>
+    </section>
+
+    <!-- TABLE OF CONTENTS -->
+    <section class="page-break">
+      <h1 class="chapter-title">Table of Contents</h1>
+      <div class="toc-row"><span><strong>Title Page</strong></span><span>Front Matter</span></div>
+      <div class="toc-row"><span><strong>Approval Sheet</strong></span><span>Front Matter</span></div>
+      <div class="toc-row"><span><strong>Abstract</strong></span><span>Front Matter</span></div>
+      <div class="toc-row"><span><strong>Chapter 1: Introduction</strong></span><span>Section 1.1 &ndash; 1.5</span></div>
+      <div class="toc-row"><span><strong>Chapter 2: Review of Related Literature and Studies</strong></span><span>Section 2.1 &ndash; 2.4</span></div>
+      <div class="toc-row"><span><strong>Chapter 3: Methodology</strong></span><span>Section 3.1 &ndash; 3.3</span></div>
+      <div class="toc-row"><span><strong>Chapter 4: Results and Discussion</strong></span><span>Section 4.1 &ndash; 4.3</span></div>
+      <div class="toc-row"><span><strong>Chapter 5: Summary, Conclusions, and Recommendations</strong></span><span>Section 5.1 &ndash; 5.3</span></div>
+      <div class="toc-row"><span><strong>References</strong></span><span>Back Matter</span></div>
+    </section>
+
+    <!-- CHAPTER 1 -->
+    <section class="page-break">
+      <h1 class="chapter-title">Chapter 1<br />Introduction</h1>
+
+      <h2>1.1 Background of the Study</h2>
+      <p>
+        Continuous access to electricity is vital for household safety, emergency communications, learning,
+        and small facility operations. Across typhoon-prone provinces in the Philippines such as Leyte and
+        Samar, grid outages frequently last from several hours to multiple days following tropical storms and
+        distribution line faults. Although entry-level solar photovoltaic (PV) and battery backup kits have
+        become more affordable, most setups operate without automated load prioritization. Consequently,
+        non-essential loads such as outdoor lighting or auxiliary fans can drain battery capacity overnight,
+        leaving critical loads such as emergency lights and communication routers unpowered.
+      </p>
+
+      <h2>1.2 Statement of the Problem</h2>
+      <p class="no-indent">Specifically, this study sought to address the following problems:</p>
+      <ol>
+        <li>
+          <strong>Unprioritized Battery Drain:</strong> Basic solar installations lack tiered automated
+          shedding, allowing non-critical appliances to deplete energy reserved for critical devices.
+        </li>
+        <li>
+          <strong>Relay Chatter and Thermal Stress:</strong> Single-point voltage cutoffs cause rapid relay
+          cycling during load fluctuations, while enclosure temperatures at or above 46&deg;C accelerate
+          battery degradation.
+        </li>
+        <li>
+          <strong>Reactive Outage Management:</strong> Standard setups respond only after voltage drops
+          rather than preparing reserve capacity ahead of forecasted heavy rain or typhoon conditions.
+        </li>
+        <li>
+          <strong>Connectivity Dependency and Multi-Site Control:</strong> Cloud-only dashboards lose
+          visibility when Wi-Fi disconnects and lack isolated multi-project access controls for installers
+          and administrators.
+        </li>
+      </ol>
+
+      <h2>1.3 Objectives of the Study</h2>
+      <h3>General Objective</h3>
+      <p>
+        To design, develop, and evaluate SinagGrid PH, an autonomous smart solar microgrid controller and
+        web monitoring platform with three-tier priority load-shedding, offline edge buffering, typhoon-aware
+        weather policy synchronization, and multi-workspace fleet security.
+      </p>
+      <h3>Specific Objectives</h3>
+      <ol>
+        <li>
+          To build an ESP32 edge controller integrating PV/battery voltage dividers, temperature and light
+          sensors, a 2-channel relay module, a 2.4-inch ILI9341 TFT HUD, and LittleFS offline buffering.
+        </li>
+        <li>
+          To implement a deterministic three-tier load-shedding engine with a 10% hysteresis band and
+          46&deg;C thermal protection across firmware and backend APIs.
+        </li>
+        <li>
+          To integrate live 12-hour Philippine weather forecasts (Open-Meteo) that compute and apply Storm
+          Reserve thresholds proactively.
+        </li>
+        <li>
+          To deliver an installable Progressive Web Application featuring an interactive Philippine grid map,
+          solar house digital twin, telemetry charts, and SHA-256 verified ESG reports (0.7122 kg CO2e/kWh).
+        </li>
+        <li>
+          To enforce authentication and access security via salted scrypt hashing, HttpOnly JWT cookies,
+          Google OAuth 2.0, WebAuthn passkeys, RBAC, workspace isolation, and audit logs.
+        </li>
+      </ol>
+
+      <h2>1.4 Scope and Delimitations</h2>
+      <p>
+        The hardware prototype utilizes an ESP32 DevKit v1, ADC1 resistor voltage dividers, an LDR sensor, a
+        DHT11/DHT22 temperature sensor, a 2-channel optocoupler relay module, and an ILI9341 TFT display.
+        For laboratory and classroom safety, physical relays drive low-voltage DC prototype loads (5V to 12V)
+        rather than exposed 220V AC mains. The software suite runs on Node.js, Express, TypeScript, React 19,
+        and PostgreSQL 16 (with PGlite offline fallback).
+      </p>
+
+      <h2>1.5 Significance of the Study</h2>
+      <p>
+        The system assists brownout-prone households in extending critical backup hours, provides schools and
+        local installers with multi-site monitoring and auditable ESG reporting, and establishes a modular
+        open-source reference for future renewable energy capstone studies.
+      </p>
+    </section>
+
+    <!-- CHAPTER 2 -->
+    <section class="page-break">
+      <h1 class="chapter-title">Chapter 2<br />Review of Related Literature and Studies</h1>
+
+      <h2>2.1 Solar Microgrids and Priority Load-Shedding</h2>
+      <p>
+        Decentralized solar microgrids strengthen community resilience during utility grid failures. Demand-side
+        prioritization studies show that separating loads into critical, essential, and deferrable tiers
+        significantly extends operating autonomy for vital electronics during prolonged low-irradiance intervals
+        compared with whole-system shutdowns.
+      </p>
+
+      <h2>2.2 Hysteresis Control and Edge Autonomy</h2>
+      <p>
+        Relay control triggered by a single voltage threshold suffers from rapid switching chatter caused by
+        battery terminal voltage sag under load and recovery once disconnected. Control literature mitigates
+        this effect through dual-threshold hysteresis deadbands, reducing relay contact wear and stabilizing
+        connected loads. Edge autonomy further ensures continued protection when upstream networks drop.
+      </p>
+
+      <h2>2.3 Weather-Informed Reserve Scheduling</h2>
+      <p>
+        Forecast-assisted battery scheduling adjusts state-of-charge (SoC) reserve floors prior to overcast
+        and storm periods. Integrating short-term 12-hour precipitation and irradiance forecasts allows
+        residential microgrids to preserve higher reserve margins ahead of severe weather events.
+      </p>
+
+      <h2>2.4 Synthesis</h2>
+      <p>
+        Low-cost smart plugs lack local autonomy and hysteresis control, whereas industrial SCADA systems carry
+        prohibitive licensing and hardware costs. SinagGrid PH addresses this middle ground by pairing an
+        accessible ESP32 controller and LittleFS offline queue with weather-aware policies and enterprise-grade
+        web security.
+      </p>
+    </section>
+
+    <!-- CHAPTER 3 -->
+    <section class="page-break">
+      <h1 class="chapter-title">Chapter 3<br />Methodology</h1>
+
+      <h2>3.1 Software Development Methodology</h2>
+      <p>
+        The researchers adopted Agile Iterative Prototyping across five development cycles: (1) core database
+        schema and hysteresis engine, (2) ESP32 firmware and LittleFS store-and-forward buffering, (3) React
+        PWA dashboard and digital twin views, (4) Open-Meteo weather integration and multi-workspace fleet
+        controls, and (5) security hardening and automated integration testing.
+      </p>
+
+      <h2>3.2 Priority Load-Shedding and Thermal Policy</h2>
+      <div class="table-caption">Table 3.1 Three-Tier Priority Load-Shedding Policy</div>
+      <table>
+        <thead>
+          <tr>
+            <th>Priority Tier</th>
+            <th>Zone</th>
+            <th>Hardware Pin</th>
+            <th>Auto-OFF</th>
+            <th>Auto-ON</th>
+            <th>Operational Role</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Tier 1</td>
+            <td>Critical Bus</td>
+            <td>Protected Bus</td>
+            <td>15% floor</td>
+            <td>25%</td>
+            <td>Emergency light, router, security core (always protected)</td>
+          </tr>
+          <tr>
+            <td>Tier 2</td>
+            <td>Essential Zone</td>
+            <td>GPIO 26 (Relay 1)</td>
+            <td>&lt; 40% SoC</td>
+            <td>&ge; 50% SoC</td>
+            <td>Essential fans/workstations; 10% hysteresis deadband</td>
+          </tr>
+          <tr>
+            <td>Tier 3</td>
+            <td>Comfort Zone</td>
+            <td>GPIO 27 (Relay 2)</td>
+            <td>&lt; 65% SoC</td>
+            <td>&ge; 75% SoC</td>
+            <td>Porch/exterior lighting; first zone shed on low reserve</td>
+          </tr>
+          <tr>
+            <td>Thermal</td>
+            <td>Overheat Guard</td>
+            <td>GPIO 33 (DHT)</td>
+            <td>&ge; 46&deg;C</td>
+            <td>&lt; 43&deg;C</td>
+            <td>Sheds non-critical relays and logs critical thermal alert</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h2>3.3 Hardware Bill of Materials (Prototype)</h2>
+      <div class="table-caption">Table 3.2 Hardware Components and Estimated Cost</div>
+      <table>
+        <thead>
+          <tr>
+            <th>Qty</th>
+            <th>Component</th>
+            <th>Function</th>
+            <th>Est. Cost (PHP)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>1</td><td>ESP32 DevKit v1</td><td>Wi-Fi microcontroller &amp; edge control</td><td>&#8369;280 &ndash; &#8369;380</td></tr>
+          <tr><td>1</td><td>2.4" ILI9341 TFT SPI</td><td>Local 320&times;240 3-screen color HUD</td><td>&#8369;350 &ndash; &#8369;480</td></tr>
+          <tr><td>1</td><td>2-Channel 5V Relay Module</td><td>Opto-isolated Tier 2 &amp; Tier 3 switching</td><td>&#8369;95 &ndash; &#8369;140</td></tr>
+          <tr><td>1</td><td>Mini 5V&ndash;6V PV + TP4056 + 18650</td><td>Tabletop solar generation &amp; battery</td><td>&#8369;300 &ndash; &#8369;450</td></tr>
+          <tr><td>1</td><td>DHT11/DHT22 + LDR + Resistors</td><td>Thermal, light &amp; ADC1 voltage sensing</td><td>&#8369;135 &ndash; &#8369;280</td></tr>
+          <tr><td>1</td><td>Active Buzzer, Push Button, Jumpers</td><td>Local alarm, screen switch &amp; wiring</td><td>&#8369;120 &ndash; &#8369;180</td></tr>
+          <tr><td colspan="3"><strong>Estimated Prototype Total</strong></td><td><strong>&#8369;1,280 &ndash; &#8369;1,910</strong></td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- CHAPTER 4 -->
+    <section class="page-break">
+      <h1 class="chapter-title">Chapter 4<br />Results and Discussion</h1>
+
+      <h2>4.1 System Implementation</h2>
+      <p>
+        The completed SinagGrid PH platform provides a live telemetry command console, interactive Philippine
+        grid map, clickable solar house digital twin, 2.4-inch TFT HUD mirror, Weather Guard 12-hour
+        forecast panel, multi-site fleet provisioning with one-time SHA-256 device keys, and printable ESG
+        executive dossiers signed with SHA-256 integrity fingerprints.
+      </p>
+
+      <h2>4.2 Automated Integration Test Results</h2>
+      <div class="table-caption">Table 4.1 Automated Verification Suite Results (Vitest + Supertest)</div>
+      <table>
+        <thead>
+          <tr>
+            <th>Test ID</th>
+            <th>Scenario Verified</th>
+            <th>Result</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>TC-01</td><td>Device key auth rejects invalid credentials (401) and accepts valid SHA-256 key (201)</td><td>Passed</td></tr>
+          <tr><td>TC-02</td><td>32% brownout sheds Tier 2 &amp; 3 while holding Tier 1; 45% SoC retains hysteresis OFF</td><td>Passed</td></tr>
+          <tr><td>TC-03</td><td>LittleFS offline burst sync ingests buffered batch telemetry via /api/v1/iot/sync-batch</td><td>Passed</td></tr>
+          <tr><td>TC-04</td><td>Typhoon Weather Guard calculates Storm Reserve and queues WEATHER_POLICY_SYNC</td><td>Passed</td></tr>
+          <tr><td>TC-05</td><td>RBAC enforces 401/403, provisions sites, rotates keys, and signs SHA-256 ESG report</td><td>Passed</td></tr>
+          <tr><td>TC-06</td><td>Multi-workspace isolation blocks cross-tenant access (403) across projects</td><td>Passed</td></tr>
+          <tr><td>TC-07</td><td>Google OAuth metadata and workspace linking operate without duplicate accounts</td><td>Passed</td></tr>
+          <tr><td>TC-08</td><td>WebAuthn Passkey challenge generation, consumption, and replay protection</td><td>Passed</td></tr>
+          <tr><td>TC-09</td><td>Full verification workflow (typecheck, 9/9 test cases, production API &amp; PWA build)</td><td>Passed</td></tr>
+        </tbody>
+      </table>
+
+      <h2>4.3 ISO/IEC 25010 Evaluation Summary</h2>
+      <p>
+        The system was mapped against the eight ISO/IEC 25010 software quality characteristics: Functional
+        Suitability, Performance Efficiency, Compatibility, Usability, Reliability, Security, Maintainability,
+        and Portability. Survey respondents evaluated the live platform using the standardized 5-point Likert
+        instrument provided in the project forms packet.
+      </p>
+      <div class="table-caption">Table 4.2 ISO/IEC 25010 Respondent Evaluation Tally (Fill After Survey)</div>
+      <table>
+        <thead>
+          <tr>
+            <th>ISO/IEC 25010 Characteristic</th>
+            <th>Mean Score</th>
+            <th>Descriptive Rating</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Functional Suitability</td><td>[0.00]</td><td>[Highly Acceptable]</td></tr>
+          <tr><td>Performance Efficiency</td><td>[0.00]</td><td>[Highly Acceptable]</td></tr>
+          <tr><td>Compatibility</td><td>[0.00]</td><td>[Highly Acceptable]</td></tr>
+          <tr><td>Usability</td><td>[0.00]</td><td>[Highly Acceptable]</td></tr>
+          <tr><td>Reliability</td><td>[0.00]</td><td>[Highly Acceptable]</td></tr>
+          <tr><td>Security</td><td>[0.00]</td><td>[Highly Acceptable]</td></tr>
+          <tr><td>Maintainability</td><td>[0.00]</td><td>[Highly Acceptable]</td></tr>
+          <tr><td>Portability</td><td>[0.00]</td><td>[Highly Acceptable]</td></tr>
+          <tr><td><strong>Overall Weighted Mean</strong></td><td><strong>[0.00]</strong></td><td><strong>[Highly Acceptable]</strong></td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- CHAPTER 5 -->
+    <section class="page-break">
+      <h1 class="chapter-title">Chapter 5<br />Summary, Conclusions, and Recommendations</h1>
+
+      <h2>5.1 Summary</h2>
+      <p>
+        SinagGrid PH integrates ESP32 edge automation with a multi-workspace Progressive Web Application to
+        protect critical loads during outages and typhoons. Automated verification confirmed 9/9 passing test
+        cases across telemetry authentication, hysteresis load-shedding, LittleFS offline synchronization,
+        weather policy updates, RBAC isolation, and signed ESG report generation.
+      </p>
+
+      <h2>5.2 Conclusions</h2>
+      <ol>
+        <li>Three-tier priority load-shedding with a 10% hysteresis deadband prevents premature critical-bus loss and eliminates mechanical relay chatter.</li>
+        <li>Pairing LittleFS offline buffering with embedded PGlite and cloud PostgreSQL maintains continuous operation across unstable networks.</li>
+        <li>Combining scrypt hashing, HttpOnly JWTs, WebAuthn passkeys, SHA-256 device keys, and workspace isolation enables secure multi-site deployment.</li>
+      </ol>
+
+      <h2>5.3 Recommendations</h2>
+      <ol>
+        <li>Add WebPush or SMS alert gateways for instant brownout and thermal mobile notifications.</li>
+        <li>Implement signed Over-the-Air (OTA) firmware updates for deployed ESP32 fleets.</li>
+        <li>Add Modbus/RS485 drivers to support commercial kW-scale MPPT hybrid inverters.</li>
+        <li>Package the PWA via Capacitor or Tauri if app-store binary distribution is required.</li>
+      </ol>
+
+      <h2 style="margin-top: 26pt;">References</h2>
+      <p class="no-indent">
+        Department of Energy (DOE) Philippines. (2024). <em>Luzon-Visayas Grid Emission Factors Reference</em>.<br />
+        Espressif Systems. (2025). <em>ESP32 Technical Reference Manual (ADC1 &amp; GPIO Specifications)</em>.<br />
+        ISO/IEC 25010:2023. <em>Systems and software engineering &mdash; Quality models</em>.<br />
+        OWASP Foundation. (2025). <em>OWASP Top 10 Web Application Security Risks</em>.<br />
+        Open-Meteo. (2026). <em>Open-Source Weather Forecast API Documentation</em>.
+      </p>
+    </section>
+  </main>
+
+  <script>
+    document.getElementById("print-paper-btn").addEventListener("click", () => window.print());
+    document.getElementById("apply-fields-btn").addEventListener("click", () => {
+      const map = {
+        school: document.getElementById("fill-school").value.trim(),
+        course: document.getElementById("fill-course").value.trim(),
+        authors: document.getElementById("fill-authors").value.trim(),
+        adviser: document.getElementById("fill-adviser").value.trim(),
+        date: document.getElementById("fill-date").value.trim(),
+      };
+      Object.entries(map).forEach(([slot, value]) => {
+        if (!value) return;
+        document.querySelectorAll(`[data-slot="${slot}"]`).forEach((el) => {
+          el.textContent = value;
+        });
+      });
+    });
+  </script>
+</body>
+</html>

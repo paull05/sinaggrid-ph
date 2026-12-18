@@ -65,6 +65,8 @@ export function openPrintableExecutivePdf(report: ExecutiveReport): void {
       margin: 0;
       padding: 24px;
       line-height: 1.45;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
     }
     .mono { font-family: 'Consolas', 'Courier New', monospace; font-size: 11px; }
     .bold { font-weight: 700; }
@@ -90,19 +92,21 @@ export function openPrintableExecutivePdf(report: ExecutiveReport): void {
       .grid { grid-template-columns: repeat(2, 1fr); }
       .meta { text-align: left; }
     }
-    .kpi { border: 1px solid #8EB69B; border-radius: 10px; padding: 12px; background: #F6FAF7; }
+    .kpi { border: 1px solid #8EB69B; border-radius: 10px; padding: 12px; background: #F6FAF7; break-inside: avoid; page-break-inside: avoid; }
     .kpi-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: #235347; font-weight: 700; }
     .kpi-val { font-size: 20px; font-weight: 800; margin-top: 4px; color: #051F20; }
     .kpi-sub { font-size: 10.5px; color: #235347; margin-top: 2px; }
-    h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.08em; color: #0B2B26; border-bottom: 1.5px solid #8EB69B; padding-bottom: 5px; margin: 20px 0 10px; }
+    h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.08em; color: #0B2B26; border-bottom: 1.5px solid #8EB69B; padding-bottom: 5px; margin: 20px 0 10px; break-after: avoid; page-break-after: avoid; }
     table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+    thead { display: table-header-group; }
+    tr { break-inside: avoid; page-break-inside: avoid; }
     th { text-align: left; background: #EDF5EF; color: #051F20; padding: 7px 8px; border-bottom: 1px solid #8EB69B; font-size: 10px; text-transform: uppercase; }
     td { padding: 7px 8px; border-bottom: 1px solid #DCE8E0; vertical-align: top; }
     .pill { display: inline-block; padding: 1px 6px; border-radius: 4px; font-weight: 700; font-size: 10px; }
     .pill.ok { background: #DAF1DE; color: #051F20; }
     .pill.warn { background: #FEF2F2; color: #B91C1C; }
-    .box { border: 1px solid #8EB69B; border-radius: 10px; padding: 12px 14px; background: #F6FAF7; font-size: 12px; }
-    .footer { margin-top: 24px; padding-top: 12px; border-top: 1px solid #8EB69B; font-size: 10.5px; color: #235347; display: flex; justify-content: space-between; gap: 12px; }
+    .box { border: 1px solid #8EB69B; border-radius: 10px; padding: 12px 14px; background: #F6FAF7; font-size: 12px; break-inside: avoid; page-break-inside: avoid; }
+    .footer { margin-top: 24px; padding-top: 12px; border-top: 1px solid #8EB69B; font-size: 10.5px; color: #235347; display: flex; justify-content: space-between; gap: 12px; break-inside: avoid; page-break-inside: avoid; }
     .print-bar { margin-bottom: 16px; display: flex; justify-content: flex-end; gap: 8px; }
     .btn { background: #0B2B26; color: #DAF1DE; border: none; padding: 8px 16px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 12px; }
     @media print { .print-bar { display: none; } body { padding: 0; } }

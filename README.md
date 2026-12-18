@@ -7,6 +7,11 @@ Built for Philippine off-grid & brownout-prone communities (Eastern Visayas / Re
 - **Live Production App:** `https://sinaggrid-ph.onrender.com`
 - **Free Vercel + Neon App:** `https://sinaggrid-ph-free.vercel.app`
 - **Documentation Kit:**
+  - [Complete Capstone Flow Guide (Title to Hardbound)](docs/CAPSTONE_FLOW_GUIDE.md)
+  - [Ready-to-Print Manuscript (HTML -> PDF)](docs/printable/CAPSTONE_MANUSCRIPT_PRINT.html)
+  - [Ready-to-Print Forms Packet (ISO 25010 Survey, Revision Sheet, Demo Checklist)](docs/printable/ISO_25010_EVALUATION_AND_FORMS.html)
+  - [Full Capstone Manuscript (Markdown)](docs/CAPSTONE_MANUSCRIPT.md)
+  - [Setup, Handoff & Cloud Deployment Guide](docs/HANDOFF_AND_DEPLOYMENT_GUIDE.md)
   - [System Architecture, Folder Map & Database ERD](docs/ARCHITECTURE_AND_ERD.md)
   - [Software Security, Privacy & Electrical Safety Dossier](docs/SECURITY_AND_SAFETY.md)
   - [Capstone Defense Script, Test Matrix & Panelist Q&A Guide](docs/DEFENSE_AND_DEMO_GUIDE.md)
@@ -42,7 +47,7 @@ Built for Philippine off-grid & brownout-prone communities (Eastern Visayas / Re
 ## Quickstart (Local VS Code — Zero Database Setup Required)
 
 ```bash
-git clone https://github.com/paull05/sinaggrid-ph.git
+git clone https://github.com/spaull05/sinaggrid-ph.git
 cd sinaggrid-ph
 cp .env.example .env
 npm install

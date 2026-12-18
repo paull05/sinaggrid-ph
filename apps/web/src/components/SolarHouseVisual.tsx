@@ -497,7 +497,7 @@ export function SolarHouseVisual({ data, lang, canOperate = false, onToggleZone 
               strokeDasharray="3 3"
             />
 
-            {/* Soft Porch Light Beam Cone (Only visible when Tier 3 is ON!) */}
+            {/* Porch light cone when Tier 3 is active */}
             {tier3?.currentState && (
               <polygon points="614,174 630,174 668,284 574,284" fill="url(#porchBeam)" />
             )}

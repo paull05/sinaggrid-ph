@@ -9,12 +9,21 @@
     main { max-width: 760px; margin: 0 auto; padding: 48px 24px 80px; }
     h1 { font-size: 2rem; margin-bottom: .25rem; }
     h2 { margin-top: 2rem; font-size: 1.15rem; }
-    a { color: #34d399; }
+    a { color: #34d399; text-decoration: none; }
+    a:hover { text-decoration: underline; }
     .muted { color: #8c9892; }
+    .nav { display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem; font-size: 0.9rem; }
+    .nav-links { display: flex; gap: 1rem; }
   </style>
 </head>
 <body>
   <main>
+    <nav class="nav" aria-label="Legal navigation">
+      <a href="/">&larr; Back to SinagGrid PH</a>
+      <div class="nav-links">
+        <a href="/privacy">Privacy Policy</a>
+      </div>
+    </nav>
     <h1>SinagGrid PH Terms of Service</h1>
     <p class="muted">Effective date: December 14, 2026</p>
     <h2>Use of the service</h2>
