@@ -346,13 +346,13 @@ export function LoginGate({ onAuthenticated }: Props) {
             </button>
           </div>
 
-          {/* Center-Left Big Sculptural Syne Display Headline */}
+          {/* Center-Left Wide Geometric Futuristic Display Headline */}
           <div className="my-8 sm:my-10">
-            <h1 className="font-editorial text-[2.75rem] sm:text-[4.1rem] font-bold tracking-[-0.04em] leading-[0.97] text-[#F7F9F8]">
+            <h1 className="font-editorial uppercase text-[1.65rem] sm:text-[2.65rem] font-bold tracking-[0.06em] leading-[1.2] text-[#F7F9F8]">
               Autonomous
-              <span className="block">solar microgrid</span>
-              <span className="block text-white/75">
-                intelligence<span className="text-[#34D399]">.</span>
+              <span className="block">Solar Microgrid</span>
+              <span className="block text-white/80">
+                Intelligence<span className="text-[#34D399]">.</span>
               </span>
             </h1>
 

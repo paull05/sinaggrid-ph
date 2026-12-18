@@ -34,8 +34,8 @@
   }
 
   .font-editorial {
-    font-family: 'Syne', 'Sora', system-ui, sans-serif;
-    letter-spacing: -0.04em;
+    font-family: 'Syncopate', 'Sora', system-ui, sans-serif;
+    letter-spacing: 0.06em;
   }
 
   @keyframes dialSweep {
