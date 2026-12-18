@@ -1645,29 +1645,29 @@ export function App() {
         {tab === 'controls' && (
           <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3 lg:gap-2.5 lg:items-stretch lg:overflow-hidden">
             <div className="lg:col-span-8 flex flex-col gap-2.5 lg:gap-2 min-h-0">
-              <div className="rounded-2xl sg-card-elevated px-4 py-3 lg:py-2 flex flex-wrap items-center justify-between gap-3 shrink-0">
+              <div className="rounded-2xl sg-card px-4 py-3 lg:py-2.5 flex flex-wrap items-center justify-between gap-3 shrink-0">
                 <div>
                   <h2 className="text-sm font-medium text-white">Power Control</h2>
                   <p className="text-[11px] text-[#7C8883] mt-0.5">
-                    Set battery thresholds and manage relay zones.
+                    Priority relay zones &amp; automatic load-shedding thresholds.
                   </p>
                 </div>
-                <div className="flex items-center gap-3 rounded-xl bg-[#090C0B] border border-white/[0.07] px-3 py-1.5">
-                  <div>
-                    <div className="font-mono text-[9px] uppercase text-[#7C8883]">Active zones</div>
-                    <div className="font-mono text-xs text-white">{activeZonesCount}/{zones.length}</div>
+                <div className="flex items-center gap-4 font-mono text-xs">
+                  <div className="text-right">
+                    <span className="block text-[9px] uppercase text-[#6E7A75]">Zones</span>
+                    <span className="text-white">{activeZonesCount}/{zones.length}</span>
                   </div>
-                  <div className="h-6 w-px bg-white/[0.08]" />
-                  <div>
-                    <div className="font-mono text-[9px] uppercase text-[#7C8883]">Active load</div>
-                    <div className="font-mono text-xs text-white">
+                  <div className="h-5 w-px bg-white/[0.08]" />
+                  <div className="text-right">
+                    <span className="block text-[9px] uppercase text-[#6E7A75]">Load</span>
+                    <span className="text-white">
                       {zones.filter((z) => z.currentState).reduce((s, z) => s + z.estimatedWatts, 0).toFixed(1)}W
-                    </div>
+                    </span>
                   </div>
-                  <div className="h-6 w-px bg-white/[0.08]" />
-                  <div>
-                    <div className="font-mono text-[9px] uppercase text-[#7C8883]">Battery SoC</div>
-                    <div className="font-mono text-xs text-[#34D399]">{socPctClamped}%</div>
+                  <div className="h-5 w-px bg-white/[0.08]" />
+                  <div className="text-right">
+                    <span className="block text-[9px] uppercase text-[#6E7A75]">Battery</span>
+                    <span className="text-[#34D399]">{socPctClamped}%</span>
                   </div>
                 </div>
               </div>
@@ -1767,35 +1767,31 @@ export function App() {
                       </div>
 
                       {z.priorityTier === 1 ? (
-                        <div className="mt-2.5 lg:mt-2 rounded-xl bg-[#090C0B] border border-white/[0.06] px-3.5 py-2 lg:py-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                        <div className="mt-2.5 lg:mt-2 pt-2.5 lg:pt-2 border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-2 text-[11px]">
                           <span className="text-[#7C8883]">
-                            Critical load bus · Reserve floor: <span className="font-mono text-white">{device.reserveSocPct}% SoC</span>
+                            Critical bus · Reserve floor <span className="font-mono text-white">{device.reserveSocPct}%</span>
                           </span>
-                          <span className="font-mono text-[10.5px] text-[#34D399]">Reserve margin: +{headroomPct}% SoC</span>
+                          <span className="font-mono text-[10.5px] text-[#34D399]">+{headroomPct}% headroom</span>
                         </div>
                       ) : (
-                        <div className="mt-2.5 lg:mt-2 rounded-xl bg-[#090C0B] border border-white/[0.06] px-3.5 py-2 lg:py-1.5 flex flex-wrap items-center justify-between gap-3">
+                        <div className="mt-2.5 lg:mt-2 pt-2.5 lg:pt-2 border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-3">
                           <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#7C8883]">
                             <span>
-                              Shed below <strong className="font-mono text-white">{draftShed}%</strong>
+                              Off below <strong className="font-mono text-white">{draftShed}%</strong>
                             </span>
                             <span className="opacity-35">·</span>
-                            <span className="font-mono text-[10.5px]">Restore above {draftRestore}%</span>
-                            <span
-                              className={`rounded px-1.5 py-0.5 font-mono text-[9.5px] ${
-                                isBelowCutoff
-                                  ? 'bg-red-500/15 text-red-300'
-                                  : isHystHold
-                                  ? 'bg-amber-500/15 text-amber-300'
-                                  : 'bg-[#34D399]/12 text-[#34D399]'
-                              }`}
-                            >
-                              {isBelowCutoff
-                                ? 'THRESHOLD REACHED'
-                                : isHystHold
-                                ? 'ANTI-CHATTER HOLD'
-                                : 'MONITORING'}
-                            </span>
+                            <span className="font-mono text-[10.5px]">On ≥ {draftRestore}%</span>
+                            {(isBelowCutoff || isHystHold) && (
+                              <span
+                                className={`rounded px-1.5 py-0.5 font-mono text-[9.5px] ${
+                                  isBelowCutoff
+                                    ? 'bg-red-500/15 text-red-300'
+                                    : 'bg-amber-500/15 text-amber-300'
+                                }`}
+                              >
+                                {isBelowCutoff ? 'SHED ACTIVE' : 'HOLDING'}
+                              </span>
+                            )}
                           </div>
 
                           <div className="w-full sm:w-auto flex items-center gap-2.5">

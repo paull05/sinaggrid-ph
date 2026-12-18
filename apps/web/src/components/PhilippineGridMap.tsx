@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from 'react';
 import {
-  ArrowUpRight,
   Cpu,
   Crosshair,
   Home,
@@ -159,14 +158,14 @@ export function PhilippineGridMap({
     <div className="relative h-full rounded-2xl sg-map-atmosphere border border-white/[0.08] overflow-hidden flex flex-col">
       {stage === 'map' ? (
         <>
-          {/* Top-Left Editorial Overlay (Clean 2-Row Stacked Header on Mobile, Floating Overlay on sm+) */}
+          {/* Top-Left Minimal Map Header */}
           <div className="relative sm:absolute sm:top-4 sm:left-5 z-20 px-3.5 pt-3 pb-1 sm:p-0 sm:pointer-events-none">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="font-display text-lg sm:text-[26px] font-light tracking-[-0.03em] text-white/95 leading-none">
-                {lang === 'fil' ? 'Live Microgrid Map' : 'Microgrid Live Map'}
+              <h2 className="font-display text-base sm:text-xl font-medium tracking-[-0.025em] text-white/95 leading-none">
+                {lang === 'fil' ? 'Live Microgrid Map' : 'Live Grid Map'}
               </h2>
               {weather && (
-                <span className="sm:hidden rounded-lg bg-white/[0.06] border border-white/[0.08] px-2 py-0.5 font-mono text-[10px] text-[#9AA8A2] shrink-0">
+                <span className="sm:hidden font-mono text-[10px] text-[#9AA8A2] shrink-0">
                   {weather.current.tempC.toFixed(0)}°C · {weather.next12h.peakRainProbPct}%
                 </span>
               )}
@@ -191,15 +190,15 @@ export function PhilippineGridMap({
                 className={`shrink-0 inline-flex items-center gap-1 rounded-lg sg-float hover:border-white/30 px-2.5 py-1.5 sm:py-1 font-mono text-[10.5px] transition-colors cursor-pointer ${
                   gpsCoords ? 'text-[#34D399]' : 'text-[#9AA8A2] hover:text-white'
                 }`}
-                title="Use device GPS (best on mobile phones with hardware GPS)"
+                title="Use device GPS"
               >
                 <LocateFixed className="h-3 w-3" />
                 <span>{locating ? '...' : gpsCoords ? 'GPS On' : 'GPS'}</span>
               </button>
 
               {weather && (
-                <span className="hidden md:inline-flex items-center rounded-lg sg-float px-2.5 py-1 font-mono text-[10.5px] text-[#9AA8A2]">
-                  {weather.current.tempC.toFixed(0)}°C · {weather.next12h.peakRainProbPct}% Rain
+                <span className="hidden md:inline-flex items-center rounded-lg bg-[#0A0E0D]/70 border border-white/[0.08] px-2.5 py-1 font-mono text-[10.5px] text-[#9AA8A2]">
+                  {weather.current.tempC.toFixed(0)}°C · {weather.next12h.peakRainProbPct}% rain
                 </span>
               )}
             </div>
@@ -217,10 +216,15 @@ export function PhilippineGridMap({
             )}
           </div>
 
-          {/* Right-Edge Dual Thin Radial Gauges */}
-          <div className="hidden sm:flex flex-col gap-4 absolute right-5 top-1/2 -translate-y-1/2 z-20">
-            <div className="flex flex-col items-end">
-              <svg width="50" height="50" viewBox="0 0 52 52" className="-rotate-90">
+          {/* Right-Edge Minimal Radial Gauges */}
+          <div className="hidden sm:flex flex-col gap-3.5 absolute right-5 top-1/2 -translate-y-1/2 z-20">
+            <button
+              type="button"
+              onClick={onOpenControls}
+              className="flex flex-col items-end text-right group cursor-pointer"
+              title="Open Power Control"
+            >
+              <svg width="46" height="46" viewBox="0 0 52 52" className="-rotate-90">
                 <circle cx="26" cy="26" r={r} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="2.5" />
                 <circle
                   cx="26"
@@ -234,19 +238,20 @@ export function PhilippineGridMap({
                   strokeDashoffset={circ - (socPct / 100) * circ}
                   className="transition-all duration-500"
                 />
-                <line x1="26" y1="26" x2="38" y2="26" stroke="rgba(255,255,255,0.4)" strokeWidth="1" />
               </svg>
-              <div className="text-right mt-1">
-                <div className="text-[10px] text-[#7C8883]">Battery SoC</div>
-                <div className="text-lg font-light tracking-tight text-white leading-tight">
+              <div className="mt-1">
+                <div className="text-[10px] text-[#7C8883] group-hover:text-white transition-colors">
+                  Battery
+                </div>
+                <div className="text-base font-light tracking-tight text-white leading-tight tabular-nums">
                   {socPct}
-                  <span className="text-xs text-[#7C8883] ml-0.5">%</span>
+                  <span className="text-[11px] text-[#7C8883] ml-0.5">%</span>
                 </div>
               </div>
-            </div>
+            </button>
 
-            <div className="flex flex-col items-end">
-              <svg width="50" height="50" viewBox="0 0 52 52" className="-rotate-90">
+            <div className="flex flex-col items-end text-right">
+              <svg width="46" height="46" viewBox="0 0 52 52" className="-rotate-90">
                 <circle cx="26" cy="26" r={r} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="2.5" />
                 <circle
                   cx="26"
@@ -260,46 +265,22 @@ export function PhilippineGridMap({
                   strokeDashoffset={circ - solarRatio * circ}
                   className="transition-all duration-500"
                 />
-                <line x1="26" y1="26" x2="36" y2="18" stroke="rgba(255,255,255,0.4)" strokeWidth="1" />
               </svg>
-              <div className="text-right mt-1">
-                <div className="text-[10px] text-[#7C8883]">Solar Input</div>
-                <div className="text-lg font-light tracking-tight text-white leading-tight">
+              <div className="mt-1">
+                <div className="text-[10px] text-[#7C8883]">Solar</div>
+                <div className="text-base font-light tracking-tight text-white leading-tight tabular-nums">
                   {latest.solarPowerW.toFixed(1)}
-                  <span className="text-xs text-[#7C8883] ml-0.5">W</span>
+                  <span className="text-[11px] text-[#7C8883] ml-0.5">W</span>
+                </div>
+                <div className="font-mono text-[9.5px] text-[#34D399] mt-0.5">
+                  {analytics.netPowerW >= 0 ? '+' : ''}
+                  {analytics.netPowerW.toFixed(1)}W net
                 </div>
               </div>
             </div>
           </div>
 
-          {/* Floating Active Node Telemetry Callout */}
-          <button
-            type="button"
-            onClick={onOpenControls}
-            className="hidden md:block absolute left-5 bottom-16 z-20 w-46 rounded-xl sg-float p-3 text-left hover:border-white/25 transition-colors cursor-pointer group"
-          >
-            <div className="flex items-start justify-between">
-              <div>
-                <div className="text-[11px] font-medium text-white/95">Battery Load</div>
-                <div className="text-[10px] text-[#8C9892] truncate max-w-[132px]">
-                  {selectedCityGeo.label}
-                </div>
-              </div>
-              <ArrowUpRight className="h-3.5 w-3.5 text-[#7C8883] group-hover:text-white transition-colors" />
-            </div>
-            <div className="mt-2 flex items-baseline justify-between">
-              <span className="text-2xl font-light tracking-tight text-white">
-                {socPct}
-                <span className="text-sm text-[#7C8883]">%</span>
-              </span>
-              <span className="font-mono text-[10px] text-[#34D399]">
-                {analytics.netPowerW >= 0 ? '+' : ''}
-                {analytics.netPowerW.toFixed(1)}W
-              </span>
-            </div>
-          </button>
-
-          {/* Bottom-Left Map Zoom Controls (+ | ◎ | -) on Tablet/Desktop (Mobile puts Zoom cleanly in docked bar!) */}
+          {/* Bottom-Left Map Zoom Controls (+ | ◎ | -) */}
           <div className="hidden sm:inline-flex absolute left-5 bottom-3.5 z-20 items-center rounded-full sg-float p-0.5">
             <button
               type="button"
@@ -587,15 +568,6 @@ export function PhilippineGridMap({
               </button>
             );
           })}
-
-          <span className="hidden sm:inline-flex items-center gap-1 pl-1.5 pr-2.5 text-[10px] font-mono text-[#9AA8A2]">
-            {isCritical ? (
-              <ShieldAlert className="h-3 w-3 text-[#EF4444]" />
-            ) : (
-              <ShieldCheck className="h-3 w-3 text-[#34D399]" />
-            )}
-            {latest.operatingMode.replace(/_/g, ' ')}
-          </span>
         </div>
 
         {/* Mobile-Only Compact Zoom Controls in Docked Bar (Never Covers the Map!) */}
