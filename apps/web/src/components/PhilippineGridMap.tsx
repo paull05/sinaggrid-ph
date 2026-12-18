@@ -216,42 +216,15 @@ export function PhilippineGridMap({
             )}
           </div>
 
-          {/* Right-Edge Minimal Radial Gauges */}
-          <div className="hidden sm:flex flex-col gap-3.5 absolute right-5 top-1/2 -translate-y-1/2 z-20">
+          {/* Right-Edge Minimal Solar Input Gauge (Battery SoC is on Left Panel) */}
+          <div className="hidden sm:flex flex-col items-end absolute right-5 top-1/2 -translate-y-1/2 z-20">
             <button
               type="button"
               onClick={onOpenControls}
               className="flex flex-col items-end text-right group cursor-pointer"
               title="Open Power Control"
             >
-              <svg width="46" height="46" viewBox="0 0 52 52" className="-rotate-90">
-                <circle cx="26" cy="26" r={r} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="2.5" />
-                <circle
-                  cx="26"
-                  cy="26"
-                  r={r}
-                  fill="none"
-                  stroke={socPct <= 35 ? '#EF4444' : socPct < 65 ? '#F59E0B' : '#34D399'}
-                  strokeWidth="2.5"
-                  strokeLinecap="round"
-                  strokeDasharray={circ}
-                  strokeDashoffset={circ - (socPct / 100) * circ}
-                  className="transition-all duration-500"
-                />
-              </svg>
-              <div className="mt-1">
-                <div className="text-[10px] text-[#7C8883] group-hover:text-white transition-colors">
-                  Battery
-                </div>
-                <div className="text-base font-light tracking-tight text-white leading-tight tabular-nums">
-                  {socPct}
-                  <span className="text-[11px] text-[#7C8883] ml-0.5">%</span>
-                </div>
-              </div>
-            </button>
-
-            <div className="flex flex-col items-end text-right">
-              <svg width="46" height="46" viewBox="0 0 52 52" className="-rotate-90">
+              <svg width="48" height="48" viewBox="0 0 52 52" className="-rotate-90">
                 <circle cx="26" cy="26" r={r} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="2.5" />
                 <circle
                   cx="26"
@@ -266,9 +239,11 @@ export function PhilippineGridMap({
                   className="transition-all duration-500"
                 />
               </svg>
-              <div className="mt-1">
-                <div className="text-[10px] text-[#7C8883]">Solar</div>
-                <div className="text-base font-light tracking-tight text-white leading-tight tabular-nums">
+              <div className="mt-1.5">
+                <div className="text-[10px] text-[#7C8883] group-hover:text-white transition-colors">
+                  Solar Input
+                </div>
+                <div className="text-lg font-light tracking-tight text-white leading-tight tabular-nums">
                   {latest.solarPowerW.toFixed(1)}
                   <span className="text-[11px] text-[#7C8883] ml-0.5">W</span>
                 </div>
@@ -277,7 +252,7 @@ export function PhilippineGridMap({
                   {analytics.netPowerW.toFixed(1)}W net
                 </div>
               </div>
-            </div>
+            </button>
           </div>
 
           {/* Bottom-Left Map Zoom Controls (+ | ◎ | -) */}

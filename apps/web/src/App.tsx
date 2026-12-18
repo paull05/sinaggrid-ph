@@ -1085,9 +1085,9 @@ export function App() {
             type="button"
             onClick={() => setShowGuideModal(true)}
             title="Read Full System Guide & Printable Capstone Papers"
-            className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-white/[0.09] bg-[#111514] hover:border-white/25 px-2.5 py-1 font-mono text-[10.5px] text-[#9AA8A2] hover:text-white transition-colors cursor-pointer"
+            className="hidden sm:inline-flex items-center gap-1.5 rounded-lg px-2 py-1 font-mono text-[10.5px] text-[#7C8883] hover:text-white hover:bg-white/[0.05] transition-colors cursor-pointer"
           >
-            <BookOpen className="h-3 w-3 text-[#34D399]" />
+            <BookOpen className="h-3.5 w-3.5" />
             <span className="hidden md:inline">Guide</span>
           </button>
 
@@ -1095,21 +1095,20 @@ export function App() {
             type="button"
             onClick={() => setShowHardwareModal(true)}
             title="System Diagnostics & ESP32 Pinout"
-            className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-white/[0.09] bg-[#111514] hover:border-white/25 px-2.5 py-1 font-mono text-[10.5px] text-[#9AA8A2] hover:text-white transition-colors cursor-pointer"
+            className="hidden sm:inline-flex items-center gap-1.5 rounded-lg px-2 py-1 font-mono text-[10.5px] text-[#8C9892] hover:text-white hover:bg-white/[0.05] transition-colors cursor-pointer"
           >
             <span
               className={`h-1.5 w-1.5 rounded-full ${
-                device.isOnline ? 'bg-[#34D399] animate-pulse' : 'bg-red-400'
+                device.isOnline ? 'bg-[#34D399]' : 'bg-red-400'
               }`}
             />
-            <Cpu className="h-3 w-3 text-[#34D399]" />
             <span className="hidden lg:inline">{device.deviceCode}</span>
           </button>
 
           <button
             type="button"
             onClick={() => setLang((l) => (l === 'en' ? 'fil' : 'en'))}
-            className="hidden sm:inline-flex rounded-full border border-white/[0.09] bg-[#111514] hover:border-white/25 px-2.5 py-1 font-mono text-[10px] text-[#9AA8A2] hover:text-white cursor-pointer"
+            className="hidden sm:inline-flex rounded-lg px-2 py-1 font-mono text-[10px] text-[#7C8883] hover:text-white hover:bg-white/[0.05] transition-colors cursor-pointer"
           >
             {lang.toUpperCase()}
           </button>
@@ -1118,7 +1117,7 @@ export function App() {
             type="button"
             onClick={handleSignOut}
             title={`Sign out (${user.email})`}
-            className="hidden sm:inline-flex rounded-full border border-white/[0.09] bg-[#111514] hover:border-white/25 p-1.5 text-[#7C8883] hover:text-white cursor-pointer"
+            className="hidden sm:inline-flex rounded-lg p-1.5 text-[#7C8883] hover:text-white hover:bg-white/[0.05] transition-colors cursor-pointer"
           >
             <LogOut className="h-3.5 w-3.5" />
           </button>
@@ -1307,46 +1306,9 @@ export function App() {
           <div className="flex-1 min-h-0 flex flex-col lg:grid lg:grid-cols-12 gap-3.5 lg:gap-3">
             {/* Mobile-first layout: map on top, summary controls below */}
             {/* LEFT CONTROL RAIL (4 COLS on Desktop) */}
-            <div className="order-2 lg:order-1 lg:col-span-4 flex flex-col gap-3 lg:gap-2 min-h-0">
-              {/* Row 1: Summary Pills (2x2 spacious on Phone, 4-across on sm+) */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-1.5 shrink-0">
-                <div className="rounded-xl sg-card px-2.5 py-2 lg:py-1.5 text-center font-mono text-[10.5px] text-[#9AA8A2]">
-                  <span className="text-white font-medium">
-                    {activeZonesCount}/{zones.length}
-                  </span>{' '}
-                  Zones
-                </div>
-                <div className="rounded-xl sg-card px-2.5 py-2 lg:py-1.5 text-center font-mono text-[10.5px] text-[#9AA8A2]">
-                  <span className="text-white font-medium">{fleet?.totals.totalSites ?? 1}</span> Sites
-                </div>
-                <div className="rounded-xl sg-card px-2.5 py-2 lg:py-1.5 text-center font-mono text-[10.5px] text-[#9AA8A2]">
-                  <span
-                    className={`font-medium ${
-                      latest.tempCelsius >= 45
-                        ? 'text-red-400'
-                        : latest.tempCelsius >= 38
-                        ? 'text-[#F59E0B]'
-                        : 'text-white'
-                    }`}
-                  >
-                    {latest.tempCelsius.toFixed(0)}°
-                  </span>
-                  C
-                </div>
-                <div className="rounded-xl sg-card px-2.5 py-2 lg:py-1.5 text-center font-mono text-[10.5px] text-[#9AA8A2]">
-                  <span
-                    className={`font-medium ${
-                      (weather?.next12h.peakRainProbPct ?? 0) >= 60 ? 'text-sky-300' : 'text-white'
-                    }`}
-                  >
-                    {weather?.next12h.peakRainProbPct ?? 0}%
-                  </span>{' '}
-                  Rain
-                </div>
-              </div>
-
-              {/* Row 2: 2 Status Cards (Interactive Quick-Jump Cards!) */}
-              <div className="grid grid-cols-2 gap-2.5 lg:gap-2 shrink-0">
+            <div className="order-2 lg:order-1 lg:col-span-4 flex flex-col gap-3 lg:gap-2.5 min-h-0">
+              {/* Row 1: 2 Clean Status Cards (Interactive Quick-Jump Cards) */}
+              <div className="grid grid-cols-2 gap-2.5 shrink-0">
                 <button
                   type="button"
                   onClick={() => setTab('controls')}
@@ -1594,15 +1556,15 @@ export function App() {
                   </div>
                 </div>
 
-                {/* Right: 3 Clean Minimal Metric Cards (Spacious 1-col on tiny phone, 3-col on 400px+) */}
-                <div className="md:col-span-7 grid grid-cols-1 min-[400px]:grid-cols-3 gap-2 sm:gap-2.5">
-                  <div className="rounded-2xl sg-card px-3.5 py-3 flex flex-col justify-between">
-                    <div className="flex items-center gap-1.5 text-[11px] text-[#9AA8A2]">
-                      <span className="h-2 w-2 rounded-full bg-[#34D399]" />
+                {/* Right: Unified 3-Column Hairline Summary Card */}
+                <div className="md:col-span-7 rounded-2xl sg-card grid grid-cols-1 min-[400px]:grid-cols-3 divide-y min-[400px]:divide-y-0 min-[400px]:divide-x divide-white/[0.07]">
+                  <div className="px-4 py-3 flex flex-col justify-between">
+                    <div className="flex items-center gap-1.5 text-[11px] text-[#8C9892]">
+                      <span className="h-1.5 w-1.5 rounded-full bg-[#34D399]" />
                       <span>Protected</span>
                     </div>
                     <div className="mt-2">
-                      <div className="text-[10px] text-[#7C8883]">
+                      <div className="text-[10px] text-[#6E7A75]">
                         Tier 1 · ~{(zones.find((z) => z.priorityTier === 1)?.estimatedWatts ?? 1.2).toFixed(1)}W
                       </div>
                       <div className="text-2xl font-light tracking-tight text-white mt-0.5">
@@ -1611,26 +1573,26 @@ export function App() {
                     </div>
                   </div>
 
-                  <div className="rounded-2xl sg-card px-3.5 py-3 flex flex-col justify-between">
-                    <div className="flex items-center gap-1.5 text-[11px] text-[#9AA8A2]">
-                      <span className="h-2 w-2 rounded-full bg-[#34D399]" />
+                  <div className="px-4 py-3 flex flex-col justify-between">
+                    <div className="flex items-center gap-1.5 text-[11px] text-[#8C9892]">
+                      <span className="h-1.5 w-1.5 rounded-full bg-[#34D399]" />
                       <span>Bill Saved</span>
                     </div>
                     <div className="mt-2">
-                      <div className="text-[10px] text-[#7C8883]">₱{device.utilityRatePhp}/kWh</div>
+                      <div className="text-[10px] text-[#6E7A75]">₱{device.utilityRatePhp}/kWh</div>
                       <div className="text-2xl font-light tracking-tight text-white mt-0.5 tabular-nums">
                         ₱{analytics.estimatedSavingsPhp.toFixed(0)}
                       </div>
                     </div>
                   </div>
 
-                  <div className="rounded-2xl sg-card px-3.5 py-3 flex flex-col justify-between">
-                    <div className="flex items-center gap-1.5 text-[11px] text-[#9AA8A2]">
-                      <span className="h-2 w-2 rounded-full bg-[#F59E0B]" />
+                  <div className="px-4 py-3 flex flex-col justify-between">
+                    <div className="flex items-center gap-1.5 text-[11px] text-[#8C9892]">
+                      <span className="h-1.5 w-1.5 rounded-full bg-[#F59E0B]" />
                       <span>Harvest</span>
                     </div>
                     <div className="mt-2">
-                      <div className="text-[10px] text-[#7C8883]">Cumulative PV</div>
+                      <div className="text-[10px] text-[#6E7A75]">Cumulative PV</div>
                       <div className="text-2xl font-light tracking-tight text-white mt-0.5 tabular-nums">
                         {device.totalSolarKwh.toFixed(2)}
                         <span className="text-xs text-[#7C8883] ml-0.5">kWh</span>
@@ -1645,9 +1607,10 @@ export function App() {
 
         {/* ===================== TAB 2: POWER CONTROL ===================== */}
         {tab === 'controls' && (
-          <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3 lg:gap-2.5 lg:items-stretch lg:overflow-hidden">
-            <div className="lg:col-span-8 flex flex-col gap-2.5 lg:gap-2 min-h-0">
-              <div className="rounded-2xl sg-card px-4 py-3 lg:py-2.5 flex flex-wrap items-center justify-between gap-3 shrink-0">
+          <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3 lg:items-stretch lg:overflow-hidden">
+            {/* Left 8 Cols: Unified Clean Relay Zones Panel + Battery Threshold Map */}
+            <div className="lg:col-span-8 rounded-2xl sg-card flex flex-col min-h-0 overflow-hidden">
+              <div className="px-5 py-3.5 border-b border-white/[0.07] flex flex-wrap items-center justify-between gap-3 shrink-0">
                 <div>
                   <h2 className="text-sm font-medium text-white">Power Control</h2>
                   <p className="text-[11px] text-[#7C8883] mt-0.5">
@@ -1674,7 +1637,7 @@ export function App() {
                 </div>
               </div>
 
-              <div className="flex flex-col gap-2.5 lg:gap-2 lg:flex-1 lg:min-h-0">
+              <div className="flex-1 min-h-0 flex flex-col justify-evenly divide-y divide-white/[0.07]">
                 {zones.map((z) => {
                   const draftShed = sliderDrafts[z.channelNum] ?? z.shedBelowSocPct;
                   const draftRestore = Math.min(95, draftShed + 10);
@@ -1689,7 +1652,7 @@ export function App() {
                     latest.batterySocPct < z.restoreAboveSocPct;
                   const headroomPct = Math.max(0, Math.round(latest.batterySocPct - device.reserveSocPct));
                   return (
-                    <div key={z.id} className="rounded-2xl sg-card px-4 py-3.5 lg:py-2.5 lg:flex-1 lg:min-h-0 lg:flex lg:flex-col lg:justify-center">
+                    <div key={z.id} className="px-5 py-4 lg:py-3.5">
                       <div className="flex items-center justify-between gap-3">
                         <div className="flex items-center gap-3 min-w-0">
                           <div
@@ -1856,19 +1819,19 @@ export function App() {
                 const t3Cut = tier3?.shedBelowSocPct ?? 65;
                 const resFloor = Math.round(device.reserveSocPct);
                 return (
-                  <div className="rounded-2xl sg-card px-4 py-3 lg:py-2 text-xs shrink-0">
-                    <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
-                      <span className="text-xs font-medium text-white">Battery Threshold Map</span>
+                  <div className="px-5 py-3.5 border-t border-white/[0.07] bg-[#0B0F0E]/60 text-xs shrink-0">
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                      <span className="text-[11.5px] font-medium text-[#C8D1CD]">Battery Threshold Map</span>
                       <span className="font-mono text-[10.5px] text-[#34D399]">Now: {socPctClamped}% SoC</span>
                     </div>
-                    <div className="relative h-2.5 w-full rounded-full overflow-hidden flex bg-[#090C0B] border border-white/[0.08]">
+                    <div className="relative h-2 w-full rounded-full overflow-hidden flex bg-[#090C0B] border border-white/[0.08]">
                       <div className="h-full bg-red-500/75" style={{ width: `${resFloor}%` }} />
                       <div className="h-full bg-[#F59E0B]/70" style={{ width: `${Math.max(0, t2Cut - resFloor)}%` }} />
                       <div className="h-full bg-white/30" style={{ width: `${Math.max(0, t3Cut - t2Cut)}%` }} />
                       <div className="h-full bg-[#34D399]/80" style={{ width: `${Math.max(0, 100 - t3Cut)}%` }} />
                       <div className="absolute top-0 bottom-0 w-1 bg-white" style={{ left: `calc(${socPctClamped}% - 2px)` }} />
                     </div>
-                    <div className="mt-2 grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono text-[10px] text-[#7C8883]">
+                    <div className="mt-2 grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono text-[10px] text-[#6E7A75]">
                       <span>0–{resFloor}% Reserve</span>
                       <span>{resFloor}–{t2Cut}% Critical only</span>
                       <span>{t2Cut}–{t3Cut}% Essential + critical</span>
@@ -1879,14 +1842,15 @@ export function App() {
               })()}
             </div>
 
-            <div className="lg:col-span-4 flex flex-col gap-2.5 lg:gap-2 min-h-0 lg:justify-between">
-              <div className="rounded-2xl sg-card p-3.5 lg:p-3">
-                <div className="flex items-center justify-between mb-2">
+            {/* Right 4 Cols: Unified Clean Control Rail (Zero Awkward Gaps!) */}
+            <div className="lg:col-span-4 rounded-2xl sg-card flex flex-col justify-between divide-y divide-white/[0.07] min-h-0 overflow-hidden">
+              <div className="p-4">
+                <div className="flex items-center justify-between mb-3">
                   <div className="flex items-center gap-1.5">
                     <Sparkles className="h-3.5 w-3.5 text-[#34D399]" />
                     <h3 className="text-xs font-medium text-white">Quick Modes</h3>
                   </div>
-                  <span className="font-mono text-[9.5px] text-[#7C8883]">PROFILES</span>
+                  <span className="font-mono text-[9.5px] text-[#6E7A75]">PROFILES</span>
                 </div>
                 <div className="flex flex-col gap-1.5">
                   {(
@@ -1905,18 +1869,18 @@ export function App() {
                         onClick={() => applySmartPreset(id)}
                         className={`rounded-xl border px-3 py-2 text-left transition-colors cursor-pointer flex items-center justify-between gap-2 disabled:opacity-45 ${
                           isActive
-                            ? 'bg-white border-white text-[#090C0B]'
-                            : 'bg-[#090C0B] border-white/[0.07] text-white hover:border-white/20'
+                            ? 'border-[#34D399]/45 bg-[#34D399]/[0.09] text-white'
+                            : 'bg-[#090C0B]/70 border-white/[0.07] text-[#C8D1CD] hover:border-white/20 hover:text-white'
                         }`}
                       >
                         <div>
                           <div className="text-xs font-medium leading-tight">{title}</div>
-                          <div className={`font-mono text-[10px] mt-0.5 ${isActive ? 'text-[#4B5551]' : 'text-[#7C8883]'}`}>
+                          <div className={`font-mono text-[10px] mt-0.5 ${isActive ? 'text-[#9EDAC2]' : 'text-[#6E7A75]'}`}>
                             {desc}
                           </div>
                         </div>
                         {isActive && (
-                          <span className="rounded bg-[#090C0B] px-1.5 py-0.5 font-mono text-[9px] text-white">SELECTED</span>
+                          <span className="rounded bg-[#34D399]/20 px-1.5 py-0.5 font-mono text-[9px] text-[#34D399]">ACTIVE</span>
                         )}
                       </button>
                     );
@@ -1924,9 +1888,9 @@ export function App() {
                 </div>
               </div>
 
-              <div className="rounded-2xl sg-card-elevated p-3.5 lg:p-3 space-y-2 text-xs">
+              <div className="p-4 space-y-2.5 text-xs">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-medium text-white">Estimated Runtime Impact</span>
+                  <span className="text-xs font-medium text-white">Runtime Impact</span>
                   <span className="rounded bg-[#34D399]/15 px-2 py-0.5 font-mono text-[10.5px] text-[#34D399]">
                     +{analytics.runtimeBonusPct}%
                   </span>
@@ -1936,7 +1900,7 @@ export function App() {
                   const baseW = Math.max(12, Math.round((analytics.unoptimizedRuntimeHrs / maxHrs) * 100));
                   const protW = Math.max(12, Math.round((analytics.protectedRuntimeHrs / maxHrs) * 100));
                   return (
-                    <div className="space-y-2">
+                    <div className="space-y-2.5">
                       <div>
                         <div className="flex justify-between text-[10.5px] text-[#7C8883] mb-1">
                           <span>Standard load profile</span>
@@ -1960,10 +1924,10 @@ export function App() {
                 })()}
               </div>
 
-              <form onSubmit={saveMicrogridSettings} className="rounded-2xl sg-card p-3.5 lg:p-3 text-xs">
-                <div className="flex items-center justify-between mb-2">
+              <form onSubmit={saveMicrogridSettings} className="p-4 text-xs">
+                <div className="flex items-center justify-between mb-3">
                   <h3 className="text-xs font-medium text-white">System Settings</h3>
-                  <span className="font-mono text-[9.5px] text-[#7C8883]">CONFIGURATION</span>
+                  <span className="font-mono text-[9.5px] text-[#6E7A75]">CONFIG</span>
                 </div>
                 <div className="grid grid-cols-3 gap-2">
                   <div>
@@ -2010,7 +1974,7 @@ export function App() {
                 <button
                   type="submit"
                   disabled={busy === 'settings' || !canOperate}
-                  className="mt-2.5 w-full rounded-lg bg-white hover:bg-[#E6ECE9] py-2 text-xs font-semibold text-[#090C0B] cursor-pointer transition-colors disabled:opacity-45"
+                  className="mt-3 w-full rounded-lg bg-[#F4F6F5] hover:bg-white py-2 text-xs font-semibold text-[#070908] cursor-pointer transition-colors disabled:opacity-45"
                 >
                   {busy === 'settings' ? 'Saving...' : 'Save Settings'}
                 </button>
