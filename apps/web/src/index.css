@@ -33,6 +33,11 @@
     letter-spacing: -0.03em;
   }
 
+  .font-editorial {
+    font-family: 'Syne', 'Sora', system-ui, sans-serif;
+    letter-spacing: -0.04em;
+  }
+
   @keyframes dialSweep {
     from {
       transform: rotate(0deg);
@@ -58,6 +63,48 @@
     50% {
       opacity: 1;
     }
+  }
+
+  @keyframes ribbonFloatA {
+    0%, 100% {
+      transform: translate3d(0, 0, 0) rotate(-26deg) scale(1);
+    }
+    50% {
+      transform: translate3d(1.8%, -2.2%, 0) rotate(-23deg) scale(1.04);
+    }
+  }
+
+  @keyframes ribbonFloatB {
+    0%, 100% {
+      transform: translate3d(0, 0, 0) rotate(22deg) scale(1);
+    }
+    50% {
+      transform: translate3d(-2%, 1.8%, 0) rotate(25deg) scale(1.05);
+    }
+  }
+
+  @keyframes solarStarSpin {
+    from {
+      transform: rotate(0deg);
+    }
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  .animate-ribbon-a {
+    animation: ribbonFloatA 18s ease-in-out infinite;
+    will-change: transform;
+  }
+
+  .animate-ribbon-b {
+    animation: ribbonFloatB 22s ease-in-out infinite;
+    will-change: transform;
+  }
+
+  .animate-solar-star {
+    animation: solarStarSpin 28s linear infinite;
+    will-change: transform;
   }
 
   .animate-dial-sweep {
