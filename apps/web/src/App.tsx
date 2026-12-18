@@ -1619,38 +1619,71 @@ export function App() {
 
         {/* ===================== TAB 2: POWER CONTROL ===================== */}
         {tab === 'controls' && (
-          <div className="flex-1 min-h-0 flex lg:items-center justify-center lg:overflow-hidden">
-            <div className="w-full max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-              {/* Left 8 Cols: Unified Clean Relay Zones Panel + Battery Threshold Map */}
-              <div className="lg:col-span-8 rounded-2xl sg-card flex flex-col overflow-hidden">
-                <div className="px-5 py-3.5 border-b border-white/[0.07] flex flex-wrap items-center justify-between gap-3">
+          <div className="relative flex-1 min-h-0 rounded-2xl overflow-hidden bg-[#040605] flex lg:items-center justify-center p-3 sm:p-5 lg:p-6">
+            {/* Matching Sculpted Obsidian + Silver-Emerald + Warm Solar-Amber Silk Backdrop */}
+            <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+              <div
+                className="absolute -top-[30%] -left-[16%] w-[115%] h-[55%] rounded-full blur-[64px] animate-ribbon-a opacity-80"
+                style={{
+                  background:
+                    'linear-gradient(105deg, rgba(226, 242, 236, 0.22) 0%, rgba(110, 231, 183, 0.18) 32%, rgba(16, 48, 39, 0.10) 62%, transparent 90%)',
+                }}
+              />
+              <div
+                className="absolute top-[24%] left-[20%] w-[60%] h-[42%] rounded-full blur-[76px] animate-ribbon-b opacity-75"
+                style={{
+                  background:
+                    'radial-gradient(ellipse 65% 50% at 50% 50%, rgba(245, 158, 11, 0.24) 0%, rgba(180, 83, 9, 0.12) 48%, transparent 78%)',
+                }}
+              />
+              <div
+                className="absolute -bottom-[28%] -right-[12%] w-[90%] h-[50%] rounded-full blur-[64px] animate-ribbon-a opacity-80"
+                style={{
+                  background:
+                    'linear-gradient(125deg, transparent 15%, rgba(52, 211, 153, 0.16) 50%, rgba(226, 240, 236, 0.20) 78%, transparent 98%)',
+                }}
+              />
+            </div>
+
+            <div className="relative z-10 w-full max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-5 lg:items-stretch animate-stage-in">
+              {/* Left 8 Cols: Frosted Glass Relay Zones Panel + Battery Threshold Map */}
+              <div
+                className="lg:col-span-8 rounded-2xl border border-white/[0.14] bg-[#0B0F0E]/68 backdrop-blur-2xl flex flex-col justify-between overflow-hidden transition-colors duration-200 hover:border-white/[0.20]"
+                style={{
+                  boxShadow:
+                    'inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 24px 64px -20px rgba(0, 0, 0, 0.78)',
+                }}
+              >
+                <div className="px-6 py-4 border-b border-white/[0.08] flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <h2 className="text-sm font-medium text-white">Power Control</h2>
-                    <p className="text-[11px] text-[#7C8883] mt-0.5">
+                    <h2 className="font-display text-[15px] font-semibold tracking-[-0.02em] text-white">
+                      Power Control
+                    </h2>
+                    <p className="text-[11.5px] text-white/55 mt-0.5">
                       Priority relay zones &amp; automatic load-shedding thresholds.
                     </p>
                   </div>
-                  <div className="flex items-center gap-4 font-mono text-xs">
+                  <div className="flex items-center gap-5 font-mono text-xs">
                     <div className="text-right">
-                      <span className="block text-[9px] uppercase text-[#6E7A75]">Zones</span>
+                      <span className="block text-[9px] uppercase text-[#7C8883]">Zones</span>
                       <span className="text-white">{activeZonesCount}/{zones.length}</span>
                     </div>
-                    <div className="h-5 w-px bg-white/[0.08]" />
+                    <div className="h-5 w-px bg-white/[0.10]" />
                     <div className="text-right">
-                      <span className="block text-[9px] uppercase text-[#6E7A75]">Load</span>
+                      <span className="block text-[9px] uppercase text-[#7C8883]">Load</span>
                       <span className="text-white">
                         {zones.filter((z) => z.currentState).reduce((s, z) => s + z.estimatedWatts, 0).toFixed(1)}W
                       </span>
                     </div>
-                    <div className="h-5 w-px bg-white/[0.08]" />
+                    <div className="h-5 w-px bg-white/[0.10]" />
                     <div className="text-right">
-                      <span className="block text-[9px] uppercase text-[#6E7A75]">Battery</span>
+                      <span className="block text-[9px] uppercase text-[#7C8883]">Battery</span>
                       <span className="text-[#34D399]">{socPctClamped}%</span>
                     </div>
                   </div>
                 </div>
 
-                <div className="divide-y divide-white/[0.07]">
+                <div className="flex-1 flex flex-col justify-center divide-y divide-white/[0.08]">
                 {zones.map((z) => {
                   const draftShed = sliderDrafts[z.channelNum] ?? z.shedBelowSocPct;
                   const draftRestore = Math.min(95, draftShed + 10);
@@ -1665,7 +1698,10 @@ export function App() {
                     latest.batterySocPct < z.restoreAboveSocPct;
                   const headroomPct = Math.max(0, Math.round(latest.batterySocPct - device.reserveSocPct));
                   return (
-                    <div key={z.id} className="px-5 py-4 lg:py-3.5">
+                    <div
+                      key={z.id}
+                      className="px-6 py-4.5 transition-colors duration-200 hover:bg-white/[0.025]"
+                    >
                       <div className="flex items-center justify-between gap-3">
                         <div className="flex items-center gap-3 min-w-0">
                           <div
@@ -1832,19 +1868,19 @@ export function App() {
                 const t3Cut = tier3?.shedBelowSocPct ?? 65;
                 const resFloor = Math.round(device.reserveSocPct);
                 return (
-                  <div className="px-5 py-3.5 border-t border-white/[0.07] bg-[#0B0F0E]/60 text-xs shrink-0">
+                  <div className="px-6 py-4 border-t border-white/[0.08] bg-black/25 text-xs shrink-0">
                     <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-                      <span className="text-[11.5px] font-medium text-[#C8D1CD]">Battery Threshold Map</span>
+                      <span className="text-[12px] font-medium text-white/85">Battery Threshold Map</span>
                       <span className="font-mono text-[10.5px] text-[#34D399]">Now: {socPctClamped}% SoC</span>
                     </div>
                     <div className="relative h-2 w-full rounded-full overflow-hidden flex bg-[#090C0B] border border-white/[0.08]">
-                      <div className="h-full bg-red-500/75" style={{ width: `${resFloor}%` }} />
-                      <div className="h-full bg-[#F59E0B]/70" style={{ width: `${Math.max(0, t2Cut - resFloor)}%` }} />
-                      <div className="h-full bg-white/30" style={{ width: `${Math.max(0, t3Cut - t2Cut)}%` }} />
-                      <div className="h-full bg-[#34D399]/80" style={{ width: `${Math.max(0, 100 - t3Cut)}%` }} />
-                      <div className="absolute top-0 bottom-0 w-1 bg-white" style={{ left: `calc(${socPctClamped}% - 2px)` }} />
+                      <div className="h-full bg-red-500/75 transition-all duration-500" style={{ width: `${resFloor}%` }} />
+                      <div className="h-full bg-[#F59E0B]/70 transition-all duration-500" style={{ width: `${Math.max(0, t2Cut - resFloor)}%` }} />
+                      <div className="h-full bg-white/30 transition-all duration-500" style={{ width: `${Math.max(0, t3Cut - t2Cut)}%` }} />
+                      <div className="h-full bg-[#34D399]/80 transition-all duration-500" style={{ width: `${Math.max(0, 100 - t3Cut)}%` }} />
+                      <div className="absolute top-0 bottom-0 w-1 bg-white transition-all duration-500" style={{ left: `calc(${socPctClamped}% - 2px)` }} />
                     </div>
-                    <div className="mt-2 grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono text-[10px] text-[#6E7A75]">
+                    <div className="mt-2 grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono text-[10px] text-[#7C8883]">
                       <span>0–{resFloor}% Reserve</span>
                       <span>{resFloor}–{t2Cut}% Critical only</span>
                       <span>{t2Cut}–{t3Cut}% Essential + critical</span>
@@ -1855,9 +1891,15 @@ export function App() {
               })()}
             </div>
 
-            {/* Right 4 Cols: Unified Clean Control Rail (Natural Tight Height, Zero Empty Voids!) */}
-            <div className="lg:col-span-4 rounded-2xl sg-card flex flex-col divide-y divide-white/[0.07] overflow-hidden">
-              <div className="p-4">
+            {/* Right 4 Cols: Frosted Glass Control Rail (Equal Height & Flush Alignment!) */}
+            <div
+              className="lg:col-span-4 rounded-2xl border border-white/[0.14] bg-[#0B0F0E]/68 backdrop-blur-2xl flex flex-col justify-between divide-y divide-white/[0.08] overflow-hidden transition-colors duration-200 hover:border-white/[0.20]"
+              style={{
+                boxShadow:
+                  'inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 24px 64px -20px rgba(0, 0, 0, 0.78)',
+              }}
+            >
+              <div className="p-5">
                 <div className="flex items-center justify-between mb-3">
                   <div className="flex items-center gap-1.5">
                     <Sparkles className="h-3.5 w-3.5 text-[#34D399]" />
@@ -1901,7 +1943,7 @@ export function App() {
                 </div>
               </div>
 
-              <div className="p-4 space-y-2.5 text-xs">
+              <div className="p-5 space-y-3 text-xs">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-medium text-white">Runtime Impact</span>
                   <span className="rounded bg-[#34D399]/15 px-2 py-0.5 font-mono text-[10.5px] text-[#34D399]">
@@ -1937,7 +1979,7 @@ export function App() {
                 })()}
               </div>
 
-              <form onSubmit={saveMicrogridSettings} className="p-4 text-xs">
+              <form onSubmit={saveMicrogridSettings} className="p-5 text-xs">
                 <div className="flex items-center justify-between mb-3">
                   <h3 className="text-xs font-medium text-white">System Settings</h3>
                   <span className="font-mono text-[9.5px] text-[#6E7A75]">CONFIG</span>
