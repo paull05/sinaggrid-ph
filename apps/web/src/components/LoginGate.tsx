@@ -67,6 +67,16 @@ function GoogleLogo() {
   );
 }
 
+function BrandMark({ size = 18 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M4 15L11 8" stroke="#F4F6F5" strokeWidth="2.1" strokeLinecap="round" />
+      <path d="M7 18L17 8" stroke="#F4F6F5" strokeWidth="2.1" strokeLinecap="round" />
+      <path d="M13 18L20 11" stroke="#34D399" strokeWidth="2.1" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 function SolarAsterisk({ size = 28 }: { size?: number }) {
   return (
     <svg
@@ -325,16 +335,11 @@ export function LoginGate({ onAuthenticated }: Props) {
         >
           {/* Top Editorial Metadata Row Inside Glass Frame */}
           <div className="flex items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <span className="h-2 w-2 rounded-full bg-[#34D399] animate-soft-breath shrink-0" />
-              <div className="leading-tight">
-                <div className="font-display text-[13.5px] font-semibold tracking-[-0.01em] text-white">
-                  SinagGrid<span className="text-[#34D399] ml-1">PH</span>
-                </div>
-                <div className="font-mono text-[9.5px] uppercase tracking-[0.16em] text-white/45 mt-0.5">
-                  Microgrid OS · v2.2
-                </div>
-              </div>
+            <div className="flex items-center gap-2.5">
+              <BrandMark size={19} />
+              <span className="font-display text-[14.5px] font-semibold tracking-[-0.02em] text-white">
+                SinagGrid<span className="text-[#34D399] ml-1">PH</span>
+              </span>
             </div>
 
             <button
