@@ -34,6 +34,7 @@ import {
   X,
 } from 'lucide-react';
 import { EnterpriseConsole } from './components/EnterpriseConsole';
+import { GlassStage } from './components/GlassStage';
 import { InstallAppModal } from './components/InstallAppModal';
 import { LoginGate } from './components/LoginGate';
 import { NotFoundPage } from './components/NotFoundPage';
@@ -2056,42 +2057,43 @@ export function App() {
 
         {/* ===================== TAB 4: ANALYTICS & ALERTS ===================== */}
         {tab === 'telemetry' && (
-          <div className="flex-1 min-h-0 flex flex-col gap-3 lg:gap-2.5">
-            <section className="grid grid-cols-1 md:grid-cols-3 gap-3 lg:gap-2.5 shrink-0">
-              <div
-                className={`rounded-2xl px-4 py-3 lg:py-2.5 border ${
-                  statusVerdict.critical ? 'bg-red-950/35 border-red-500/35 text-red-100' : 'sg-card-elevated text-white'
-                }`}
-              >
-                <p className={`text-[10px] font-mono uppercase ${statusVerdict.critical ? 'text-red-400' : 'text-[#7C8883]'}`}>
-                  Current System Verdict
-                </p>
-                <p className="text-sm font-medium mt-0.5">{statusVerdict.title}</p>
-                <p className="text-[11px] text-[#7C8883] mt-0.5">{statusVerdict.sub}</p>
-              </div>
+          <GlassStage>
+            <div className="flex-1 min-h-0 max-w-7xl w-full mx-auto flex flex-col gap-3.5 lg:gap-4">
+              <section className="rounded-2xl sg-glass grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-white/[0.08] shrink-0">
+                <div
+                  className={`px-5 py-3.5 ${
+                    statusVerdict.critical ? 'bg-red-950/35 text-red-100' : 'text-white'
+                  }`}
+                >
+                  <p className={`text-[10px] font-mono uppercase ${statusVerdict.critical ? 'text-red-400' : 'text-[#7C8883]'}`}>
+                    Current System Verdict
+                  </p>
+                  <p className="text-sm font-medium mt-0.5">{statusVerdict.title}</p>
+                  <p className="text-[11px] text-[#7C8883] mt-0.5">{statusVerdict.sub}</p>
+                </div>
 
-              <div className="rounded-2xl sg-card px-4 py-3 lg:py-2.5">
-                <p className="text-[10px] font-mono uppercase text-[#7C8883]">Peak Solar vs. Avg Load</p>
-                <p className="text-lg font-light font-mono text-white mt-0.5">
-                  {peakSolar.toFixed(2)}W <span className="text-xs text-[#7C8883]">peak ·</span>{' '}
-                  {avgLoad.toFixed(2)}W <span className="text-xs text-[#7C8883]">avg</span>
-                </p>
-              </div>
+                <div className="px-5 py-3.5">
+                  <p className="text-[10px] font-mono uppercase text-[#7C8883]">Peak Solar vs. Avg Load</p>
+                  <p className="text-lg font-light font-mono text-white mt-0.5">
+                    {peakSolar.toFixed(2)}W <span className="text-xs text-[#7C8883]">peak ·</span>{' '}
+                    {avgLoad.toFixed(2)}W <span className="text-xs text-[#7C8883]">avg</span>
+                  </p>
+                </div>
 
-              <div className="rounded-2xl sg-card px-4 py-3 lg:py-2.5">
-                <p className="text-[10px] font-mono uppercase text-[#7C8883]">Offline Wi-Fi Safety (LittleFS)</p>
-                <p className="text-lg font-light font-mono text-white mt-0.5">
-                  {offlineSyncedCount} <span className="text-xs text-[#7C8883]">recovered readings</span>
-                </p>
-              </div>
-            </section>
+                <div className="px-5 py-3.5">
+                  <p className="text-[10px] font-mono uppercase text-[#7C8883]">Offline Wi-Fi Safety (LittleFS)</p>
+                  <p className="text-lg font-light font-mono text-white mt-0.5">
+                    {offlineSyncedCount} <span className="text-xs text-[#7C8883]">recovered readings</span>
+                  </p>
+                </div>
+              </section>
 
-            <section className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3">
-              <div className="lg:col-span-7 min-h-0">
-                <PowerChart history={history} zones={zones} lang={lang} />
-              </div>
+              <section className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3.5 lg:gap-4 lg:items-stretch">
+                <div className="lg:col-span-7 min-h-0">
+                  <PowerChart history={history} zones={zones} lang={lang} />
+                </div>
 
-              <div className="lg:col-span-5 rounded-2xl sg-card overflow-hidden flex flex-col min-h-[280px] max-h-[420px] lg:max-h-none lg:min-h-0">
+                <div className="lg:col-span-5 rounded-2xl sg-glass overflow-hidden flex flex-col min-h-[280px] max-h-[420px] lg:max-h-none lg:min-h-0">
                 <div className="px-4 py-3 border-b border-white/[0.07] flex items-center justify-between gap-2 shrink-0">
                   <div className="inline-flex rounded-lg bg-[#090C0B] border border-white/[0.08] p-0.5 text-[11px]">
                     <button
@@ -2204,9 +2206,10 @@ export function App() {
                     </div>
                   </div>
                 )}
-              </div>
-            </section>
-          </div>
+                </div>
+              </section>
+            </div>
+          </GlassStage>
         )}
 
         {/* ===================== TAB 5: FLEET & SECURITY ===================== */}

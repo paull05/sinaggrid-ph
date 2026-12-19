@@ -14,7 +14,7 @@ export function PowerChart({ history, zones = [], lang }: Props) {
 
   if (history.length === 0) {
     return (
-      <div className="h-full min-h-[240px] rounded-2xl sg-card flex items-center justify-center p-6 text-xs font-mono text-[#7C8883]">
+      <div className="h-full min-h-[240px] rounded-2xl sg-glass flex items-center justify-center p-6 text-xs font-mono text-[#7C8883]">
         Waiting for first telemetry snapshot...
       </div>
     );
@@ -98,7 +98,7 @@ export function PowerChart({ history, zones = [], lang }: Props) {
   const hovered = hoverIdx !== null ? history[hoverIdx] : null;
 
   return (
-    <div className="h-full min-h-[280px] rounded-2xl sg-card overflow-hidden flex flex-col">
+    <div className="h-full min-h-[280px] rounded-2xl sg-glass overflow-hidden flex flex-col">
       <div className="px-4 sm:px-5 py-3 border-b border-white/[0.07] flex flex-wrap items-center justify-between gap-2 shrink-0">
         <div>
           <h2 className="text-sm font-medium text-white">

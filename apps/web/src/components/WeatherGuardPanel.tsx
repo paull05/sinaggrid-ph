@@ -10,6 +10,7 @@ import {
   Wind,
 } from 'lucide-react';
 import type { DashboardSnapshot, WeatherIntelligenceReport } from '../lib/api';
+import { GlassStage } from './GlassStage';
 
 interface Props {
   weather: WeatherIntelligenceReport | null;
@@ -55,9 +56,11 @@ export function WeatherGuardPanel({
 
   if (!weather) {
     return (
-      <div className="flex-1 rounded-2xl sg-card flex items-center justify-center text-xs font-mono text-[#7C8883]">
-        FETCHING LIVE PHILIPPINE WEATHER (OPEN-METEO)...
-      </div>
+      <GlassStage>
+        <div className="flex-1 rounded-2xl sg-glass flex items-center justify-center text-xs font-mono text-[#7C8883]">
+          FETCHING LIVE PHILIPPINE WEATHER (OPEN-METEO)...
+        </div>
+      </GlassStage>
     );
   }
 
@@ -78,9 +81,10 @@ export function WeatherGuardPanel({
   const maxRad = Math.max(400, ...next12h.hourly.map((h) => h.solarRadiationWm2));
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col gap-3 lg:gap-2.5">
-      {/* Top Bar */}
-      <section className="rounded-2xl sg-card px-3.5 sm:px-4 py-2.5 lg:py-2 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5 shrink-0">
+    <GlassStage>
+      <div className="flex-1 min-h-0 max-w-7xl w-full mx-auto flex flex-col gap-3.5 lg:gap-4">
+        {/* Top Bar */}
+        <section className="rounded-2xl sg-glass px-4 sm:px-5 py-3 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5 shrink-0">
         <div className="flex flex-wrap items-center gap-2 min-w-0">
           <span className="inline-flex items-center gap-1.5 text-xs text-[#7C8883] shrink-0">
             <MapPin className="h-3.5 w-3.5 text-white" />
@@ -144,9 +148,9 @@ export function WeatherGuardPanel({
       </section>
 
       {/* Main Split Stage */}
-      <section className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3">
+      <section className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3.5 lg:gap-4 lg:items-stretch">
         {/* Left 7 Cols: 12-Hour Interactive Bar Chart */}
-        <div className="lg:col-span-7 rounded-2xl sg-card overflow-hidden flex flex-col min-h-0">
+        <div className="lg:col-span-7 rounded-2xl sg-glass overflow-hidden flex flex-col min-h-0">
           <div className="px-5 py-3 border-b border-white/[0.07] flex flex-wrap items-center justify-between gap-2 shrink-0">
             <div>
               <h2 className="text-sm font-medium text-white">
@@ -243,12 +247,12 @@ export function WeatherGuardPanel({
         </div>
 
         {/* Right 5 Cols: Verdict + Proactive Adjustment */}
-        <div className="lg:col-span-5 flex flex-col gap-3 lg:gap-2.5 min-h-0">
+        <div className="lg:col-span-5 flex flex-col gap-3.5 lg:gap-4 min-h-0">
           <div
-            className={`rounded-2xl p-4 lg:p-3.5 space-y-2 shrink-0 border ${
+            className={`rounded-2xl p-4 lg:p-4 space-y-2 shrink-0 border ${
               isStorm
-                ? 'bg-red-950/35 border-red-500/35 text-red-100'
-                : 'sg-card-elevated text-white'
+                ? 'bg-red-950/55 backdrop-blur-2xl border-red-500/40 text-red-100'
+                : 'sg-glass text-white'
             }`}
           >
             <div className="flex items-start justify-between gap-3">
@@ -296,7 +300,7 @@ export function WeatherGuardPanel({
             </p>
           </div>
 
-          <div className="rounded-2xl sg-card p-4 lg:p-3.5 flex-1 min-h-0 flex flex-col gap-2.5 lg:gap-2 text-xs">
+          <div className="rounded-2xl sg-glass p-4 flex-1 min-h-0 flex flex-col gap-2.5 text-xs">
             <div className="flex items-center justify-between shrink-0">
               <div>
                 <h3 className="text-[13px] font-medium text-white">Proactive Microgrid Adjustment</h3>
@@ -383,6 +387,7 @@ export function WeatherGuardPanel({
           </div>
         </div>
       </section>
-    </div>
+      </div>
+    </GlassStage>
   );
 }

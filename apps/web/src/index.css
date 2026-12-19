@@ -176,6 +176,20 @@
   border: 1px solid rgba(255, 255, 255, 0.11);
 }
 
+/* Frosted Glassmorphism Panel matching Landing & Power Control */
+.sg-glass {
+  background-color: rgba(11, 15, 14, 0.68);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 24px 64px -20px rgba(0, 0, 0, 0.78);
+  transition: border-color 200ms ease, background-color 200ms ease;
+}
+
+.sg-glass:hover {
+  border-color: rgba(255, 255, 255, 0.20);
+}
+
 /* Subtle emerald radial background behind the live map stage */
 .sg-map-atmosphere {
   background-color: #0A0E0D;

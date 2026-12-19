@@ -28,6 +28,7 @@ import {
   type TeamUser,
 } from '../lib/api';
 import { downloadExecutiveJson, openPrintableExecutivePdf } from '../lib/executiveReportPrint';
+import { GlassStage } from './GlassStage';
 
 interface Props {
   user: AuthUser;
@@ -264,8 +265,9 @@ export function EnterpriseConsole({
   });
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col gap-3">
-      <section className="rounded-2xl sg-card px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5 shrink-0">
+    <GlassStage>
+      <div className="flex-1 min-h-0 max-w-7xl w-full mx-auto flex flex-col gap-3.5 lg:gap-4">
+      <section className="rounded-2xl sg-glass px-4 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-2.5 shrink-0">
         <div className="flex flex-wrap items-center gap-1.5">
           {(
             [
@@ -326,9 +328,9 @@ export function EnterpriseConsole({
       </section>
 
       {subView === 'fleet' && fleet && (
-        <div className="flex-1 min-h-0 flex flex-col gap-3">
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 shrink-0">
-            <div className="rounded-2xl sg-card px-4 py-3">
+        <div className="flex-1 min-h-0 flex flex-col gap-3.5 lg:gap-4">
+          <div className="rounded-2xl sg-glass grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-white/[0.08] shrink-0">
+            <div className="px-5 py-3.5">
               <div className="text-[11px] text-[#7C8883]">Managed Fleet Sites</div>
               <div className="text-3xl font-light tracking-tight text-white mt-1">
                 {fleet.totals.onlineSites}
@@ -339,7 +341,7 @@ export function EnterpriseConsole({
               </div>
             </div>
 
-            <div className="rounded-2xl sg-card px-4 py-3">
+            <div className="px-5 py-3.5">
               <div className="text-[11px] text-[#7C8883]">Fleet Solar Harvest</div>
               <div className="text-3xl font-light tracking-tight text-white mt-1">
                 {fleet.totals.totalSolarKwh.toFixed(2)}
@@ -348,7 +350,7 @@ export function EnterpriseConsole({
               <div className="font-mono text-[10px] text-[#7C8883] mt-0.5">Verified PostgreSQL telemetry</div>
             </div>
 
-            <div className="rounded-2xl sg-card px-4 py-3">
+            <div className="px-5 py-3.5">
               <div className="flex items-center justify-between text-[11px] text-[#7C8883]">
                 <span>CO₂ Emissions Avoided</span>
                 <Leaf className="h-3.5 w-3.5 text-[#34D399]" />
@@ -360,7 +362,7 @@ export function EnterpriseConsole({
               <div className="font-mono text-[10px] text-[#7C8883] mt-0.5">PH DOE Factor (0.7122)</div>
             </div>
 
-            <div className="rounded-2xl sg-card-elevated px-4 py-3">
+            <div className="px-5 py-3.5">
               <div className="text-[11px] text-[#7C8883]">Portfolio Bill Savings</div>
               <div className="text-3xl font-light tracking-tight text-white mt-1">
                 ₱{fleet.totals.totalSavingsPhp.toLocaleString('en-PH', { minimumFractionDigits: 2 })}
@@ -372,14 +374,14 @@ export function EnterpriseConsole({
           </div>
 
           <div className="flex-1 min-h-0 overflow-y-auto pr-0.5">
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 items-start">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5 lg:gap-4 items-stretch">
               {fleet.sites.map((site) => {
                 const isSelected = site.deviceCode === activeDeviceCode;
                 return (
                   <div
                     key={site.id}
-                    className={`rounded-2xl p-4 transition-colors ${
-                      isSelected ? 'sg-card-elevated border-white/20' : 'sg-card'
+                    className={`rounded-2xl p-4 sm:p-5 sg-glass transition-colors ${
+                      isSelected ? 'border-[#34D399]/35' : ''
                     }`}
                   >
                     <div className="flex items-start justify-between gap-3">
@@ -488,7 +490,7 @@ export function EnterpriseConsole({
             </div>
           ) : (
             <>
-              <div className="lg:col-span-8 rounded-2xl sg-card overflow-hidden flex flex-col min-h-0">
+              <div className="lg:col-span-8 rounded-2xl sg-glass overflow-hidden flex flex-col min-h-0">
                 <div className="px-4 py-3 border-b border-white/[0.07] flex items-center justify-between shrink-0">
                   <div>
                     <h3 className="text-sm font-medium text-white">Enterprise Team ({team.length})</h3>
@@ -617,7 +619,7 @@ export function EnterpriseConsole({
               </div>
             </div>
           ) : (
-            <div className="rounded-2xl sg-card flex-1 min-h-0 flex flex-col overflow-hidden">
+            <div className="rounded-2xl sg-glass flex-1 min-h-0 flex flex-col overflow-hidden">
               <div className="px-4 py-3 border-b border-white/[0.07] flex flex-wrap items-center justify-between gap-2 shrink-0">
                 <div>
                   <h3 className="text-sm font-medium text-white">Security &amp; Operations Audit Trail</h3>
@@ -810,6 +812,7 @@ export function EnterpriseConsole({
           </div>
         </div>
       )}
-    </div>
+      </div>
+    </GlassStage>
   );
 }
