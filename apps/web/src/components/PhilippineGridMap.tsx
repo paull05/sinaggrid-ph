@@ -461,16 +461,42 @@ export function PhilippineGridMap({
           </div>
         </>
       ) : stage === 'house' ? (
-        <div className="flex-1 min-h-[260px] sm:min-h-0 p-2 sm:pb-14">
-          <SolarHouseVisual
-            data={data}
-            lang={lang}
-            canOperate={canOperate}
-            onToggleZone={onToggleZone}
-          />
+        <div className="relative flex-1 min-h-[260px] sm:min-h-0 p-2 sm:pb-14 bg-[#040605] overflow-hidden">
+          {/* Matching Power Control Sculpted Silk-Light Backdrop */}
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+            <div
+              className="absolute -top-[30%] -left-[16%] w-[115%] h-[55%] rounded-full blur-[64px] animate-ribbon-a opacity-80"
+              style={{
+                background:
+                  'linear-gradient(105deg, rgba(226, 242, 236, 0.22) 0%, rgba(110, 231, 183, 0.18) 32%, rgba(16, 48, 39, 0.10) 62%, transparent 90%)',
+              }}
+            />
+            <div
+              className="absolute top-[24%] left-[20%] w-[60%] h-[42%] rounded-full blur-[76px] animate-ribbon-b opacity-75"
+              style={{
+                background:
+                  'radial-gradient(ellipse 65% 50% at 50% 50%, rgba(245, 158, 11, 0.24) 0%, rgba(180, 83, 9, 0.12) 48%, transparent 78%)',
+              }}
+            />
+            <div
+              className="absolute -bottom-[28%] -right-[12%] w-[90%] h-[50%] rounded-full blur-[64px] animate-ribbon-a opacity-80"
+              style={{
+                background:
+                  'linear-gradient(125deg, transparent 15%, rgba(52, 211, 153, 0.16) 50%, rgba(226, 240, 236, 0.20) 78%, transparent 98%)',
+              }}
+            />
+          </div>
+          <div className="relative z-10 h-full w-full">
+            <SolarHouseVisual
+              data={data}
+              lang={lang}
+              canOperate={canOperate}
+              onToggleZone={onToggleZone}
+            />
+          </div>
         </div>
       ) : (
-        <div className="relative flex-1 min-h-[285px] sm:min-h-0 flex items-center justify-center p-2 sm:pb-16 overflow-hidden">
+        <div className="relative flex-1 min-h-[300px] sm:min-h-0 flex items-center justify-center px-3 pt-3 pb-4 sm:pb-16 overflow-hidden">
           {/* Clean Hardware Lab Concentric Calibration Rings + Smooth Oscilloscope Signal Wave Behind TFT */}
           <svg
             aria-hidden="true"
@@ -507,8 +533,8 @@ export function PhilippineGridMap({
             </g>
           </svg>
 
-          <div className="relative z-10 w-full h-[270px] min-[380px]:h-[295px] sm:h-auto flex items-center justify-center overflow-hidden">
-            <div className="origin-center scale-[0.80] min-[380px]:scale-[0.88] sm:scale-105 xl:scale-110">
+          <div className="relative z-10 w-full h-full flex items-center justify-center">
+            <div className="origin-center scale-[0.76] min-[380px]:scale-[0.84] sm:scale-[0.90] lg:scale-[0.88] xl:scale-[0.98] transition-transform">
               <TftHudSimulator data={data} />
             </div>
           </div>

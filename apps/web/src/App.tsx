@@ -882,10 +882,10 @@ export function App() {
           </nav>
         </div>
 
-        {/* Right: Quiet Hairline Controls */}
-        <div className="flex items-center gap-1.5 shrink-0">
-          {/* Workspace / Project Switcher Pill (Visible in Top Bar on sm+, Inside Organized Menu on Phones!) */}
-          <div className="relative hidden sm:block">
+        {/* Right: Clean 2-Pill Cluster (Simulate Left, Account/Workspace Right) */}
+        <div className="flex items-center gap-2 shrink-0">
+          {/* Sleek Account & Workspace Profile Pill (Placed on Far Right via order-2) */}
+          <div className="relative hidden sm:block order-2">
             <button
               type="button"
               disabled={busy !== null}
@@ -894,15 +894,29 @@ export function App() {
                 setMobileMenuOpen(false);
                 setWorkspaceMenuOpen((o) => !o);
               }}
-              className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.10] bg-[#111514] hover:border-white/25 px-3 py-1 text-[11.5px] text-white transition-colors cursor-pointer max-w-[200px]"
-              title={`Active Project: ${user.activeWorkspaceName} (${device.deviceCode})`}
+              className="inline-flex items-center gap-2 rounded-full border border-white/[0.11] bg-[#111514] hover:border-white/25 hover:bg-white/[0.05] pl-1.5 pr-2.5 py-1 text-[11.5px] text-white transition-colors cursor-pointer max-w-[175px]"
+              title={`${user.fullName} · ${user.activeWorkspaceName} (${device.deviceCode})`}
             >
-              <span
-                className={`h-1.5 w-1.5 rounded-full shrink-0 ${
-                  device.isOnline ? 'bg-[#34D399]' : 'bg-red-400'
-                }`}
-              />
-              <span className="truncate font-medium">{user.activeWorkspaceName}</span>
+              <span className="relative h-5.5 w-5.5 rounded-full bg-[#34D399]/15 border border-[#34D399]/35 flex items-center justify-center shrink-0 overflow-hidden font-display text-[10px] font-semibold text-[#34D399]">
+                {user.avatarUrl ? (
+                  <img
+                    src={user.avatarUrl}
+                    alt={user.fullName}
+                    className="h-full w-full object-cover"
+                    referrerPolicy="no-referrer"
+                  />
+                ) : (
+                  (user.fullName || user.email || 'S').trim().charAt(0).toUpperCase()
+                )}
+                <span
+                  className={`absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full border border-[#111514] ${
+                    device.isOnline ? 'bg-[#34D399]' : 'bg-red-400'
+                  }`}
+                />
+              </span>
+              <span className="truncate font-medium text-[#E6ECE9]">
+                {user.fullName.split(' ')[0] || user.activeWorkspaceName}
+              </span>
               <ChevronDown className="h-3 w-3 text-[#7C8883] shrink-0" />
             </button>
 
@@ -1033,7 +1047,7 @@ export function App() {
           </div>
 
           {canOperate ? (
-            <div className="relative">
+            <div className="relative order-1">
               <button
                 type="button"
                 disabled={busy !== null}
@@ -1042,7 +1056,7 @@ export function App() {
                   setMobileMenuOpen(false);
                   setSimMenuOpen((o) => !o);
                 }}
-                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 sm:px-3 py-1 text-[11px] sm:text-[11.5px] text-white transition-colors cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11.5px] text-white transition-colors cursor-pointer ${
                   timelapseActive
                     ? 'border-[#34D399]/60 bg-[#34D399]/15'
                     : 'border-white/[0.10] bg-[#111514] hover:border-white/25'
