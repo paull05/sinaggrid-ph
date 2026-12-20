@@ -325,7 +325,7 @@ export function LoginGate({ onAuthenticated }: Props) {
       </div>
 
       {/* Iconic Centered Frosted Glassmorphism Poster Frame */}
-      <main className="relative z-10 w-full max-w-[880px]">
+      <main className="relative z-10 w-full max-w-[880px] animate-stage-in">
         <div
           className="relative w-full min-h-[480px] sm:min-h-[530px] rounded-[30px] border border-white/[0.16] bg-[#0B0F0E]/52 backdrop-blur-2xl p-8 sm:px-16 sm:py-12 flex flex-col justify-between overflow-hidden"
           style={{
@@ -333,17 +333,8 @@ export function LoginGate({ onAuthenticated }: Props) {
               'inset 0 1px 0 rgba(255, 255, 255, 0.22), inset 0 -1px 0 rgba(255, 255, 255, 0.06), 0 36px 90px -24px rgba(0, 0, 0, 0.85)',
           }}
         >
-          {/* Whisper-Quiet Optical Specular Glint along Top Glass Rim */}
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute top-0 left-0 h-px w-1/4 bg-gradient-to-r from-transparent via-white/55 to-transparent animate-glass-glint"
-          />
-
           {/* Top Editorial Metadata Row Inside Glass Frame */}
-          <div
-            className="flex items-center justify-between gap-4 animate-hero-rise"
-            style={{ animationDelay: '30ms' }}
-          >
+          <div className="flex items-center justify-between gap-4">
             <div className="flex items-center gap-2.5">
               <BrandMark size={19} />
               <span className="font-display text-[14.5px] font-semibold tracking-[-0.02em] text-white">
@@ -360,63 +351,26 @@ export function LoginGate({ onAuthenticated }: Props) {
             </button>
           </div>
 
-          {/* Center-Left Big Sculptural Syne Display Headline with Minimal Cascading Under-Wave */}
+          {/* Center-Left Big Sculptural Syne Display Headline */}
           <div className="my-8 sm:my-10">
-            <h1 className="font-editorial text-[2.75rem] sm:text-[4.1rem] font-bold tracking-[-0.04em] leading-[1.02] text-[#F7F9F8]">
-              <span
-                className="relative inline-block overflow-hidden pb-1.5 animate-hero-rise"
-                style={{ animationDelay: '100ms' }}
-              >
-                <span>Autonomous</span>
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute bottom-0 left-0 h-px w-[46%] bg-gradient-to-r from-transparent via-[#34D399]/75 to-transparent animate-line-wave"
-                  style={{ animationDelay: '0.4s' }}
-                />
-              </span>
-              <br />
-              <span
-                className="relative inline-block overflow-hidden pb-1.5 animate-hero-rise"
-                style={{ animationDelay: '180ms' }}
-              >
-                <span>solar microgrid</span>
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute bottom-0 left-0 h-px w-[46%] bg-gradient-to-r from-transparent via-white/60 to-transparent animate-line-wave"
-                  style={{ animationDelay: '0.85s' }}
-                />
-              </span>
-              <br />
-              <span
-                className="relative inline-block overflow-hidden pb-1.5 text-white/75 animate-hero-rise"
-                style={{ animationDelay: '260ms' }}
-              >
-                <span>intelligence</span>
-                <span className="text-[#34D399] animate-soft-breath inline-block">.</span>
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute bottom-0 left-0 h-px w-[46%] bg-gradient-to-r from-transparent via-[#34D399]/80 to-transparent animate-line-wave"
-                  style={{ animationDelay: '1.3s' }}
-                />
+            <h1 className="font-editorial text-[2.75rem] sm:text-[4.1rem] font-bold tracking-[-0.04em] leading-[0.97] text-[#F7F9F8]">
+              Autonomous
+              <span className="block">solar microgrid</span>
+              <span className="block text-white/75">
+                intelligence<span className="text-[#34D399]">.</span>
               </span>
             </h1>
 
             <p
-              className="mt-6 text-[13.5px] sm:text-[14.5px] font-normal tracking-[0.01em] text-white/60 leading-relaxed animate-hero-rise"
-              style={{
-                fontFamily: "'Space Grotesk', system-ui, sans-serif",
-                animationDelay: '340ms',
-              }}
+              className="mt-6 text-[13.5px] sm:text-[14.5px] font-normal tracking-[0.01em] text-white/60 leading-relaxed"
+              style={{ fontFamily: "'Space Grotesk', system-ui, sans-serif" }}
             >
               ESP32 telemetry · 3-tier shedding · 12h storm guard.
             </p>
           </div>
 
           {/* Bottom Architectural Action Row Inside Glass Frame */}
-          <div
-            className="pt-6 border-t border-white/[0.10] flex items-center justify-between gap-4 animate-hero-rise"
-            style={{ animationDelay: '410ms' }}
-          >
+          <div className="pt-6 border-t border-white/[0.10] flex items-center justify-between gap-4">
             <div className="flex flex-wrap items-center gap-3">
               <button
                 type="button"
