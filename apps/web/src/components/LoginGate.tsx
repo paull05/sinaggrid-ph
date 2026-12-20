@@ -360,21 +360,49 @@ export function LoginGate({ onAuthenticated }: Props) {
             </button>
           </div>
 
-          {/* Center-Left Big Sculptural Syne Display Headline with Staggered Reveal */}
+          {/* Center-Left Big Sculptural Syne Display Headline with Minimal Cascading Wave */}
           <div className="my-8 sm:my-10">
-            <h1 className="font-editorial text-[2.75rem] sm:text-[4.1rem] font-bold tracking-[-0.04em] leading-[0.97] text-[#F7F9F8]">
-              <span className="block animate-hero-rise" style={{ animationDelay: '100ms' }}>
-                Autonomous
-              </span>
-              <span className="block animate-hero-rise" style={{ animationDelay: '180ms' }}>
-                solar microgrid
-              </span>
+            <h1 className="font-editorial text-[2.75rem] sm:text-[4.1rem] font-bold tracking-[-0.04em] leading-[1.02] sg-headline-wave">
               <span
-                className="block text-white/75 animate-hero-rise"
+                className="relative inline-block overflow-hidden pb-1 animate-hero-rise"
+                style={{ animationDelay: '100ms' }}
+              >
+                <span>Autonomous</span>
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute bottom-0 left-0 h-px w-[46%] bg-gradient-to-r from-transparent via-[#34D399]/65 to-transparent animate-line-wave"
+                  style={{ animationDelay: '0.4s' }}
+                />
+              </span>
+              <br />
+              <span
+                className="relative inline-block overflow-hidden pb-1 animate-hero-rise"
+                style={{ animationDelay: '180ms' }}
+              >
+                <span>solar microgrid</span>
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute bottom-0 left-0 h-px w-[46%] bg-gradient-to-r from-transparent via-white/55 to-transparent animate-line-wave"
+                  style={{ animationDelay: '0.85s' }}
+                />
+              </span>
+              <br />
+              <span
+                className="relative inline-block overflow-hidden pb-1 opacity-85 animate-hero-rise"
                 style={{ animationDelay: '260ms' }}
               >
-                intelligence
-                <span className="text-[#34D399] animate-soft-breath inline-block">.</span>
+                <span>intelligence</span>
+                <span
+                  className="text-[#34D399] animate-soft-breath inline-block"
+                  style={{ WebkitTextFillColor: '#34D399' }}
+                >
+                  .
+                </span>
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute bottom-0 left-0 h-px w-[46%] bg-gradient-to-r from-transparent via-[#34D399]/75 to-transparent animate-line-wave"
+                  style={{ animationDelay: '1.3s' }}
+                />
               </span>
             </h1>
 
