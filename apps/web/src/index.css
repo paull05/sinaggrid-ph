@@ -146,54 +146,25 @@
     will-change: transform, opacity;
   }
 
-  @keyframes textWaveDown {
-    0% {
-      background-position: 0% 100%;
-    }
-    55% {
-      background-position: 0% 0%;
-    }
-    100% {
-      background-position: 0% 0%;
-    }
-  }
-
   @keyframes lineWavePass {
     0%, 8% {
       transform: translate3d(-110%, 0, 0);
       opacity: 0;
     }
     22% {
-      opacity: 0.75;
+      opacity: 0.85;
     }
-    46% {
-      opacity: 0.65;
+    48% {
+      opacity: 0.7;
     }
-    58%, 100% {
+    60%, 100% {
       transform: translate3d(260%, 0, 0);
       opacity: 0;
     }
   }
 
-  .sg-headline-wave {
-    background-image: linear-gradient(
-      180deg,
-      rgba(247, 249, 248, 0.92) 0%,
-      rgba(247, 249, 248, 0.92) 38%,
-      #ffffff 47%,
-      #a7f3d0 52%,
-      rgba(247, 249, 248, 0.92) 61%,
-      rgba(247, 249, 248, 0.92) 100%
-    );
-    background-size: 100% 260%;
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-    animation: textWaveDown 6.8s cubic-bezier(0.35, 0, 0.25, 1) infinite;
-  }
-
   .animate-line-wave {
-    animation: lineWavePass 6.8s cubic-bezier(0.35, 0, 0.25, 1) infinite;
+    animation: lineWavePass 6.2s cubic-bezier(0.35, 0, 0.25, 1) infinite;
     will-change: transform, opacity;
   }
 
